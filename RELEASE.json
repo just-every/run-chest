@@ -1,10 +1,10 @@
 {
-  "version": "0.2.2",
-  "date": "2026-11-26",
-  "publicReleaseNotes": "Chest prepares sample photos and scanned artwork when it builds the app. A new hosted demo opens the signed-in Harborworks library without encoding images during session start.",
+  "version": "0.2.3",
+  "date": "2026-11-30",
+  "publicReleaseNotes": "Release carries the site bundle.\n\nNo database migrations are added in this release.",
   "extensionPointChanges": [],
   "migrations": [],
   "breaking": false,
-  "agentUpdateInstructions": "Back up Chest using ARCHIVE.md before upgrading from 0.2.1. Install the tagged checkout and rebuild the Worker using OPERATIONS.md. Hosted demo operators deploy the tag with the Run demo workflow.",
-  "previousVersion": "0.2.1"
+  "agentUpdateInstructions": "Adopt v0.2.3 using the normal rer upgrade and retain existing configuration, customizations and the migration ledger. Apply pending migrations from earlier releases through rer.",
+  "previousVersion": "0.2.2"
 }

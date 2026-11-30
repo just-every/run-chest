@@ -1,7 +1,7 @@
 {
   "id": "chest",
   "name": "Chest",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "maturity": "phase-one-local-candidate",
   "category": "documents",
   "spine": {

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.3 — 2026-11-30
+
+Release carries the site bundle.
+
+No database migrations are added in this release.
+
 ## 0.2.2 (26 Nov 2026)
 
 - Chest prepares the sample photos and scanned pages at build time so each new demo can open its signed-in Harborworks library.

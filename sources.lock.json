@@ -213,7 +213,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "54368d1795dc34d7a0d2d30025df60d9bf1abbc94ab07c4dfe8b746d95cce2f9",
+      "sha256": "1fb978a8a432bcd4bc3b977b5469e1b45746766f901a7e5389b10976af451c47",
       "executable": false
     },
     "CLAUDE.md": {
@@ -581,7 +581,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "28a207637de945131b0e94d85233ed73e94022f74af15dfb4d14bc6be20d5fb7",
+      "sha256": "68aa158019e5c1796b8bfc16343243bb537bbe6ea8b9a83bcaec162e646e0baf",
       "executable": false
     },
     "packaging.json": {
@@ -977,7 +977,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "4c8eb2ba12146e36010b42c1a966f5cfd3ff829de45e2df3981be77102fc5b99",
+      "sha256": "50530c1160fe416c772b94369ade9b773ed6366f43b72db677f8659df6f8192c",
       "executable": false
     },
     "rer-project.json": {
@@ -1953,7 +1953,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "bfa0264e6635ab38d79bbcb8f9e90f4e74c2e9ee3131b3709d7e596715f5424d",
+      "sha256": "c2f89b8d8697a54e2652dabe2fcdb53dad2f00ab5d4a12ef9349b658ff8001da",
       "executable": false
     },
     "services/collabora/compose.yaml": {
