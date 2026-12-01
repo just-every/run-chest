@@ -61,10 +61,12 @@ owner moves Library records to trash or restores them; trash retains all
 originals and history. Library originals are limited to 8 MB.
 
 PDF and raster previews use browser viewers. UTF-8 text is served as sandboxed
-plain text. Other formats, including Office files, download; there is no
-in-browser editor and no desktop or phone sync app yet (**Sync devices** says
-so and points to browser and phone uploads). HTML and SVG never render as
-active content.
+plain text. Other formats, including Office files, download. HTML and SVG
+never render as active content.
+
+**Windows Explorer.** The Windows 11 companion opens files on demand from one
+Chest folder. Enroll it in **Sync devices** and [build and run the read-only
+companion](docs/windows-explorer.md).
 
 ## Move-in and recovery
 

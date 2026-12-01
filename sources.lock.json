@@ -393,7 +393,7 @@
       "executable": false
     },
     "docs/site.json": {
-      "sha256": "030f67afa5d0240ca3ef51f5eddacad1f6df18f3bc795933ece54bf694f7452a",
+      "sha256": "b34453cb21e7f94cc678b7049959a8654aa0276d6ac75de2ae86aa96c149b085",
       "executable": false
     },
     "docs/sync-repair.md": {
@@ -414,6 +414,10 @@
     },
     "docs/versions.md": {
       "sha256": "da6987f518504a635999813e9aed2359aeb8b86d4bc8dd5b2d9c0dc9ac53a8fa",
+      "executable": false
+    },
+    "docs/windows-explorer.md": {
+      "sha256": "aa9b3649263080ee0613288c4ff5552d50df677fc117e21c8de5be8ccd03d51c",
       "executable": false
     },
     "edition.json": {
@@ -965,7 +969,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "670d0b1346ac9ddb435c823810f4a35ee1058ff87e147d606c00f9879e7e70c7",
+      "sha256": "d722d7a18ce965d63731aeb839ad9954a2e15210a9eb3f370125636cb130357d",
       "executable": false
     },
     "release-history/0.2.0.json": {
@@ -1889,7 +1893,7 @@
       "executable": false
     },
     "scripts/sync-companion/api.mjs": {
-      "sha256": "45997795e55d6afe21b57b73cdc7485870ab0e63b091a99bb1888df688f6e61f",
+      "sha256": "dd52760921a1f2872ed6038297ffb135f353478daaa52d94ae7e8dd3567eb059",
       "executable": false
     },
     "scripts/sync-companion/cli.mjs": {
@@ -1901,7 +1905,7 @@
       "executable": false
     },
     "scripts/sync-companion/enumeration.mjs": {
-      "sha256": "aa8e5259574929c3b24a57caedfb40f221bda3b973ef30587f700fe52fc7d266",
+      "sha256": "a68ec05fe9404d7395bccdce328dc805901c6f138e561ed725788f85715cb72d",
       "executable": false
     },
     "scripts/sync-companion/run.mjs": {
@@ -1918,6 +1922,30 @@
     },
     "scripts/sync-companion/tree.mjs": {
       "sha256": "d674c63139c45f0a4dfa7c81972ef4c3678f5aca7fbaa250a6be453649ee21be",
+      "executable": false
+    },
+    "scripts/sync-companion/windows/.gitignore": {
+      "sha256": "bed6308a89cccf01b2576cade9bc0e84c47e1b496ad8fc21750722966ce27692",
+      "executable": false
+    },
+    "scripts/sync-companion/windows/ChestExplorer.csproj": {
+      "sha256": "95d646c6f8440e0774c5db1ad078842dc7be1d9f04cb8a6a9fb08cb1115e7057",
+      "executable": false
+    },
+    "scripts/sync-companion/windows/cli.mjs": {
+      "sha256": "d14ef0bf33a8a1810d38927dea582ad99d2210f4b6c9baf72c746c2e769a751f",
+      "executable": false
+    },
+    "scripts/sync-companion/windows/CloudFiles.cs": {
+      "sha256": "e1e00e225a29d6234799b0be12fc219f6690ac21b68ef93648417343816f0cbf",
+      "executable": false
+    },
+    "scripts/sync-companion/windows/Program.cs": {
+      "sha256": "42ab2b55ffdd2d19e1d2fa5194d1938733fae212e77d1debd17ab3d527039deb",
+      "executable": false
+    },
+    "scripts/sync-companion/windows/tree.mjs": {
+      "sha256": "67720ba0622786a5453e1289d29d469acb0249ebd7847d06554b3e2a49bada9a",
       "executable": false
     },
     "scripts/third-party-licenses.mjs": {
@@ -2685,7 +2713,7 @@
       "executable": false
     },
     "src/chest/files/ui-pages.ts": {
-      "sha256": "54dc61d41097241742dd3a09a3e8545c35897ecb94ff0c7bed9220551bbe92c2",
+      "sha256": "e495a2c5b14e40e3b4bc84a930dd96e3cc7ba196a6bf18b2984dc2b33f2846a1",
       "executable": false
     },
     "src/chest/files/ui-panel.ts": {
