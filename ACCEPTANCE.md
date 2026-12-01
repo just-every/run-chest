@@ -8,10 +8,10 @@ The primary journey: create a team space, move originals and rights in, install 
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 40 | 47 | 36 | 123 |
+| Core | 40 | 48 | 35 | 123 |
 | Agent surface | 0 | 2 | 24 | 26 |
 | Later | 1 | 4 | 16 | 21 |
-| Full target | 41 | 53 | 76 | 170 |
+| Full target | 41 | 54 | 75 | 170 |
 
 Judged from the code and tests at commit `9e923814f40e83242ce8b8e8c6cc73fcae7a8ab7` (21 October 2026). Field proof register: 25 rows; 0 passed, 0 failed, 25 not run.
 
@@ -346,11 +346,11 @@ Core · target · **partial** · Rules D-1
 4. A revoked device key is refused at once.
 
 **Evidence.** `tests/chest/files.mjs`; `tests/chest/scale-sync.mjs`
-**Gap.** Fresh-judge candidate: the old gap says this protocol exists; only the native clients (SYNC-008) were missing.
+**Gap.** The device protocol is exercised by the current flows. The desktop journeys remain tracked under SYNC-008.
 
 #### SYNC-008 — macOS and Windows clients
 
-Core · target · **missing** · From SYNC-001, TRANSFER-001, BULK-001
+Core · target · **partial** · From SYNC-001, TRANSFER-001, BULK-001
 
 **Requirement.** Installable macOS and Windows clients mount Chest in Finder and Explorer for existing applications. Users choose on-demand files or mirrored folders per space, pin folders offline, set cache budgets and see hydration state. An on-demand file takes no local space for its content until opened, opening it downloads only that file, and **Free up space** returns it to online-only while it stays listed. A VERSION-001 restore reaches each client as a remote change to the same file. Updates, sign-out and uninstall keep unsent work and show what remains locally.
 
@@ -360,8 +360,8 @@ Core · target · **missing** · From SYNC-001, TRANSFER-001, BULK-001
 3. Switch mirror and stream modes, pin a folder, and sign out and uninstall with unsent edits, showing exactly what happens to local work.
 4. A 10 GB online-only folder lists every file while local disk use grows by under 100 MB; opening one 1 GB file downloads only it, and **Free up space** returns the disk use.
 
-**Evidence.** None.
-**Gap.** No native client exists.
+**Evidence.** `scripts/sync-companion/windows/cli.mjs`; `scripts/sync-companion/windows/Program.cs`; `tests/chest/windows-explorer.mjs`; `docs/windows-explorer.md`
+**Gap.** Windows 11 has a read-only Explorer companion for one folder with on-demand originals and Free up space. The native Windows journey and 10 GB scale are unverified. Signed packaging, macOS, writeback, live version updates, mirror and cache controls and unsent-work journeys remain.
 
 #### SYNC-009 — Supported platforms and managed install
 
@@ -375,7 +375,7 @@ Core · target · **missing** · From SYNC-001 · Register R-4, R-5
 3. A release build produces signed installers.
 
 **Evidence.** None.
-**Gap.** No client exists. Notarization and Authenticode receipts are R-4; Jamf and Intune runs are R-5.
+**Gap.** The supported platform matrix and managed installers remain unverified. Notarization and Authenticode receipts are R-4; Jamf and Intune runs are R-5.
 
 #### SYNC-002 — Offline edits and lossless conflicts
 
@@ -416,7 +416,7 @@ Core · target · **missing** · From SYNC-003
 2. After a manager erases content or an admin raises the limit, the queued upload completes without user action and its hash matches.
 
 **Evidence.** None.
-**Gap.** No native client exists.
+**Gap.** The Explorer companion is read-only. Client-side storage-limit refusal and retry journeys remain.
 
 #### SYNC-004 — Streamed creative assets and safe locks
 
@@ -1136,7 +1136,7 @@ Core · target · **partial** · Cites BASE-SECRET-001, BASE-SECRET-002, BASE-AC
 3. A cross-origin mutation, an unauthenticated request and a stale-grant race all fail closed.
 
 **Evidence.** `tests/chest/reading.mjs`; `tests/chest/files.mjs`; `tests/chest/upgrade.mjs`; `tests/chest/restore.mjs`
-**Gap.** Transport and owner-storage encryption proof, installation-wide rotation and recovery, runtime-log canaries and the stale-grant race across every mutation door remain, and so does device-cache encryption on the desktop and mobile clients (SYNC-008, MOBILE-002), which do not exist yet.
+**Gap.** Transport and owner-storage encryption proof, installation-wide rotation and recovery, runtime-log canaries and the stale-grant race across every mutation door remain, and so does device-cache encryption on desktop and mobile (SYNC-008, MOBILE-002).
 
 #### SECURITY-002 — Malware scanning and classification
 
@@ -2311,7 +2311,7 @@ Later · target · **missing** · From SYNC-001
 1. SYNC-008's journey passes on Windows 10 22H2 x64.
 
 **Evidence.** None.
-**Gap.** No client exists.
+**Gap.** The Explorer companion targets Windows 11. The Windows 10 journey is unimplemented.
 
 #### SYNC-012 — Proxy and bandwidth settings
 

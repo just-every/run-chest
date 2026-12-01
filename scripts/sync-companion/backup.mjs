@@ -33,7 +33,7 @@ function validatePaths(entries) {
 }
 
 async function remoteTree(api, folder) {
-  const { cursor, items } = await enumerateTree(api, folder);
+  const { cursor, items } = await enumerateTree(api, { backup: folder });
   const root = items.find(item => item.id === folder);
   if (root?.type !== 'folder') throw new SyncError('invalid_backup_tree');
   const entries = [], children = new Map(), seen = new Set([folder]);
@@ -177,7 +177,7 @@ export async function restoreBackup(options) {
       }
     }
     const present = byPath(local);
-    const scoped = { hydrate: (item, version, offset) => api.hydrate(item, version, offset, folder) };
+    const scoped = { hydrate: (item, version, offset) => api.hydrate(item, version, offset, { backup: folder }) };
     for (const entry of entries) {
       if (entry.type === 'folder') await disk.makeFolder(entry.path);
       else if (!present.has(entry.path)) {

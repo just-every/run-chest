@@ -2,11 +2,11 @@ import { SyncError } from './api.mjs';
 
 // Keep the first journal watermark while walking every candidate page, including
 // pages whose candidates are all hidden by current authorization.
-export async function enumerateTree(api, backup) {
+export async function enumerateTree(api, options) {
   let cursor, after = '';
   const items = [], spaces = new Map();
   for (;;) {
-    const page = await api.tree(after ? { cursor, after } : undefined, backup);
+    const page = await api.tree(after ? { cursor, after } : undefined, options);
     if (!Number.isSafeInteger(page?.cursor) || page.cursor < 0 ||
         !Array.isArray(page.items) || !Array.isArray(page.spaces) ||
         !(page.next === null || typeof page.next === 'string' && page.next.length <= 200 && page.next > after)) {

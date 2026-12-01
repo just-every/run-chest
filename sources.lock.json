@@ -189,7 +189,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "ccfe16f66c5ffce6532cf712a18c6a9f01011057c6d367f87e2864159b04522b",
+      "sha256": "cc2b7c2c9e7771b15e86e14fdf7caff367478c6ca01ebfde25fe5ffeb22b367e",
       "executable": false
     },
     "agent-surface.json": {
@@ -213,7 +213,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "c7ce50fa8deecf9f43f32d8450ae60e3bf4df7117cb858c5fb89110b65b2b208",
+      "sha256": "bbe666789987d8177476f9a7eb0ba21c527e6773d7e14351487b7ed0856c601a",
       "executable": false
     },
     "CLAUDE.md": {
@@ -221,7 +221,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "adfde159c12bc0a745044ac633e0cf1818919dc972caaadd1d98010cbbedb97e",
+      "sha256": "91e9af44d07562f4e37921cfde8d9fe4b02e652ca33cf8542efff8fd475b188f",
       "executable": false
     },
     "DEMO.md": {
@@ -273,7 +273,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "bfbefb45e629837480a711be5a437bfbe75b3f350c7251d643c500e2a0d724de",
+      "sha256": "34d9bc89b1c1a10bc1d1a65de073d076d378a6d57d4efd4eb671fe2ebb7034fa",
       "executable": false
     },
     "docs/collections.md": {
@@ -333,7 +333,7 @@
       "executable": false
     },
     "docs/introduction.md": {
-      "sha256": "dde0e833e12605c1179469300c54c89b1773a0c9e15b9397c0eac35048aff543",
+      "sha256": "84201c6b3f14eeaf2fd0680d3ddc14e2c840283afe5d3e1c869ee14be11f27db",
       "executable": false
     },
     "docs/licenses/pdfjs.txt": {
@@ -393,7 +393,7 @@
       "executable": false
     },
     "docs/site.json": {
-      "sha256": "030f67afa5d0240ca3ef51f5eddacad1f6df18f3bc795933ece54bf694f7452a",
+      "sha256": "b34453cb21e7f94cc678b7049959a8654aa0276d6ac75de2ae86aa96c149b085",
       "executable": false
     },
     "docs/sync-repair.md": {
@@ -414,6 +414,10 @@
     },
     "docs/versions.md": {
       "sha256": "da6987f518504a635999813e9aed2359aeb8b86d4bc8dd5b2d9c0dc9ac53a8fa",
+      "executable": false
+    },
+    "docs/windows-explorer.md": {
+      "sha256": "de4fded4dcd8e90771cfbe21a9d407bb320986541843961f565feb01d41cd3cf",
       "executable": false
     },
     "edition.json": {
@@ -965,7 +969,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "8e02163e59f9213ee7da5d39410f03826c2b9ffdf931337eaab2418c61ae2b95",
+      "sha256": "65f244b3fb9ab80b447d99cb6459b586de25579f6c2847ed065f7bcf39b4a91a",
       "executable": false
     },
     "release-history/0.2.0.json": {
@@ -1897,11 +1901,11 @@
       "executable": false
     },
     "scripts/sync-companion/api.mjs": {
-      "sha256": "7c651017f6495f8d98aef471dd2e84dd2a1005174b1fdcd03a6387bfe6a76275",
+      "sha256": "113f26531f35cc9d2466db857de03adbe20ba71a926d98a8aca283299382e177",
       "executable": false
     },
     "scripts/sync-companion/backup.mjs": {
-      "sha256": "be561176e975ec0261a06aa65521846f084a184801fb60daa232f91eccd82e33",
+      "sha256": "1dc85cd949c1631135ec9fb63a986db1b3354ea718930e585c4d7924fa372c45",
       "executable": false
     },
     "scripts/sync-companion/cli.mjs": {
@@ -1913,7 +1917,7 @@
       "executable": false
     },
     "scripts/sync-companion/enumeration.mjs": {
-      "sha256": "ee715e06cb13c031643c76448c5ee7a627c10cde4ab6f9ed536fe66ae8462940",
+      "sha256": "5df666e3f598cdc86467b8e339970e005b56e5e7681d06a108cb666ad7b768b0",
       "executable": false
     },
     "scripts/sync-companion/run.mjs": {
@@ -1930,6 +1934,30 @@
     },
     "scripts/sync-companion/tree.mjs": {
       "sha256": "d674c63139c45f0a4dfa7c81972ef4c3678f5aca7fbaa250a6be453649ee21be",
+      "executable": false
+    },
+    "scripts/sync-companion/windows/.gitignore": {
+      "sha256": "bed6308a89cccf01b2576cade9bc0e84c47e1b496ad8fc21750722966ce27692",
+      "executable": false
+    },
+    "scripts/sync-companion/windows/ChestExplorer.csproj": {
+      "sha256": "95d646c6f8440e0774c5db1ad078842dc7be1d9f04cb8a6a9fb08cb1115e7057",
+      "executable": false
+    },
+    "scripts/sync-companion/windows/cli.mjs": {
+      "sha256": "6eb7b652585d2d0fd1de8e6a7b39838fdc81abe754bca58b61cf58747afae5f5",
+      "executable": false
+    },
+    "scripts/sync-companion/windows/CloudFiles.cs": {
+      "sha256": "e1e00e225a29d6234799b0be12fc219f6690ac21b68ef93648417343816f0cbf",
+      "executable": false
+    },
+    "scripts/sync-companion/windows/Program.cs": {
+      "sha256": "42ab2b55ffdd2d19e1d2fa5194d1938733fae212e77d1debd17ab3d527039deb",
+      "executable": false
+    },
+    "scripts/sync-companion/windows/tree.mjs": {
+      "sha256": "54e67fb734d817ad55d623f8f238fe304fbbe2643477a5fabbf31838e0ed35f9",
       "executable": false
     },
     "scripts/third-party-licenses.mjs": {
@@ -2517,7 +2545,7 @@
       "executable": false
     },
     "src/chest/files/items.ts": {
-      "sha256": "3ebc85f1c4bf7a3a36e6b35097efa413d3611321be046c7b01f4da12f0c1b0fd",
+      "sha256": "08678df6e0bc03bf770a39cb26c6f64a537e5560a3f9f37d55b752928cdeb539",
       "executable": false
     },
     "src/chest/files/link-archive.ts": {
@@ -2657,7 +2685,7 @@
       "executable": false
     },
     "src/chest/files/sync.ts": {
-      "sha256": "5b79d5b5b54cf507da42dc73ff4d1342ee926c2983529a3ca71ffea34917b440",
+      "sha256": "5aad6d2d88b001685b076a2d04fe30b811b813f83486fd323bfba1b5772ce05a",
       "executable": false
     },
     "src/chest/files/trash.ts": {
@@ -2709,7 +2737,7 @@
       "executable": false
     },
     "src/chest/files/ui-pages.ts": {
-      "sha256": "11c699d4e2f5627b9153279a0b0e917adf8e2cd228cb6f2a381a66175c1407fc",
+      "sha256": "fd9b18f159c7406eb3578e35905835dbecb0841bd27729f2d383cbe077da7d1d",
       "executable": false
     },
     "src/chest/files/ui-panel.ts": {
@@ -6245,7 +6273,7 @@
       "executable": false
     },
     "tests/chest/files.mjs": {
-      "sha256": "42208ebc90a18bbec66058949f953155fcfd28759f446f2e1c3bc8263645dd8e",
+      "sha256": "fd099fc5cd53892256959846bd66f32df3bc34c6ca24252239da299ed6bd21e0",
       "executable": false
     },
     "tests/chest/filing.mjs": {
@@ -6562,6 +6590,10 @@
     },
     "tests/chest/upload-resume-flow.mjs": {
       "sha256": "19f90113b2424698f3a254a754aa8dba6204dfc4aef345f65913ee6620f9a4f2",
+      "executable": false
+    },
+    "tests/chest/windows-explorer.mjs": {
+      "sha256": "5d44add74e9f66e435b2fd21125e39808b758eaf1c279c10aab87534dc959fdd",
       "executable": false
     },
     "tests/chest/wopi-flow.mjs": {

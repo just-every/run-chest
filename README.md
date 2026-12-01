@@ -71,6 +71,10 @@ For browser co-editing, install the bundled Collabora editor during
 [local setup](RUN-LOCALLY.md#add-browser-co-editing) and confirm it in Chest.
 HTML and SVG are served as sandboxed plain text.
 
+**Windows Explorer.** The Windows 11 companion opens files on demand from one
+Chest folder. Enroll it in **Sync devices** and [build and run the read-only
+companion](docs/windows-explorer.md).
+
 ## Move-in and recovery
 
 **Move in** brings a folder from your computer, or the `.zip` downloads from

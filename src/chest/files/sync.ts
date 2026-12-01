@@ -138,11 +138,15 @@ export async function changes(env: Bindings, s: Session, url: URL) {
  return { cursor: consumed.length ? consumed.at(-1)!.seq : until, until, more: window.length > 500, changes: result }
 }
 export async function hydrate(env: Bindings, s: Session, key: string, url: URL, request: Request) {
- const w = await who(env, s), folder = url.searchParams.get('backup')
- if (folder) await backupScope(env, s, w, folder, key)
- const item = await get<Item>(env, 'item', key), version = url.searchParams.get('version') ?? item.payload.current
+ const w = await who(env, s), params = url.searchParams, backup = params.get('backup')
+ if (backup) await backupScope(env, s, w, backup, key)
+ const folder = params.get('folder'), path = params.get('path')
+ const scoped = folder !== null || path !== null
+ if (scoped) insist(folder && path && params.get('version'), 'invalid_snapshot')
+ const version = params.get('version') ?? (await get<Item>(env, 'item', key)).payload.current
  insist(version, 'not_a_file')
- return bytes(env, s, w, key, version, true, request.headers.get('range'), 'sync.hydrate')
+ return bytes(env, s, w, key, version, true, request.headers.get('range'), 'sync.hydrate',
+  scoped ? { folder: folder!, path: path! } : undefined)
 }
 // The copy is named after the device that made it; a second copy from the same device in the same folder is numbered.
 const conflictName = (name: string, device: string, taken: Set<string>) => {

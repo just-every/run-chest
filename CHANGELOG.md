@@ -10,6 +10,9 @@
 
 No database migrations are added in this release.
 
+- **Windows Explorer.** Mount one Chest folder read-only, open originals on
+  demand and release their downloaded bytes with **Free up space**.
+
 ## 0.2.3 — 2026-11-30
 
 Release carries the site bundle.

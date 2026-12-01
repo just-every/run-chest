@@ -41,12 +41,14 @@ export function client({ origin, token, allowHttp = false, fetch: fetchImpl = gl
   };
   return {
     origin: url.origin,
-    tree: (page, backup) => json('/tree' + query({ ...page, backup })),
+    tree: (page, { backup, signal } = {}) => json('/tree' + query({ ...page, backup }), { signal }),
     policy: folder => json(`/repair?folder=${encodeURIComponent(folder)}`),
     report: body => json('/repair', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }),
     applyConflict: body => json('/repair/conflict', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }),
-    hydrate: (item, version, offset = 0, backup) => request(`/items/${encodeURIComponent(item)}/content` + query({ version, backup }),
-      { headers: offset ? { range: `bytes=${offset}-` } : {} }),
+    hydrate: (item, version, offset = 0, { backup, signal, snapshot } = {}) =>
+      request(`/items/${encodeURIComponent(item)}/content` + query({ version, backup, ...snapshot }), {
+        signal, headers: offset ? { range: `bytes=${offset}-` } : {},
+      }),
     upload: (item, base, body) => json(`/items/${encodeURIComponent(item)}/content`, {
       method: 'PUT', headers: { 'if-match': base, 'content-type': 'application/octet-stream' }, body,
     }),

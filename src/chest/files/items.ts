@@ -131,8 +131,17 @@ export async function children(env: Bindings, w: Who, ctx: Ctx, parent: string |
 }
 // Every original response needs download rights, including inline text and range requests.
 // Restricted readers use rendered page previews. Recheck access after reading content, before returning a response.
-export async function bytes(env: Bindings, s: Session, w: Who, key: string, versionId: string, download: boolean, range?: string | null, action?: string) {
+type FolderSnapshot = { folder: string; path: string }
+function checkSnapshot(ctx: Ctx, version: string, snapshot?: FolderSnapshot) {
+ if (!snapshot) return
+ const root = ctx.chain.findIndex(node => node.id === snapshot.folder && node.payload.type === 'folder')
+ insist(root >= 0 && root < ctx.chain.length - 1 && ctx.chain.at(-1)!.payload.current === version &&
+  ctx.chain.slice(root + 1).map(node => node.payload.name).join('\\') === snapshot.path, 'snapshot_changed', 409)
+}
+
+export async function bytes(env: Bindings, s: Session, w: Who, key: string, versionId: string, download: boolean, range?: string | null, action?: string, snapshot?: FolderSnapshot) {
  const ctx = await context(env, w, key), item = ctx.chain.at(-1)!; demand(ctx, 'view')
+ checkSnapshot(ctx, versionId, snapshot)
  await guardDownload(env,s,item)
  const v = item.payload.versions.find(v => v.id === versionId); insist(v, 'version_not_found', 404)
  demand(ctx, 'download')
@@ -144,6 +153,7 @@ export async function bytes(env: Bindings, s: Session, w: Who, key: string, vers
   if (!range) response.headers.set('content-length', String(v.size))
  }
  const current = await context(env, await (await import('./access')).who(env, s), key); demand(current, 'download')
+ checkSnapshot(current, versionId, snapshot)
  insist(current.chain.at(-1)!.payload.versions.some(version => version.id === v.id && version.checksum === v.checksum), 'version_not_found', 404)
  const size = range ? Number(response.headers.get('content-length')) : v.size
  await recordAccess(env, s, item, action ?? (download || range ? 'version.download' : 'version.preview'), v.id, size)
