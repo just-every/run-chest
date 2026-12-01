@@ -38,7 +38,9 @@ export async function collaboraSetupFlow(stage) {
 
  const signIn = async (as, width = 1440) => {
    const cookie = await devSession(origin, devKey, as);
-   const context = await browser.newContext({ viewport: { width, height: 1000 } });
+   const mobile = width === 390 ? { isMobile: true, hasTouch: true,
+    userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' } : {};
+   const context = await browser.newContext({ viewport: { width, height: 1000 }, ...mobile });
    await context.addCookies(cookie.split('; ').map(pair => {
     const split = pair.indexOf('=');
     return { name: pair.slice(0, split), value: pair.slice(split + 1), url: origin };
@@ -100,9 +102,10 @@ export async function collaboraSetupFlow(stage) {
     await page.keyboard.press('Escape');
     await welcome.waitFor({ state: 'hidden' });
    }
-   const mobileEdit = frame.locator('#mobile-edit-button');
+   const canvas = frame.locator('#document-container'), mobileEdit = frame.locator('#mobile-edit-button');
+   await expect(canvas.or(mobileEdit).filter({ visible: true }).first()).toBeVisible({ timeout: 30000 });
    if (await mobileEdit.isVisible()) await mobileEdit.click();
-   await frame.locator('#document-container').click({ position: { x: 250, y: 220 } });
+   await canvas.click({ position: { x: 250, y: 220 } });
    await page.keyboard.press('Control+Home');
    if (secondRow) await page.keyboard.press('ArrowDown');
    await page.keyboard.type(value);
