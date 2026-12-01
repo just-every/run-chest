@@ -10,14 +10,15 @@ import { personName } from '../names'
 import { commentChannels } from './comment-preferences'
 // Notices record the mail outcome, including suppression when that channel is disabled.
 export const notice = (to: string, type: string, item: string | null, from: string, message: string, request?: string) => fresh<Notice>('notice', { to, type, item, from, message, at: now(), read: false, email: 'queued', ...(request ? { request } : {}) })
-export async function commentNotices(env: Bindings, from: string, item: string, thread: string, recipients: Iterable<[string, { type: string; direct: boolean; requiresFollow?: boolean }]>, message: (type: string) => string) {
+export async function commentNotices(env: Bindings, from: string, comment: { item: string; thread: string; version: string | null }, recipients: Iterable<[string, { type: string; direct: boolean; requiresFollow?: boolean }]>, message: (type: string) => string) {
  const rows: Row<Notice>[] = [], preconditions: { sql: string; params: unknown[] }[] = []
  for (const [to, { type, direct, requiresFollow }] of recipients) {
   if (to === from) continue
-  const channels = await commentChannels(env, to, item, thread, direct, requiresFollow)
+  const channels = await commentChannels(env, to, comment.item, comment.thread, direct, requiresFollow)
   preconditions.push(...channels.preconditions)
   if (!channels.inApp && !channels.email) continue
-  const row = notice(to, type, item, from, message(type))
+  const row = notice(to, type, comment.item, from, message(type))
+  if (comment.version) row.payload.commentVersion = comment.version
   if (!channels.inApp) row.payload.inApp = false
   if (!channels.email) row.payload.email = 'suppressed:preference'
   rows.push(row)

@@ -33,7 +33,7 @@ export async function externalComment(env:Bindings,request:Request,secret:string
  insist((recent?.n??0)<20,'comment_rate_limited',429)
  const row=fresh<LinkComment>('comment',{item:key,version:version??null,author:actor,message:text(form.get('message'),'comment',4000),at:now(),link:r.link.id})
  const custodian=r.link.payload.custodian??r.link.payload.createdBy
- const notes=await commentNotices(env,actor,key,row.id,[[custodian,{type:'comment',direct:false}]],()=>`${actor} commented on "${r.root.payload.name}":\n\n${row.payload.message}`)
+ const notes=await commentNotices(env,actor,{item:key,thread:row.id,version:row.payload.version},[[custodian,{type:'comment',direct:false}]],()=>`${actor} commented on "${r.root.payload.name}":\n\n${row.payload.message}`)
  await commit(env,null,[{row},...notes.rows.map(row=>({row}))],{by:actor,fences:r.fences,preconditions:notes.preconditions,audits:[{action:'link.comment',object:key,detail:{link:r.link.id,comment:row.id,version}}]})
  await deliver(env,null,notes.rows)
  return new Response(null,{status:303,headers:{location:base,'cache-control':'no-store'}})

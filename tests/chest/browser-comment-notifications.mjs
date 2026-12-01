@@ -20,7 +20,7 @@ try {
  const executablePath = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH;
  browser = await chromium.launch({headless: true, ...(executablePath ? {executablePath} : {}), args: ['--use-mock-keychain', '--password-store=basic']});
  const pageFor = async cookie => {
-  const ctx = await browser.newContext({ignoreHTTPSErrors: true});
+  const ctx = await browser.newContext({ignoreHTTPSErrors: true, viewport: {width: 1440, height: 900}});
   await ctx.addCookies(cookie.split('; ').map(c => {
    const i = c.indexOf('=');
    return {name: c.slice(0, i), value: c.slice(i + 1), url: h.origin};
@@ -80,6 +80,7 @@ try {
  await post('Default settings deliver this ordinary comment.');
  await checkDelivery('Default settings deliver this ordinary comment.', true, true);
 
+ await recipient.setViewportSize({width: 390, height: 844});
  await setModes('direct', 'direct');
  assert.deepEqual(await h.api(settingsPath, member), {inApp: 'all', email: 'all'});
  await h.api(settingsPath, owner, {inApp: 'invalid', email: 'none'}, 400);
@@ -142,8 +143,22 @@ try {
  await post('An unfollowed file stays quiet.', {item: shared});
  await checkDelivery('An unfollowed file stays quiet.', false, false);
 
+ await h.api(`/items/${file.id}/versions`, owner, {base64: Buffer.from('Updated delivery terms').toString('base64')});
+ const ownerThread = await h.api(`/items/${file.id}/comments`, owner, {message: 'A private comment assigned to the colleague.', assignee: memberEmail});
+ await go(author, '/app/notices');
+ await expect(author.getByText('A private comment assigned to the colleague.', {exact: true})).toBeVisible();
+ assert.ok((await h.api('/notices', member)).some(n => n.payload.item === file.id && n.payload.type === 'comment.assignment'));
+
  await h.api(`/items/${file.id}/unshare`, owner, {principal: memberEmail});
  await h.api(`/items/${file.id}/comment-subscription`, member, {action: 'mute'}, 403);
+ assert.ok(!(await h.api('/tasks', member)).some(t => t.id === ownerThread.id));
+ assert.ok(!(await h.api('/notices', member)).some(n => n.payload.item === file.id && n.payload.type.startsWith('comment')));
+ const pinned = await h.api(`/items/${file.id}/links`, owner, {audience: 'organisation', role: 'viewer', versionMode: 'pinned', version: file.payload.current});
+ await h.api('/links/open', member, {token: new URL(pinned.url).pathname.split('/s/')[1]});
+ assert.equal((await h.api(`/items/${file.id}`, member)).item.current, file.payload.current);
+ assert.ok(!(await h.api('/notices', member)).some(n => n.payload.item === file.id && n.payload.type.startsWith('comment')));
+ await go(author, '/app/notices');
+ await expect(author.getByText('A private comment assigned to the colleague.', {exact: true})).toHaveCount(0);
  console.log('FOLLOW-003 browser preferences, independent channels, file and thread mutes, follow, and retained comment tasks passed');
 } finally {
  await browser?.close();

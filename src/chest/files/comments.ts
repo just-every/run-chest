@@ -70,7 +70,7 @@ async function addFollowers(env: Bindings, ctx: Ctx, version: string | null, rec
  }
 }
 async function publish(env: Bindings, s: Session, ctx: Ctx, row: Row<Comment>, previous: Row<Comment> | undefined, action: string, recipients: Recipients, message: (type: string) => string) {
- const notes = await commentNotices(env, s.operator.email, row.payload.item, row.id, recipients, message)
+ const notes = await commentNotices(env, s.operator.email, { item: row.payload.item, thread: row.id, version: row.payload.version }, recipients, message)
  await commit(env, s, [{ row, ...(previous ? { previous } : {}) }, ...notes.rows.map(row => ({ row }))], {
   fences: [...ctx.fences, ...[...recipients.values()].flatMap(r => r.ctx.fences)],
   preconditions: [...[...recipients.keys()].map(activeGuard), ...notes.preconditions],
@@ -198,7 +198,7 @@ export async function carryComment(env: Bindings, s: Session, w: Who, key: strin
   carriedFrom: { thread: source.id, version: source.payload.version, anchor: source.payload.anchor, by: s.operator.email, at }, carryFingerprint: fingerprint,
  }, receipt)
  const message = `${personLine(s.operator.displayName, s.operator.email)} carried a PDF thread forward on "${item.payload.name}":\n\n${row.payload.message}`
- const notes = await commentNotices(env, s.operator.email, key, source.id, [...recipients].map(([email, info]) => [email, { ...info, type: 'comment.carry' }]), () => message)
+ const notes = await commentNotices(env, s.operator.email, { item: key, thread: source.id, version }, [...recipients].map(([email, info]) => [email, { ...info, type: 'comment.carry' }]), () => message)
  try {
   await commit(env, s, [{ row }, ...notes.rows.map(row => ({ row }))], {
    fences: [...ctx.fences, source, ...[...recipients.values()].flatMap(r => r.ctx.fences)], preconditions: [...[...recipients.keys()].map(activeGuard), ...notes.preconditions],

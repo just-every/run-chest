@@ -64,6 +64,7 @@ export async function requestErasure(env:Bindings,s:Session,input:any,authorized
 type Plan={records:Row[];selected:Row[];personal:Row[];person:Awaited<ReturnType<typeof identityPlan>>|null;email:string|null}
 async function continueErasure(env:Bindings,s:Session,receipt:Row<ErasureReceipt>,plan:Plan){
  const p=receipt.payload,ids=new Set([...p.items,...p.documents]),removed=new Map(plan.selected.map(r=>[r.id,r])),protectedKinds=new Set(['erasure','erasure-journal','erasure-backup','erasure-hold','audit-erased'])
+ for(const op of plan.person?.ops??[])if(op.remove)removed.set(op.row.id,op.row)
  for(const key of p.documents)await eraseImportCustody(env,s,key)
  if(plan.person&&plan.email)await eraseIdentityCustody(env,s,plan.email,plan.person.hash)
  const related=new Set<string>(ids)
