@@ -23,9 +23,10 @@ If the checkout changes either pin, use its current versions in the fallback.
 ## Resume a first launch
 
 `rer setup` starts a temporary app after building and applying migrations.
-If migrations succeeded and the temporary app timed out while Vite was
-starting, run `rer dev` in the same checkout and wait for `RER_READY`. The
-managed launch can take several minutes and can resume the saved setup. Verify
+If migrations succeeded but setup failed at **Starting your application on
+this computer** or **Your application is running locally**, run `rer dev`
+in the same checkout and wait for `RER_READY`. The managed launch can take
+several minutes and can resume the saved setup. Verify
 the listener with `GET /health` on the `RER_READY` address. Open the private
 `RER_OPEN` link locally and complete the first-run form if it appears. For
 diagnostics, keep the launch output in a local file that only you can read and
@@ -235,7 +236,9 @@ the archive. Start development to use the restored installation.
 Other supported operations are `rer verify`, `rer deploy` and `rer describe`.
 
 Use `rer dev --stop` or `rer preview --stop` (or Ctrl-C) before `rer build`,
-`rer verify`, `rer reset` and data transfer. Reset removes only the
+`rer verify`, `rer reset` and data transfer. If stop reports a local lifecycle
+error, repeat it with `--json` and confirm the server is stopped before
+continuing. Reset removes only the
 declared local inventory: local database/storage state, owner and sessions,
 CLI and installer bookkeeping, and generated private settings. It
 keeps source, dependencies, exports and deployment receipts. It refuses active

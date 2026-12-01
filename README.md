@@ -16,8 +16,8 @@ rer setup --owner-email you@example.com
 rer dev
 ```
 
-Setup briefly starts the app to prepare the owner. If it applies migrations
-and then times out waiting for readiness, see [resume a first launch](RUN-LOCALLY.md#resume-a-first-launch).
+Setup briefly starts the app to prepare the owner. If setup applies migrations
+but fails during local startup, see [resume a first launch](RUN-LOCALLY.md#resume-a-first-launch).
 
 Chest is a private, owner-operated file system for a business's files: a free,
 open source alternative to Google Drive, Dropbox and Box that you run yourself.
@@ -71,6 +71,13 @@ plain text. Other formats, including Office files, download; there is no
 in-browser editor and no desktop or phone sync app yet (**Sync devices** says
 so and points to browser and phone uploads). HTML and SVG never render as
 active content.
+
+## Adapt Chest for your business
+
+The [adaptation guide](docs/adapt-chest.md) shows how to brand an installed
+workspace, add a searchable Library field and set an intake policy.
+[Saltmarsh Outdoor Co.](examples/saltmarsh-outdoor/README.md) applies those
+settings to warranty claims for a Maine outdoor-gear retailer.
 
 ## Move-in and recovery
 

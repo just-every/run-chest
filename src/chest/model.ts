@@ -1,4 +1,4 @@
-export type Field = { name: string; type: 'text'|'number'|'date'|'boolean'; required: boolean }
+export type Field = { name: string; type: 'text'|'number'|'date'|'boolean'; required: boolean; showInList?: boolean }
 export type Grant = { principal: string; role: 'reader'|'editor'|'reviewer' }
 export type Collection = { name: string; grants: Grant[] }
 export type Person = { email: string; name: string; role: string; status: string; development: boolean }

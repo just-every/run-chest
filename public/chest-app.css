@@ -182,6 +182,9 @@ blockquote { margin: 0; }
 .rec-name h2 a::after { content: ""; position: absolute; inset: 0; }
 .rec-name > div { min-width: 0; }
 .rec-rel { margin-top: 2px; color: var(--chest-muted); font-size: 13px; }
+.rec-fields { margin: 6px 0 0; font-size: 13px; overflow-wrap: anywhere; }
+.rec-fields dt, .rec-fields dd { display: inline; }
+.rec-fields dt { margin-right: 6px; color: var(--chest-muted); }
 .rec-facts { display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr) 112px 112px; margin-top: 18px; }
 .rec-facts > div { min-width: 0; padding: 0 10px; border-left: 1px solid var(--chest-line); }
 .rec-facts dt { color: var(--chest-muted); font-size: 12px; }

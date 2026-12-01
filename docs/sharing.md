@@ -40,10 +40,12 @@ keeps the people and groups it is shared with.
 
 ## Ask anyone to upload: file requests
 
-On a folder, **File request** makes a link that lets anyone upload into that
-folder without an account. They cannot see what is already there. You can
-give it a title, a message, the file types it accepts, the largest file size
-and a deadline. **Close request** stops it.
+In **Manage this folder**, **File request** makes a link that lets anyone
+upload into that folder without an account. They cannot see what is already
+there. The request title and message appear on the upload page. You can
+set allowed types, a maximum file size, a deadline and the handling of
+duplicates. With **Hold duplicates for review**, staff can release or reject
+the held submission under **File request**. **Close request** stops uploads.
 
 ## Shared too widely
 

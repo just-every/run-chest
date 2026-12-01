@@ -56,7 +56,12 @@ async function ui(request:Request,original:Bindings){const url=new URL(request.u
   const fields=await request.formData();const input:any={};for(const [key,value] of fields)if(typeof value==='string')input[key]=value
   const returnTo=input.returnTo||'/app/files';back=returnTo
   // Document type forms send one row per field; a row without a name is left out.
-  if(/^\/schemas(\/[^/]+)?$/.test(input.path))input.fields=[...fields.keys()].filter(k=>/^f\.\d+\.name$/.test(k)).map(k=>k.split('.')[1]).filter(n=>String(input[`f.${n}.name`]).trim()).map(n=>({name:String(input[`f.${n}.name`]).trim(),type:input[`f.${n}.type`],required:input[`f.${n}.required`]==='true'}))
+  if(/^\/schemas(\/[^/]+)?$/.test(input.path))input.fields=[...fields.keys()]
+   .filter(k=>/^f\.\d+\.name$/.test(k)&&String(input[k]).trim())
+   .map(k=>{
+    const prefix=k.slice(0,-'name'.length)
+    return {name:String(input[k]).trim(),type:input[prefix+'type'],required:input[prefix+'required']==='true',showInList:input[prefix+'showInList']==='true'}
+   })
   // Filing forms send typed fields as one input per field of the chosen document type.
   if(typeof input.schema==='string'&&/^\/documents(\/[^/]+\/filing)?$/.test(input.path))input.fields=typedValues(await get<Schema>(env,'schema',input.schema),input)
   if(input.path==='/security/policy')input.groups=Object.keys(input).filter(k=>k.startsWith('mfaGroup:')).map(k=>k.slice(9))
