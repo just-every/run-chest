@@ -6181,7 +6181,7 @@
       "executable": false
     },
     "tests/chest/collabora-live.mjs": {
-      "sha256": "3bbf4ac383351091810720d5bc1e74abe858b55ea729144a574a3b34b80e21d1",
+      "sha256": "5e265294ea718c9dd7d34e8292df90b1ab8df60a78840e67cffa3244b3b4ff3d",
       "executable": false
     },
     "tests/chest/collection.mjs": {
@@ -6421,7 +6421,7 @@
       "executable": false
     },
     "tests/chest/restriction-flow.mjs": {
-      "sha256": "02242333eebe1e4c6e859de5a05e90495c48d63d4a4075b41170b62fdfc486d8",
+      "sha256": "76bc8183435d2bf4241bdfe29110bad572c1a2c1e252e342d985243a4544ec8b",
       "executable": false
     },
     "tests/chest/role-browser-matrix.mjs": {

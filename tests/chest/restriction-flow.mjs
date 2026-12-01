@@ -6,8 +6,8 @@ import {harness} from './harness.mjs';
 import {docx,xlsx,pptx} from './office-fixtures.mjs';
 
 // Built HTTP and UI doors. Only Collabora's conversion network edge is replaced unless a live URL is supplied.
-export async function restrictionFlow({browserProof=false,collaboraUrl}={}){
- const provider=collaboraUrl??'https://synthetic-chest-render.test',pdf=await PDFDocument.create();
+export async function restrictionFlow({browserProof=false,collabora}={}){
+ const provider=collabora?.url??'https://synthetic-chest-render.test',pdf=await PDFDocument.create();
  for(const [n,size] of [[1,[612,792]],[2,[640,800]]])pdf.addPage(size).drawText(`synthetic-chest-${n}`,{x:40,y:700});
  const pdfBytes=await pdf.save(),png=await readFile('tests/chest/scan-nda.png');
  let conversions=0,beforeConvert=null;
@@ -15,7 +15,7 @@ export async function restrictionFlow({browserProof=false,collaboraUrl}={}){
   if(new URL(request.url).origin!==new URL(provider).origin)return;
   assert.match(new URL(request.url).pathname,/^\/cool\/convert-to\/(pdf|png)$/);
   conversions++;if(beforeConvert){const action=beforeConvert;beforeConvert=null;await action()}
-  if(collaboraUrl)return fetch(request.url,{method:request.method,headers:Object.fromEntries(request.headers),body:await request.arrayBuffer()});
+  if(collabora)return collabora.fetch(request);
   const data=(await request.formData()).get('data');assert.equal(typeof data.arrayBuffer,'function');
   if(request.url.endsWith('/png'))assert.equal((await PDFDocument.load(await data.arrayBuffer())).getPageCount(),1,'only one rendered PDF page reaches the raster converter');
   return new Response(request.url.endsWith('/png')?png:pdfBytes,{headers:{'content-type':request.url.endsWith('/png')?'image/png':'application/pdf'}});
@@ -82,7 +82,7 @@ export async function restrictionFlow({browserProof=false,collaboraUrl}={}){
   assert.ok(conversions>0);
   await h.api(`/items/${text.id}/settings`,owner,{noDownload:true});delete h.vars.COLLABORA_URL;await h.stop();await h.start();
   const unavailable=await h.raw(`/api/chest/items/${text.id}/rendered-preview/${text.item.current}`,people.viewer);assert.equal(unavailable.status,503);assert.equal((await unavailable.json()).error,'collabora_not_configured');await originalDenied(text,people.viewer);
-  console.log(`ROLE-001 rendered previews: text, Office, PDF and raster; both restriction scopes and reader roles; originals, retained versions, range, sync, archive and extraction refused; conversion-time revoke and public-link revoke passed (${collaboraUrl?'live Collabora conversion':'conversion network edge'})`);
+  console.log(`ROLE-001 rendered previews: text, Office, PDF and raster; both restriction scopes and reader roles; originals, retained versions, range, sync, archive and extraction refused; conversion-time revoke and public-link revoke passed (${collabora?'live Collabora conversion':'conversion network edge'})`);
  }finally{await h.close()}
 }
 
