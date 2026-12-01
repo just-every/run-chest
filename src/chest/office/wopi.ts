@@ -20,6 +20,7 @@ import { policy } from '../ui-shell'
 import { failure } from '../api'
 import { editorAccess, type EditorSession } from './editor-access'
 import { presence } from './presence'
+import { isOffice } from './service'
 type Lock={item:string;lock:string;version:string;expires:number}
 const lockKey=(item:string)=>`wopi-lock:${item}`
 async function engine(env:Bindings,extension:string){
@@ -33,14 +34,14 @@ async function engine(env:Bindings,extension:string){
 }
 export async function openCollabora(env:Bindings,s:Session,item:string){
  const w=await who(env,s),ctx=await context(env,w,item);demand(ctx,'view');demand(ctx,'download');const row=ctx.chain.at(-1)!,current=row.payload.versions.at(-1)
- insist(current&&/\.(docx|xlsx|pptx)$/i.test(current.filename),'collabora_format_unavailable',415)
+ insist(current&&isOffice(current.filename),'collabora_format_unavailable',415)
  await requireEditorEnabled(env)
  const target=await engine(env,current.filename.split('.').at(-1)!.toLowerCase()),token=randomToken('chest_editor_'),guest=(s as any).guestWho as typeof w|undefined
  const payload:EditorSession={item,email:s.operator.email,tokenHash:await tokenHash(token),expires:Math.min(s.expiresAt,Date.now()+30*60000),...(guest?{guest:{admission:(s as any).guestAdmission,link:guest.guest!.fences.find(r=>r.kind==='public-link')!.id,session:guest.guest!.fences.find(r=>r.kind==='guest-session')!.id}}:{staff:{session:s.id,kind:s.kind}})}
- const session=fresh('editor-session',payload)
+ const session=fresh('editor-session',payload),wopiPath='/wopi/files/'+item
  await admitEditor(env,s,item,session,ctx.fences,current.id)
- target.searchParams.set('WOPISrc',`${env.AUTH_ORIGIN}/wopi/files/${item}`)
- return publicPage('Open in Collabora Online',`<section data-collabora data-origin="${esc(target.origin)}" data-restore="${esc(row.payload.versions.findLast(v=>v.arrival==='restore')?.id??'')}" data-state="/wopi/files/${esc(item)}/state"><p>${esc(row.payload.name)} · ${esc(s.operator.email)}</p><p role="status" aria-live="polite" data-collabora-status>Open the editor to begin. Restores are checked while this page is open.</p><form method="post" target="chest-collabora" action="${esc(target.href)}"><input type="hidden" name="access_token" value="${esc(token)}"><input type="hidden" name="access_token_ttl" value="${payload.expires}"><button class="action">Continue to Collabora</button></form><p class="quiet office-presence" role="status" data-collabora-presence hidden>Checking who is editing…</p><iframe class="office-frame" name="chest-collabora" title="Collabora Online editor" hidden></iframe>${allowed(ctx,'contribute')&&/\.docx$/i.test(current.filename)?'<details><summary>Review suggestions</summary><button type="button" class="action" data-review-decision="accept" disabled>Accept suggestion</button> <button type="button" class="action" data-review-decision="reject" disabled>Reject suggestion</button></details>':''}</section><script src="/chest-collabora.js" defer></script>`,200,{'content-security-policy':policy.replace("form-action 'self'",`form-action 'self' ${target.origin}`).replace("frame-src 'self'",`frame-src 'self' ${target.origin}`),'referrer-policy':'no-referrer'})
+ target.searchParams.set('WOPISrc',env.AUTH_ORIGIN+wopiPath)
+ return publicPage('Open in Collabora Online',`<section data-collabora data-origin="${esc(target.origin)}" data-restore="${esc(row.payload.versions.findLast(v=>v.arrival==='restore')?.id??'')}" data-state="${esc(wopiPath)}/state" data-presence="${esc(wopiPath)}/presence"><p>${esc(row.payload.name)} · ${esc(s.operator.email)}</p><p role="status" aria-live="polite" data-collabora-status>Open the editor to begin. Restores are checked while this page is open.</p><form method="post" target="chest-collabora" action="${esc(target.href)}"><input type="hidden" name="access_token" value="${esc(token)}"><input type="hidden" name="access_token_ttl" value="${payload.expires}"><button class="action">Continue to Collabora</button></form><p class="quiet office-presence" role="status" data-collabora-presence hidden>Checking who is editing…</p><iframe class="office-frame" name="chest-collabora" title="Collabora Online editor" hidden></iframe>${allowed(ctx,'contribute')&&/\.docx$/i.test(current.filename)?'<details><summary>Review suggestions</summary><button type="button" class="action" data-review-decision="accept" disabled>Accept suggestion</button> <button type="button" class="action" data-review-decision="reject" disabled>Reject suggestion</button></details>':''}</section><script src="/chest-collabora.js" defer></script>`,200,{'content-security-policy':policy.replace("form-action 'self'",`form-action 'self' ${target.origin}`).replace("frame-src 'self'",`frame-src 'self' ${target.origin}`),'referrer-policy':'no-referrer'})
 }
 async function editorAuthority(env:Bindings,request:Request,item:string){
  const url=new URL(request.url),token=url.searchParams.get('access_token')??request.headers.get('authorization')?.replace(/^Bearer /,'')??''
@@ -53,15 +54,16 @@ export async function wopiResponse(request:Request,env:Bindings):Promise<Respons
  const url=new URL(request.url),parts=url.pathname.split('/').filter(Boolean);if(parts[0]!=='wopi'||parts[1]!=='files'||!parts[2]||parts.length>4)return null
  const item=parts[2]
  try{
+  const heartbeat=request.method==='POST'&&parts[3]==='presence'
+  if(heartbeat)insist(request.headers.get('origin')===env.AUTH_ORIGIN&&request.headers.get('sec-fetch-site')!=='cross-site','invalid_origin',403)
   const a=await editorAuthority(env,request,item),file=a.ctx.chain.at(-1)!,current=file.payload.versions.at(-1);insist(current,'version_not_found',404)
   const state={version:current.id,restore:file.payload.versions.findLast(v=>v.arrival==='restore')?.id??''}
+  if(heartbeat){
+   const {people}=await presence(env,a.s,item,{mode:allowed(a.ctx,'contribute')?'editing':'viewing'},a)
+   return Response.json({...state,editors:people.filter(person=>person.mode==='editing').map(person=>person.name)},{headers:{'cache-control':'no-store'}})
+  }
   if(request.method==='POST'&&parts[3]==='state'&&request.headers.get('content-type')?.includes('application/json')){
    const input=await request.json() as any
-   if(input?.event==='presence'){
-    insist(request.headers.get('origin')===env.AUTH_ORIGIN&&request.headers.get('sec-fetch-site')!=='cross-site','invalid_origin',403)
-    const {people}=await presence(env,a.s,item,{mode:allowed(a.ctx,'contribute')?'editing':'viewing'},a)
-    return Response.json({...state,editors:people.filter(person=>person.mode==='editing').map(person=>person.name)},{headers:{'cache-control':'no-store'}})
-   }
    insist(input?.event==='provider-refused'&&typeof input.kind==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(input.kind),'invalid_editor_outcome')
    const key='editor-outcome:'+a.row.id+':'+input.kind,prior=await maybe(env,'editor-outcome',key)
    if(!prior)await commit(env,a.s,[{row:fresh('editor-outcome',{session:a.row.id,kind:input.kind},key)}],{fences:[...a.ctx.fences,a.row],audits:[{action:'office.provider.refused',object:item,detail:{session:a.row.id,source:'Browser-reported provider outcome',code:input.kind==='limitreached'?'editor_capacity_reached':input.kind,limit:'provider',currentUse:null,maximum:null}}]})
@@ -78,7 +80,11 @@ export async function wopiResponse(request:Request,env:Bindings):Promise<Respons
    const source=new Uint8Array(await original.arrayBuffer());insist(source.length===current.size&&await digest(source)===current.checksum,'blob_integrity',503)
    editorSize=trackedSource(source).length
   }
-  if(request.method==='GET'&&!parts[3])return Response.json({PostMessageOrigin:new URL(env.AUTH_ORIGIN).origin,BaseFileName:file.payload.name,OwnerId:file.payload.createdBy,Size:editorSize,UserId:await digest(new TextEncoder().encode(a.s.operator.email)),UserFriendlyName:a.s.operator.displayName||a.s.operator.email,Version:current.id,UserCanWrite:!readonly,ReadOnly:readonly,UserCanOnlyComment:commenter&&!document,...(commenter&&document?{DisableChangeTrackingRecord:false,HideChangeTrackingControls:true}:{}),IsAnonymousUser:false,SupportsLocks:!readonly,SupportsGetLock:true,SupportsUpdate:!readonly,SupportsRename:false,UserCanRename:false,UserCanNotWriteRelative:true,DisableExport:false,DisablePrint:false,LastModifiedTime:current.at},{headers:{'cache-control':'no-store'}})
+  if(request.method==='GET'&&!parts[3]){
+   const extension=current.filename.slice(current.filename.lastIndexOf('.')).toLowerCase()
+   const filename=file.payload.name.toLowerCase().endsWith(extension)?file.payload.name:current.filename
+   return Response.json({PostMessageOrigin:new URL(env.AUTH_ORIGIN).origin,BaseFileName:filename,OwnerId:file.payload.createdBy,Size:editorSize,UserId:await digest(new TextEncoder().encode(a.s.operator.email)),UserFriendlyName:a.s.operator.displayName||a.s.operator.email,Version:current.id,UserCanWrite:!readonly,ReadOnly:readonly,UserCanOnlyComment:commenter&&!document,...(commenter&&document?{DisableChangeTrackingRecord:false,HideChangeTrackingControls:true}:{}),IsAnonymousUser:false,SupportsLocks:!readonly,SupportsGetLock:true,SupportsUpdate:!readonly,SupportsRename:false,UserCanRename:false,UserCanNotWriteRelative:true,DisableExport:false,DisablePrint:false,LastModifiedTime:current.at},{headers:{'cache-control':'no-store'}})
+  }
   if(request.method==='GET'&&parts[3]==='contents'){
    const response=await bytes(env,a.s,a.w,item,current.id,true,null,'office.download')
    if(!commenter||!document)return response

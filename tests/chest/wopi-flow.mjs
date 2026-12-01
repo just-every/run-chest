@@ -8,7 +8,7 @@ export async function wopiFlow({browserProof=false}={}){
  const post=(path,input,cookie)=>h.fetch(path,{method:'POST',headers:{origin:h.origin,'content-type':'application/x-www-form-urlencoded',...(cookie?{cookie}:{})},body:new URLSearchParams(input).toString()});
  const editor=async(path,cookie)=>{const response=await h.raw(path,cookie,{});assert.equal(response.status,200,await response.clone().text());const html=await response.text(),token=html.match(/name="access_token" value="([^"]+)"/)[1],wopi=new URL(html.match(/action="([^"]+)"/)[1].replaceAll('&amp;','&')).searchParams.get('WOPISrc');assert.ok(wopi);return {token,path:new URL(wopi).pathname}};
  const call=(e,method='GET',sub='',headers={},body)=>h.fetch(e.path+sub+'?access_token='+e.token,{method,headers,body});
- const heartbeat=(e,origin=h.origin)=>call(e,'POST','/state',{origin,'content-type':'application/json'},JSON.stringify({event:'presence',name:'Forged author',mode:'editing'}));
+ const heartbeat=(e,origin=h.origin)=>call(e,'POST','/presence',{origin,'content-type':'application/json'},JSON.stringify({name:'Forged author',mode:'editing'}));
  const changed=text=>{const parts=unzipSync(docx());parts['word/document.xml']=strToU8(strFromU8(parts['word/document.xml']).replace('Harbor renewal agreement',text));return zipSync(parts)};
  try{
   await h.raw('/auth/bootstrap',null,{token:h.vars.SETUP_TOKEN,displayName:'Alex Morgan'});const owner=await h.signIn(h.vars.OWNER_EMAIL),space=(await h.api('/files',owner)).personal,file=await h.api('/items',owner,{space,name:'Agreement.docx',base64:Buffer.from(docx()).toString('base64')});
@@ -24,6 +24,9 @@ export async function wopiFlow({browserProof=false}={}){
   assert.deepEqual((await(await heartbeat(staff)).json()).editors,['writer@outside.test']);
   assert.deepEqual((await h.api(presencePath,owner)).people,[{email:'writer@outside.test',name:'writer@outside.test',mode:'editing'}]);
   assert.equal((await h.fetch(base+`/presence/${file.id}`,{headers:{cookie:guestCookie}})).status,401,'the guest roster requires the same password admission as the editor');
+  const otherFile=await h.api('/items',owner,{space,name:'Private agreement.docx',base64:Buffer.from(docx()).toString('base64')});
+  await h.api(`/items/${otherFile.id}/presence`,owner,{mode:'editing'});
+  assert.equal((await h.fetch(base+`/presence/${otherFile.id}`,{headers:{cookie}})).status,403,'a verified guest cannot read presence outside the grant');
   assert.equal((await call(staff,'POST','contents',{},changed('Refused without a lock'))).status,401); // token is bound to the exact file, including its path
   assert.equal((await call(staff,'POST','/contents',{'X-WOPI-Lock':'synthetic-chest-1'},changed('No lock'))).status,409);
   const lock='synthetic-chest-1';assert.equal((await call(staff,'POST','',{'X-WOPI-Override':'LOCK','X-WOPI-Lock':lock})).status,200);

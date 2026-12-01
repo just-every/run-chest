@@ -44,7 +44,7 @@ for (const host of document.querySelectorAll('[data-collabora]')) {
   if (!loaded || stopped || checking) return;
   checking = true;
   try {
-   const response = await fetch(host.dataset.state, {method: 'POST', headers: {authorization: 'Bearer ' + token, 'content-type': 'application/json'}, body: JSON.stringify({event: 'presence'}), cache: 'no-store'});
+   const response = await fetch(host.dataset.presence, {method: 'POST', headers: {authorization: 'Bearer ' + token}, cache: 'no-store'});
    if (stopped) return;
    if (!response.ok) {
     roster.textContent = 'Co-author presence is unavailable.';

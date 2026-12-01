@@ -14,6 +14,7 @@ export async function liveCollaboraPresenceJourney(h, owner, browser, {stage}) {
  const names = ['Alex Morgan', 'Luis Navarro', guestEmail];
  for (const width of [1440, 390]) {
   const workbook = await h.api('/items', owner, {space, name:`Pricing ${width}.xlsx`, base64:Buffer.from(xlsx()).toString('base64')});
+  if (width===390) await h.api(`/items/${workbook.id}/rename`, owner, {name:'Pricing without a filename extension'});
   await h.api(`/items/${workbook.id}/shares`, owner, {principal:staffEmail, role:'editor'});
   const {link, url} = await h.api(`/items/${workbook.id}/links`, owner, {audience:'guests', guests:[guestEmail], role:'editor'});
   const base = new URL(url).pathname, guestFile = `${base}/guest/${workbook.id}`;
@@ -58,8 +59,8 @@ export async function liveCollaboraPresenceJourney(h, owner, browser, {stage}) {
     await page.getByRole('button', {name:'Open in Collabora Online', exact:true}).click();
     const roster = page.locator('[data-collabora-presence]');
     await expect(roster).toBeHidden();
-    const heartbeat = page.waitForResponse(response => new URL(response.url()).pathname.endsWith('/state') &&
-     response.request().method()==='POST' && response.request().postDataJSON()?.event==='presence', {timeout:60000});
+    const heartbeat = page.waitForResponse(response => new URL(response.url()).pathname.endsWith('/presence') &&
+     response.request().method()==='POST', {timeout:60000});
     const [joined] = await Promise.all([heartbeat, (async () => {
      await page.getByRole('button', {name:'Continue to Collabora', exact:true}).click();
      await expect(page.frameLocator('iframe[title="Collabora Online editor"]').locator('#document-container')).toBeVisible({timeout:60000});

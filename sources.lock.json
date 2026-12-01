@@ -649,7 +649,7 @@
       "executable": false
     },
     "public/chest-collabora.js": {
-      "sha256": "2c019d08de4be4cc0e9c3cf98a9978a403459d689930a0af797cdd9a2b32b2bf",
+      "sha256": "e175c9efd61e7dd2b25f51ebcef090eec95a072eecb60517c1da868325c8cbb6",
       "executable": false
     },
     "public/chest-copy.js": {
@@ -2485,7 +2485,7 @@
       "executable": false
     },
     "src/chest/files/guest-mutations.ts": {
-      "sha256": "d85ba4d48c9e7b497fe2cdf0f1c2a3376f2adb81449b01ee6ad48378b35f82da",
+      "sha256": "09802fdfb4cee68ac51103950820fd22ef49378e5dd67f7ba05b4dc7a6d9a815",
       "executable": false
     },
     "src/chest/files/guest-policy.ts": {
@@ -3041,7 +3041,7 @@
       "executable": false
     },
     "src/chest/office/wopi.ts": {
-      "sha256": "b99b8efe001c120c52a7e1a8535a1be59aec703ec02b7950f7c8e11da666fd67",
+      "sha256": "4c8e6b38b8ed4416644c28519403edb22bfa1d53b167b6dbd60f017c850f0ce2",
       "executable": false
     },
     "src/chest/office/word.ts": {
@@ -6189,7 +6189,7 @@
       "executable": false
     },
     "tests/chest/collabora-presence-flow.mjs": {
-      "sha256": "56bef45483dd7b8cc657558b9ec30bda2be947c1cec6fabd2496ad7477bfb49d",
+      "sha256": "04efce9126aab3ad82955feb8274021721a0795c7f8b3045a558e15aad2b0e3a",
       "executable": false
     },
     "tests/chest/collection.mjs": {
@@ -6521,7 +6521,7 @@
       "executable": false
     },
     "tests/chest/wopi-flow.mjs": {
-      "sha256": "d4ad924f15cd9c86c6534a2b01e15581f1fa18e377fbd3f1f6d125184b28b068",
+      "sha256": "1df9adf7ee1779819bc8d1af12d8fd0a0e702c2b6182a60e803644c99b2b396b",
       "executable": false
     },
     "THIRD-PARTY-LICENSES.md": {
