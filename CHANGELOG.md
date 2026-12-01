@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.5 — 2026-12-01
+
+- **Files check on a busy machine.** `pnpm run test:browser:files` passes where a company's agent runs it: the resumed 150 MB upload fails only if its progress stops for three minutes (it was cut off at 93% by a fixed three-minute cap), the viewer tooltip is awaited on hover rather than after a fixed 350 ms, and the scan-field snapshots wait for the reloaded file page to load its styles before measuring width.
+- `@runeditrun/rer` is pinned to 0.2.161, which runs build, install and deploy inside an agent's sandbox without reading other processes.
+
+No database migrations are added in this release.
+
 ## 0.2.4 — 2026-12-01
 
 - **Hosted mail.** `rer deploy` accepts `MAIL_PROVIDER=rer`: the `MAIL_FROM`, `MAIL_RELAY_URL` and `MAIL_API_KEY` a Business's `mail.sender` gives send Chest's sign-in mail through Run Edit Run managed mail. Cloudflare Email Sending (`MAIL_PROVIDER=cloudflare` with `MAIL_ACCOUNT_ID`) is accepted too, and the self-hosted server (`rer run server`) takes the same settings. Before, the deploy hook refused anything but SendGrid or Resend.
