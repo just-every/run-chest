@@ -16,8 +16,3 @@ declare module 'tesseract.js-core/tesseract-core-lstm.js' {
   destroy(reader: Reader): void
  }>
 }
-
-declare module '*.traineddata.gz?url&inline' {
- const data: string
- export default data
-}

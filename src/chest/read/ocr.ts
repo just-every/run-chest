@@ -1,15 +1,13 @@
-import { Buffer } from 'node:buffer'
 import { gunzipSync } from 'fflate'
 import { franc } from 'franc-min'
 import createTesseract from 'tesseract.js-core/tesseract-core-lstm.js'
 import wasm from 'tesseract.js-core/tesseract-core-lstm.wasm'
-import english from '@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz?url&inline'
-import spanish from '@tesseract.js-data/spa/4.0.0_best_int/spa.traineddata.gz?url&inline'
+import type { Bindings } from '../../auth.server'
 import type { PageImage } from './raster'
 
 export const OCR_PARSER = 'tesseract.js-core@6.1.2'
 
-export async function recognize(image: PageImage) {
+export async function recognize(env: Bindings, image: PageImage) {
  // Use the Worker's compiled module and bundled language data. The engine gets a
  // fresh instance per page, and its virtual filesystem holds only this page.
  // The Emscripten glue expects __dirname under nodejs_compat.
@@ -23,9 +21,11 @@ export async function recognize(image: PageImage) {
   print() {},
   printErr() {},
  })
- for (const [language, data] of [['eng', english], ['spa', spanish]]) {
-  const compressed = Buffer.from(data.slice(data.indexOf(',') + 1), 'base64')
-  core.FS.writeFile(`/${language}.traineddata`, gunzipSync(compressed))
+ for (const language of ['eng', 'spa']) {
+  const url = new URL(`/chest-ocr/${language}.traineddata.gz`, env.RER_DEV_ORIGIN ?? env.AUTH_ORIGIN)
+  const response = await env.ASSETS?.fetch(new Request(url))
+  if (!response?.ok) throw new Error('A bundled OCR language model could not be loaded.')
+  core.FS.writeFile(`/${language}.traineddata`, gunzipSync(new Uint8Array(await response.arrayBuffer())))
  }
  core.FS.writeFile('/input', image.bytes)
  const reader = new core.TessBaseAPI()

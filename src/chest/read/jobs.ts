@@ -142,7 +142,7 @@ async function readPage(env: Bindings, row: Row<Extraction>, config: ReaderConfi
     result = t
    } else {
     const { recognize, OCR_PARSER } = await import('./ocr')
-    const t = await recognize(image)
+    const t = await recognize(env, image)
     mine.parser = x.parser = OCR_PARSER
     result = { ...t, readable: !!t.text }
    }
