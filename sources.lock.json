@@ -189,7 +189,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "4f09481e2352b762d1eec9a814479a65aa490111e78fe8d2aee4294fc3bd7cbc",
+      "sha256": "68a4da22f3e1b304c642fd510863639967e0778e9c2a796dd79f1f76fd04173c",
       "executable": false
     },
     "agent-surface.json": {
@@ -213,7 +213,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "14f0414f73bdc1fcda4f9c7014d0b37440a61198d38437db65f6d580f60265f9",
+      "sha256": "4cd67f4e5da48f34adc7616ebaad9db326efb2884bf5b1237a958aa547958a01",
       "executable": false
     },
     "CLAUDE.md": {
@@ -221,7 +221,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "a8d4004bdaa0e3fb51bc036d2fe120752147684c45fd4c95db6de99a932a3ade",
+      "sha256": "de5f6cf619899a8154f83a1a6054ad72b59f25b50656ebc8f789ad689282bfb1",
       "executable": false
     },
     "DEMO.md": {
@@ -345,7 +345,7 @@
       "executable": false
     },
     "docs/office.md": {
-      "sha256": "0312c2509403b0bf9e101ca4a2c5e999b65e2b5696bf1b4b0f1e1dd7ec2595bd",
+      "sha256": "5f1dd01371810525cb3c30b46cff6ab41b675e61e5e273e335b941f2eb567d87",
       "executable": false
     },
     "docs/open-source.md": {
@@ -649,7 +649,7 @@
       "executable": false
     },
     "public/chest-collabora.js": {
-      "sha256": "0037249cb4371c5f430f66aca36a64346dfd7618da67e8bae84549bc4a61a007",
+      "sha256": "5cff22ca921608a0cf0db5d0f58311bcc085219d12ef884eb9af2cebb4f709fa",
       "executable": false
     },
     "public/chest-copy.js": {
@@ -2433,7 +2433,7 @@
       "executable": false
     },
     "src/chest/files/api.ts": {
-      "sha256": "20488736f354568e4b2641836053456f7e0cdafb303d6dccfb60e332593499b8",
+      "sha256": "c1feb16f3912dea345f3d747f11f44ca3c046f4029f9a2f6ddc7da8ed3b65bf4",
       "executable": false
     },
     "src/chest/files/archive-preview.ts": {
@@ -2449,7 +2449,7 @@
       "executable": false
     },
     "src/chest/files/comments.ts": {
-      "sha256": "875ee1cc4d170a561ff29df6460ef4b24e38d79108ded472401c6fc137f01e66",
+      "sha256": "7c000c9bfeffce860bc4d3f145cbe431246b227dbc90ccf5992a8b38b120471f",
       "executable": false
     },
     "src/chest/files/compare.ts": {
@@ -2605,11 +2605,11 @@
       "executable": false
     },
     "src/chest/files/shares.ts": {
-      "sha256": "8dba2d93e2f793cb68fc71e3e03b1f4cb4024e4e40b8aa28dc42d5c26f17dfea",
+      "sha256": "0198adfcb21582c0a38526c0fd1c9ecdeb4c5646a399e3f243bc77d36e0f897c",
       "executable": false
     },
     "src/chest/files/sharing-policy.ts": {
-      "sha256": "fa1e5b9fc89371d6229a39e0e043019e60aa850e4615c9cb6036685f5864ff16",
+      "sha256": "1b3d3667d47ed27213f5aab25ab7e01e39d5a618abeaeab0ad642ff5cece1cc6",
       "executable": false
     },
     "src/chest/files/space-policy.ts": {
@@ -2645,7 +2645,7 @@
       "executable": false
     },
     "src/chest/files/ui-comments.ts": {
-      "sha256": "028f65b0b8c4a9cd988eaa0057a843219a2615f9ac49e6adc9b4ab9cf5bb8c32",
+      "sha256": "2bcc4acd918507899e9bce49cb99c91c97f58eeb8919f1d0fb5e04c11c6fa55f",
       "executable": false
     },
     "src/chest/files/ui-folder-metadata.ts": {
@@ -2721,7 +2721,7 @@
       "executable": false
     },
     "src/chest/files/views.ts": {
-      "sha256": "00fa84d1af04304fcea046eba747a20a8717ed86d7bb0721de6c699abfc3a222",
+      "sha256": "5e3a1cc4f8e309c40627899db25e68887108a492cefab7b400c8a49408d2ce87",
       "executable": false
     },
     "src/chest/files/zone.ts": {
@@ -3009,7 +3009,7 @@
       "executable": false
     },
     "src/chest/office/review-package.ts": {
-      "sha256": "4d059ebb15d5a15899819c7172923a1beedfc439e8287d689ea5b0f3dfa5f599",
+      "sha256": "a9648b88f669cb3658e3bbd233e5b3aa3189f3d39d6d2b69fe21ea1a49ef8a26",
       "executable": false
     },
     "src/chest/office/service.ts": {
@@ -3037,7 +3037,7 @@
       "executable": false
     },
     "src/chest/office/wopi.ts": {
-      "sha256": "d40c2b22d51bb9082bc762fdcc077b58e4a7e6203060d7856ff4acb84e0c61ee",
+      "sha256": "037e7c55b4e3f0bb744c85c82377085f8c86ba99dffad80ba3f7dc97595beb36",
       "executable": false
     },
     "src/chest/office/word.ts": {
@@ -6181,7 +6181,7 @@
       "executable": false
     },
     "tests/chest/collabora-live.mjs": {
-      "sha256": "531008e79d89779fd7bd671e8c436df1773554cc0b8ad35af59c3c1c93f86757",
+      "sha256": "081309d2354a093c28bb616529710923002e377231c1c07ca95857b0740ce70b",
       "executable": false
     },
     "tests/chest/collection.mjs": {

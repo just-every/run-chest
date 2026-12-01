@@ -43,7 +43,7 @@ import { spaceSettingsView } from './space-settings'
 import { home, itemView, search, spaceView } from './views'
 import { sharingPolicy } from './people'
 import { list } from '../store'
-import { comment, replyComment, resolveComment, carryComment, unresolvedComments } from './comments'
+import { comment, replyComment, resolveComment, carryComment, unresolvedComments, officeMentionPicker, pendingOfficeMentions, grantOfficeMention } from './comments'
 import { readOffice, saveOffice, officeDocument, suggestOffice } from '../office/service'
 import { presence } from '../office/presence'
 import { apply, plan, undo } from './rewind'
@@ -119,6 +119,10 @@ export async function filesExecute(env: Bindings, request: Request, s: Session, 
   if (post && sub === 'comments' && version && verb === 'reply') return replyComment(env, s, w, key, version, input)
   if (post && sub === 'comments' && version && verb === 'resolve') return resolveComment(env, s, w, key, version, input)
   if (post && sub === 'collabora')return openCollabora(env,s,key)
+  if (sub === 'office-mentions' && key && !version) {
+   if (get) return url.searchParams.has('q') ? officeMentionPicker(env, w, key, url.searchParams.get('q')!) : pendingOfficeMentions(env, w, key)
+   if (post) return grantOfficeMention(env, s, w, key, input)
+  }
   if (post && !key) return createItem(env, s, w, input)
   if (get && key && !sub) return itemView(env, s, w, key)
   if (get && sub === 'rendered-preview') return renderedPreview(env,s,w,key,version,url.searchParams.get('page'))

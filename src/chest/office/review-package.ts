@@ -1,6 +1,6 @@
 import { unzipSync, zipSync, strToU8 } from 'fflate/browser'
 import { OfficeArchive } from './archive'
-import { attr, elements, parseXml, serializeXml, type Element, type Node } from './xml'
+import { attr, descendants, elements, parseXml, serializeXml, type Element, type Node } from './xml'
 import { insist } from '../model'
 
 export type ReviewRecord = { key:string; author:string; value:string; kind:'comment'|'ins'|'del'; part:string; id:string }
@@ -45,9 +45,62 @@ export function reviewRecords(bytes:Uint8Array):ReviewRecord[]{
  for(const record of records){insist(!keys.has(record.key),'duplicate_review_identifier',409);keys.add(record.key)}
  return records
 }
+
+// Writer exports rich comment links as either relationships or HYPERLINK fields.
+function writerFieldLinks(comment: Element) {
+ const links: string[] = []
+ let field: { instruction: string; label: string; result: boolean } | undefined
+ for (const run of descendants(comment, 'r')) for (const node of elements(run)) {
+  if (node.localName === 'fldChar') {
+   const type = attr(node, 'fldCharType')
+   if (type === 'begin') field = { instruction: '', label: '', result: false }
+   if (type === 'separate' && field) field.result = true
+   if (type === 'end' && field) {
+    const match = /^\s*HYPERLINK\s+"([^"]+)"(?:\s+\\l\s+"([^"]+)")?\s*$/i.exec(field.instruction)
+    if (match && field.label.startsWith('@')) links.push(match[1] + (match[2] ? `#${match[2]}` : ''))
+    field = undefined
+   }
+  }
+  if (field && node.localName === 'instrText' && !field.result) field.instruction += node.textContent
+  if (field?.result && node.localName === 't') field.label += node.textContent
+ }
+ return links
+}
+
+// Match the current file's URL and a mention run, never document text or pasted addresses.
+export function newWriterMentions(source: Uint8Array, content: Uint8Array, profile: string) {
+ const parts = packageParts(content), comments = parts['word/comments.xml'], relations = parts['word/_rels/comments.xml.rels']
+ if (!comments) return []
+ const links = new Map<string, string>()
+ for (const rel of relations ? descendants(parseXml(relations), 'Relationship') : []) {
+  if (attr(rel, 'Type').endsWith('/hyperlink') && attr(rel, 'TargetMode') === 'External') links.set(attr(rel, 'Id'), attr(rel, 'Target'))
+ }
+ const original = packageParts(source)['word/comments.xml']
+ const previous = new Set(original ? descendants(parseXml(original), 'comment').map(node => attr(node, 'id')) : [])
+ const entries = []
+ for (const node of descendants(parseXml(comments), 'comment')) {
+  if (previous.has(attr(node, 'id'))) continue
+  const targets = [...writerFieldLinks(node), ...descendants(node, 'hyperlink').filter(link => link.textContent?.startsWith('@')).map(link => links.get(attr(link, 'id')))]
+  const emails = [...new Set(targets.flatMap(target => {
+   if (!target?.startsWith(profile)) return []
+   let email: string
+   try { email = decodeURIComponent(target.slice(profile.length)) } catch { return [] }
+   return email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? [email.toLowerCase()] : []
+  }))]
+  if (!emails.length) continue
+  const message = descendants(node, 'p').map(p => descendants(p, 't').map(t => t.textContent).join('')).join('\n').replaceAll('\u00a0', ' ').trim()
+  insist(emails.length <= 20 && entries.length < 20 && message.length <= 4000, 'invalid_mentions')
+  if (message) entries.push({ message, emails })
+ }
+ return entries
+}
 export function projectReview(bytes:Uint8Array,decisions:Map<string,'accept'|'reject'>=new Map(),stripAll=false):Uint8Array{
  const parts=packageParts(bytes),removed=new Set<string>()
  for(const path of Object.keys(parts))if(/(?:^|\/)(?:comments?\d*|commentAuthors|commentsExtended|commentsIds|people)\.xml$/i.test(path))removed.add(path)
+ for (const path of [...removed]) {
+  const i = path.lastIndexOf('/') + 1, relations = `${path.slice(0, i)}_rels/${path.slice(i)}.rels`
+  if (parts[relations]) removed.add(relations)
+ }
  for(const [path,bytes]of Object.entries(parts))if(isXml(path)&&!removed.has(path)){
   const doc=parseXml(bytes)
   const walk=(parent:Node,restoring=false)=>{for(const e of elements(parent)){

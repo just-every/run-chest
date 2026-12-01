@@ -68,6 +68,17 @@ on the host page to accept or reject one change and save an attributed version.
 Spreadsheet and presentation commenter sessions allow comments only. Every
 request rechecks current staff or verified guest access and the retained version.
 
+## Mention a teammate in a DOCX comment
+
+In Collabora, start a new comment and type `@` followed by a teammate's name.
+Chest shows eligible teammates who can already open the file first. Select a
+name, write your comment and save it. Chest sends a notice with your name, the
+comment text and a link when Collabora saves the document.
+
+For a teammate who needs access, choose **Grant commenter access … and notify**
+above the editor. Chest checks the current sharing policy before granting access
+and sending the mention. A teammate on a blocked domain stays out of the picker.
+
 ## PDF annotations and restricted previews
 
 Under **Comments**, choose **Annotate a PDF**, select the retained version and

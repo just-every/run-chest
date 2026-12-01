@@ -868,8 +868,8 @@ Core · target · **partial** · From EDIT-001 · Rules D-3
 5. A save adding a comment under B's name is refused with `author_mismatch` and creates no version.
 6. The mention steps repeat with an XLSX, a PPTX and an ODT comment.
 
-**Evidence.** `tests/chest/wopi-flow.mjs`; `tests/chest/collabora-live.mjs`; `tests/chest/role-review-flow.mjs`
-**Gap.** Attributed comments and forged-author refusal are proven with real CODE; the mention people list, grant offers and notifications inside the editor remain.
+**Evidence.** `tests/chest/wopi-flow.mjs`; `tests/chest/collabora-live.mjs`; `tests/chest/collabora-mentions.mjs`; `tests/chest/role-review-flow.mjs`
+**Gap.** Real CODE exercises attributed DOCX comments and forged-author refusal, and new DOCX comments can mention eligible teammates, send notices and email, and offer commenter grants. Group mentions, access requests when the author cannot share, and mentions in the other Office formats remain.
 
 #### EDIT-008 — Review loop: assigned comments and one thread everywhere
 

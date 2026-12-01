@@ -9,11 +9,14 @@ import { ChestError, insist, now, type Row } from '../model'
 import { get, sessionPredicate, snapshot } from '../store'
 import { commit, fresh, maybe, next, where, withCommitAttachment } from '../files/repo'
 import { allowed, context, demand, who } from '../files/access'
+import { prepareOfficeMentions } from '../files/comments'
+import { deliver } from '../files/notify'
 import { admit, bytes } from '../files/items'
 import { versionPublication } from '../files/governance'
 import { protect } from '../upload-protection/guard'
 import { assertContent } from '../content-security/scan'
 import { preserveWopiParts, validateWopiReview } from './wopi-review'
+import { newWriterMentions } from './review-package'
 import { trackedSource } from './wopi-source'
 import { guestIdentityForSession, type GuestSession } from '../files/guest-links'
 import { guestAuthorityForIdentity } from '../files/guest-mutations'
@@ -46,7 +49,8 @@ export async function openCollabora(env:Bindings,s:Session,item:string){
  const session=fresh('editor-session',payload)
  await admitEditor(env,s,item,session,ctx.fences,current.id)
  target.searchParams.set('WOPISrc',`${env.AUTH_ORIGIN}/wopi/files/${item}`)
- return publicPage('Open in Collabora Online',`<section data-collabora data-origin="${esc(target.origin)}" data-restore="${esc(row.payload.versions.findLast(v=>v.arrival==='restore')?.id??'')}" data-state="/wopi/files/${esc(item)}/state"><p>${esc(row.payload.name)} · ${esc(s.operator.email)}</p><p role="status" aria-live="polite" data-collabora-status>Open the editor to begin. Restores are checked while this page is open.</p><form method="post" target="chest-collabora" action="${esc(target.href)}"><input type="hidden" name="access_token" value="${esc(token)}"><input type="hidden" name="access_token_ttl" value="${payload.expires}"><button class="action">Continue to Collabora</button></form><iframe class="office-frame" name="chest-collabora" title="Collabora Online editor" hidden></iframe>${allowed(ctx,'contribute')&&/\.docx$/i.test(current.filename)?'<details><summary>Review suggestions</summary><button type="button" class="action" data-review-decision="accept" disabled>Accept suggestion</button> <button type="button" class="action" data-review-decision="reject" disabled>Reject suggestion</button></details>':''}</section><script src="/chest-collabora.js" defer></script>`,200,{'content-security-policy':policy.replace("form-action 'self'",`form-action 'self' ${target.origin}`).replace("frame-src 'self'",`frame-src 'self' ${target.origin}`),'referrer-policy':'no-referrer'})
+ const mentions = !guest && allowed(ctx, 'comment') && /\.docx$/i.test(current.filename)
+ return publicPage('Open in Collabora Online',`<section data-collabora data-origin="${esc(target.origin)}" data-restore="${esc(row.payload.versions.findLast(v=>v.arrival==='restore')?.id??'')}" data-state="/wopi/files/${esc(item)}/state"${mentions ? ` data-mentions="/api/chest/items/${esc(item)}/office-mentions"` : ''}><p>${esc(row.payload.name)} · ${esc(s.operator.email)}</p><p role="status" aria-live="polite" data-collabora-status>Open the editor to begin. Restores are checked while this page is open.</p><form method="post" target="chest-collabora" action="${esc(target.href)}"><input type="hidden" name="access_token" value="${esc(token)}"><input type="hidden" name="access_token_ttl" value="${payload.expires}"><button class="action">Continue to Collabora</button></form>${mentions ? '<small data-mention-help hidden>To mention a teammate, type @ followed by their name in a new comment.</small><p role="status" aria-live="polite" data-mention-status hidden></p><section data-mention-offers aria-label="Comment mentions that need access" hidden></section>' : ''}<iframe class="office-frame" name="chest-collabora" title="Collabora Online editor" hidden></iframe>${allowed(ctx,'contribute')&&/\.docx$/i.test(current.filename)?'<details><summary>Review suggestions</summary><button type="button" class="action" data-review-decision="accept" disabled>Accept suggestion</button> <button type="button" class="action" data-review-decision="reject" disabled>Reject suggestion</button></details>':''}</section><script src="/chest-collabora.js" defer></script>`,200,{'content-security-policy':policy.replace("form-action 'self'",`form-action 'self' ${target.origin}`).replace("frame-src 'self'",`frame-src 'self' ${target.origin}`),'referrer-policy':'no-referrer'})
 }
 async function editorAuthority(env:Bindings,request:Request,item:string){
  const url=new URL(request.url),token=url.searchParams.get('access_token')??request.headers.get('authorization')?.replace(/^Bearer /,'')??''
@@ -124,7 +128,10 @@ export async function wopiResponse(request:Request,env:Bindings):Promise<Respons
    }
    await protect(env,a.s,{item:file,space:file.payload.space,parent:file.payload.parent,name:current.filename},content)
    const version=await admit(env,content,current.filename,a.s.operator.email,'browser edit',{},suggestion?{suggestion}:{}),result=next(file,await versionPublication(env,a.ctx,file.payload,version))
-   await commit(env,a.s,[{row:result,previous:file},{row:next(active,{...active.payload,version:version.id,expires:Date.now()+30*60000}),previous:active}],{fences:[...a.ctx.fences,a.row],changes:[{item,space:a.ctx.space.id,kind:'version'}],audits:[{action:suggestion?.decision?'suggestion.decide':suggestion?'suggestion.add':'version.upload',object:item,detail:{version:version.id,arrival:'browser edit',...suggestion}}]})
+   const entries = !a.w.guest && document ? newWriterMentions(source, content, `${env.AUTH_ORIGIN}/app/items/${item}#mention-`) : []
+   const mentions = entries.length ? await prepareOfficeMentions(env, a.s, a.w, a.ctx, version, entries) : null
+   await commit(env,a.s,[{row:result,previous:file},{row:next(active,{...active.payload,version:version.id,expires:Date.now()+30*60000}),previous:active}, ...mentions?.ops ?? []],{fences:[...a.ctx.fences,a.row,...mentions?.fences ?? []],preconditions:mentions?.preconditions,changes:[{item,space:a.ctx.space.id,kind:'version'}],audits:[{action:suggestion?.decision?'suggestion.decide':suggestion?'suggestion.add':'version.upload',object:item,detail:{version:version.id,arrival:'browser edit',...suggestion}}, ...mentions?.audits ?? []]})
+   if (mentions) await deliver(env, a.s, mentions.notes)
    return new Response(null,{status:200,headers:{'X-WOPI-ItemVersion':result.payload.versions.at(-1)!.id}})
   }
   insist(false,'method_not_allowed',405)

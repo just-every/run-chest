@@ -16,10 +16,13 @@ export function externalReason(p:LinkPolicy, audience:string, recipients:string[
 export function publicPolicyReason(p:LinkPolicy,l:Pick<PublicLink,'audience'|'guests'|'domain'>) {
  return externalReason(p,l.audience??'public',l.audience==='guests'?l.guests:l.audience==='domain'?[l.domain!]:[]) || (p.allowNonMembers===false?'sharing_policy_non_members_disabled':null)
 }
+export function namedExternalRecipients(p: Pick<Required<LinkPolicy>, 'organizationDomains'>, emails: string[]) {
+ return emails.filter(email => !p.organizationDomains.includes(email.split('@')[1]))
+}
 export async function sharePolicy(env:Bindings,w:Who,ctx:Ctx,emails:string[],input:any,audience='named') {
  const policy=await effectiveLinkPolicy(env,w,ctx.space.id),p=policy.rules
  insist(p.allowEditors || ctx.state.manager,'sharing_policy_managers_only',403)
- const external=audience==='named'?emails.filter(e=>!p.organizationDomains.includes(e.split('@')[1])):emails
+ const external=audience==='named'?namedExternalRecipients(p,emails):emails
  const reason=audience==='named'&&!external.length?null:audience==='organisation'||audience==='restricted'?null:externalReason(p,audience,external)
  insist(!reason,reason??'sharing_policy_refused',403)
  if(ctx.space.payload.kind==='team' && !p.allowNonMembers){

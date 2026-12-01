@@ -1,13 +1,16 @@
 import type { Bindings } from '../../auth.server'
 import type { Session } from '../../modules/operator-auth/index.mjs'
 import { ChestError, insist, now, text, type Row } from '../model'
-import { assertContent } from '../content-security/scan'
+import { assertContent, contentReadable } from '../content-security/scan'
 import { commit, fresh, maybe, next, where } from './repo'
-import { allowed, context, demand, whoFor, type Ctx, type Who } from './access'
+import { allowed, context, demand, start, whoFor, type Ctx, type Who } from './access'
 import { deliver, notice } from './notify'
-import { personLine } from '../names'
+import { personLine, personName } from '../names'
 import { digest } from '../blobs'
 import type { ImportedSource } from './comment-import'
+import { effectiveLinkPolicy } from './link-policy'
+import { externalReason, namedExternalRecipients } from './sharing-policy'
+import { prepareShare } from './shares'
 
 export type PdfAnchor = { kind: 'pdf'; page: number; region: [number, number, number, number] }
 export type Reply = { id: string; author: string; message: string; at: string; mentions?: string[]; imported?: Pick<ImportedSource, 'provider'|'file'|'id'|'authorId'|'authorName'> }
@@ -19,6 +22,7 @@ export type Comment = {
  imported?: ImportedSource
  assignmentGap?: string
  taskCustodians?: string[]
+ office?: { pending: string[] }
 }
 const activePerson = (env: Bindings, email: string) => env.DB.prepare("SELECT 1 FROM oa_operators WHERE email=? AND status='active'").bind(email).first()
 const activeGuard = (email: string) => ({ sql: "INSERT INTO chest_assert(ok) SELECT CASE WHEN EXISTS(SELECT 1 FROM oa_operators WHERE email=? AND status='active') THEN 1 ELSE 0 END", params: [email] })
@@ -34,6 +38,122 @@ async function recipient(env: Bindings, key: string, version: string | null, ema
   && (version === null || ctx.chain.at(-1)!.payload.versions.some(v => v.id === version))
  if (required) insist(available, 'comment_recipient_unavailable', 403)
  return available ? ctx : null
+}
+
+type MentionPolicy = Awaited<ReturnType<typeof effectiveLinkPolicy>>['rules']
+const mentionEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+function mentionDomainReason(rules: MentionPolicy, email: string) {
+ const external = namedExternalRecipients(rules, [email])
+ return external.length ? externalReason(rules, 'named', external) : null
+}
+const mentionMember = (ctx: Ctx, rules: MentionPolicy, person: Who) =>
+ rules.allowNonMembers || ctx.space.payload.kind === 'personal' || !!start(ctx.space.payload, person).role
+const mayGrantMention = (ctx: Ctx, rules: MentionPolicy) => allowed(ctx, 'share') && (rules.allowEditors || ctx.state.manager)
+
+async function officeMentionContext(env: Bindings, w: Who, key: string) {
+ const ctx = await context(env, w, key)
+ demand(ctx, 'comment'); demand(ctx, 'download')
+ insist(!w.guest && /\.docx$/i.test(ctx.chain.at(-1)!.payload.versions.at(-1)?.filename ?? ''), 'office_mentions_unavailable', 403)
+ return ctx
+}
+export async function officeMentionPicker(env: Bindings, w: Who, key: string, query: string) {
+ const ctx = await officeMentionContext(env, w, key), { rules } = await effectiveLinkPolicy(env, w, ctx.space.id)
+ const q = query.trim().toLowerCase()
+ if (!q || q.length > 254) return { people: [] }
+ const refusal = mentionEmail.test(q) ? mentionDomainReason(rules, q) : null
+ if (refusal) return { people: [], refusal }
+ const records = (await env.DB.prepare(`SELECT email, display_name FROM oa_operators
+  WHERE status='active' AND email<>? AND (instr(lower(display_name),?)>0 OR instr(lower(email),?)>0)
+  ORDER BY lower(display_name), email`).bind(w.email, q, q).all<{ email: string; display_name: string }>()).results
+ const accessible = [], grantable = [], canGrant = mayGrantMention(ctx, rules)
+ for (const { email, display_name } of records) {
+  if (mentionDomainReason(rules, email)) continue
+  const person = await whoFor(env, email)
+  if (!mentionMember(ctx, rules, person)) continue
+  const target = await context(env, person, key), hasAccess = allowed(target, 'view')
+  const label = personName(display_name, email)
+  // CODE filters on the visible label. Use the address for matches found only by email.
+  const choice = { username: email, label: label.toLowerCase().includes(q) ? label : email,
+   profile: `${env.AUTH_ORIGIN}/app/items/${key}#mention-${encodeURIComponent(email)}` }
+  if (hasAccess) accessible.push(choice)
+  else if (canGrant && grantable.length < 12 && await contentReadable(env, target.chain.at(-1)!.payload.versions, email)) grantable.push(choice)
+  if (accessible.length === 12) break
+ }
+ return { people: [...accessible, ...grantable].slice(0, 12) }
+}
+
+function officeMentionNotice(s: Session, ctx: Ctx, comment: Comment, to: string) {
+ const name = ctx.chain.at(-1)!.payload.name
+ return notice(to, 'comment.mention', comment.item, s.operator.email, `${personLine(s.operator.displayName, s.operator.email)} mentioned you on "${name}":\n\n${comment.message}`)
+}
+
+// The caller publishes these rows in the same batch as the author-validated WOPI version.
+export async function prepareOfficeMentions(env: Bindings, s: Session, w: Who, ctx: Ctx, version: { id: string; checksum: string }, entries: { message: string; emails: string[] }[]) {
+ const item = ctx.chain.at(-1)!, { rules, fences } = await effectiveLinkPolicy(env, w, ctx.space.id)
+ const rows: Row<Comment>[] = [], notes = [], recipients = new Set<string>()
+ for (const { message, emails } of entries) {
+  const mentions: string[] = [], pending: string[] = []
+  for (const email of emails) {
+   const reason = mentionDomainReason(rules, email)
+   insist(!reason, reason ?? 'sharing_policy_refused', 403)
+   if (email === w.email || !await activePerson(env, email)) continue
+   const person = await whoFor(env, email)
+   insist(mentionMember(ctx, rules, person), 'sharing_policy_non_members_disabled', 403)
+   const target = await context(env, person, item.id)
+   fences.push(...target.fences)
+   recipients.add(email)
+   if (allowed(target, 'view') && await contentReadable(env, [version], email)) mentions.push(email)
+   else pending.push(email)
+  }
+  if (!mentions.length && !pending.length) continue
+  const row = fresh<Comment>('comment', { item: item.id, version: version.id, author: w.email, message, at: now(), mentions, office: { pending } })
+  rows.push(row)
+  notes.push(...mentions.map(email => officeMentionNotice(s, ctx, row.payload, email)))
+ }
+ return { ops: [...rows, ...notes].map(row => ({ row })), notes, fences, preconditions: [...recipients].map(activeGuard),
+  audits: rows.map(row => ({ action: 'comment.add', object: item.id, detail: { comment: row.id, version: version.id, source: 'Collabora' } })) }
+}
+
+export async function pendingOfficeMentions(env: Bindings, w: Who, key: string) {
+ const ctx = await officeMentionContext(env, w, key), { rules } = await effectiveLinkPolicy(env, w, ctx.space.id)
+ const offers = []
+ for (const row of await comments(env, key)) {
+  if (row.payload.author !== w.email) continue
+  for (const email of row.payload.office?.pending ?? []) {
+   let refusal = mentionDomainReason(rules, email)
+   if (!refusal && !rules.allowEditors && !ctx.state.manager) refusal = 'sharing_policy_managers_only'
+   if (!refusal && !allowed(ctx, 'share')) refusal = 'editor_sharing_off'
+   if (!refusal && !rules.allowNonMembers && !mentionMember(ctx, rules, await whoFor(env, email))) refusal = 'sharing_policy_non_members_disabled'
+   offers.push({ comment: row.id, email, refusal, external: rules.warnExternal && namedExternalRecipients(rules, [email]).length > 0 })
+  }
+ }
+ return { offers }
+}
+
+export async function grantOfficeMention(env: Bindings, s: Session, w: Who, key: string, input: any) {
+ const ctx = await officeMentionContext(env, w, key), item = ctx.chain.at(-1)!
+ const { email, comment: id } = input
+ insist(typeof email === 'string' && typeof id === 'string', 'invalid_mentions')
+ const row = await maybe<Comment>(env, 'comment', id)
+ insist(row?.payload.item === key && row.payload.author === w.email && row.payload.office, 'comment_not_found', 404)
+ if (row.payload.mentions?.includes(email)) return { notified: true }
+ insist(row.payload.office.pending.includes(email), 'comment_not_found', 404)
+ versionOf(ctx, { version: row.payload.version })
+ const policy = await effectiveLinkPolicy(env, w, ctx.space.id), reason = mentionDomainReason(policy.rules, email)
+ insist(!reason, reason ?? 'sharing_policy_refused', 403)
+ insist(await activePerson(env, email), 'comment_recipient_unavailable', 403)
+ const person = await whoFor(env, email), target = await context(env, person, key)
+ insist(mentionMember(ctx, policy.rules, person), 'sharing_policy_non_members_disabled', 403)
+ insist(await contentReadable(env, item.payload.versions, email), 'comment_recipient_unavailable', 403)
+ const share = allowed(target, 'view') ? null : await prepareShare(env, s, w, ctx, { principal: email, role: 'commenter', confirmExternal: input.confirmExternal })
+ const updated = next(row, { ...row.payload, mentions: [...row.payload.mentions ?? [], email], office: { pending: row.payload.office.pending.filter(value => value !== email) } })
+ const note = officeMentionNotice(s, ctx, updated.payload, email)
+ await commit(env, s, [...share?.ops ?? [], { row: updated, previous: row }, { row: note }], {
+  fences: [...ctx.fences, ...target.fences, ...policy.fences, ...share?.fences ?? []], preconditions: [activeGuard(email)],
+  changes: share?.changes, audits: [...share?.audits ?? [], { action: 'comment.mention', object: key, detail: { comment: row.id, version: row.payload.version } }],
+ })
+ await deliver(env, s, [...share?.notices ?? [], note])
+ return { notified: true }
 }
 // Coordinates are fractions of the visible page, measured from its top left. The page is checked against
 // the retained PDF itself, so replacing the file cannot retarget an annotation.

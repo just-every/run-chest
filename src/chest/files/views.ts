@@ -24,6 +24,7 @@ import { ownershipForItem } from './ownership'
 import { metadataView } from './folder-metadata'
 import { storageView } from '../quota/storage'
 import { history } from '../audit/history'
+import { personLine } from '../names'
 // Read models for the files pages and API: what a person may see, with the actions their current role allows.
 const can = (ctx: { space: any; state: any }) => Object.fromEntries((['download', 'comment', 'contribute', 'manage', 'share', 'administer'] as const).map(a => [a, allowed(ctx, a)]))
 const label = (space: Space, w: Who) => space.kind === 'personal' ? (space.owner !== w.email ? 'Shared with me' : space.formerOwner ? space.name : 'My files') : space.name
@@ -51,7 +52,12 @@ export async function itemView(env: Bindings, s: Session, w: Who, key: string) {
  for (const node of ctx.chain.slice(0, -1)) { state = descend(state, node, w, ctx.links); if (state.role) path.push({ id: node.id, name: node.payload.name }) }
  const sharer = allowed(ctx, 'share'), prefs = await prefsOf(env, w), currentVersion = item.payload.versions.find(v => v.id === item.payload.current)
  const lineage=await mergeView(env,s,w,item)
- const threads = (await comments(env, key)).filter(c => c.payload.version === null || lineage.versions.some(v => v.sourceItem === key && v.id === c.payload.version)).map(c => ({ id: c.id, ...c.payload })).sort((a, b) => a.at.localeCompare(b.at) || a.id.localeCompare(b.id))
+ const threads = await Promise.all((await comments(env, key)).filter(c => c.payload.version === null || lineage.versions.some(v => v.sourceItem === key && v.id === c.payload.version)).map(async c => {
+  const { office, ...payload } = c.payload
+  const authorLabel = office ? personLine((await maybe(env, 'person', payload.author))?.payload.name, payload.author) : undefined
+  return { id: c.id, ...payload, ...(authorLabel ? { authorLabel } : {}) }
+ }))
+ threads.sort((a, b) => a.at.localeCompare(b.at) || a.id.localeCompare(b.id))
  await recordAccess(env, s, item, 'item.read')
  return {
   collabora:!!env.COLLABORA_URL,storage: await storageView(env,ctx.space), fieldReadings: allowed(ctx,'download') ? await itemReadings(env,key,item.payload) : [], metadata: await metadataView(env, ctx), linkCreation: (await effectiveLinkPolicy(env,w,ctx.space.id)).rules, id: key, item: { ...item.payload, versions: undefined, grants: undefined, trash: undefined }, revision: item.revision, ownership: await ownershipForItem(env, s, w, key), accessExplanation: accessExplanation(ctx, w), role: ctx.state.role, can: can(ctx), space: { id: ctx.space.id, name: label(ctx.space.payload, w), kind: ctx.space.payload.kind, member: !!start(ctx.space.payload, w).role }, path,
