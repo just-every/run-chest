@@ -317,7 +317,7 @@
       "executable": false
     },
     "docs/guest-collaboration.md": {
-      "sha256": "d989dbb3f5d9a0eabb34223a38331f1a20bb88707030cef6e948a52426927557",
+      "sha256": "a7fb4d3de8f8394388eb21dc4d1a407117afdddf6985a368d06208b189d7aa3e",
       "executable": false
     },
     "docs/hosting.md": {
@@ -701,7 +701,7 @@
       "executable": false
     },
     "public/chest-request.js": {
-      "sha256": "06c78d485d69dc452e4f1a1a7a10fc04c1a7beac5328219ff4321d2403d72cc7",
+      "sha256": "2cc97e53bac529e7bcd1d7daa208b07ebd5a5bd98265df9688c2bc86649252b0",
       "executable": false
     },
     "public/chest-restricted-preview.css": {
@@ -2485,7 +2485,7 @@
       "executable": false
     },
     "src/chest/files/guest-mutations.ts": {
-      "sha256": "f829563cb049a50c561745e76ff3d4fabcf23f286aeefd61d1f4f4ad7c4d63c1",
+      "sha256": "4a87f348056d4f2cfab7a777418181a23acaad4dd101ee969d035f0b93c6c60f",
       "executable": false
     },
     "src/chest/files/guest-policy.ts": {
@@ -2497,7 +2497,7 @@
       "executable": false
     },
     "src/chest/files/items.ts": {
-      "sha256": "949c9ea4f5b2931d63a13efd6707085a5a9cc4e730bca1b4c75099d361966266",
+      "sha256": "752920c16a91b852db4a35124305a37669d07d08055e098e4507c5178aab80eb",
       "executable": false
     },
     "src/chest/files/link-comments.ts": {
@@ -2717,7 +2717,7 @@
       "executable": false
     },
     "src/chest/files/uploads.ts": {
-      "sha256": "9d567fbb97bc845ca475a0a22aba5e989962b84719b4eb56986538fefcbbb5d1",
+      "sha256": "26dd42c2c2bb20366f84f8e0072497a19b1dbe62d01c2765dbe536a749e2ca11",
       "executable": false
     },
     "src/chest/files/views.ts": {
@@ -6097,7 +6097,7 @@
       "executable": false
     },
     "tests/chest/browser-guest-uploads.mjs": {
-      "sha256": "46f07020615700c9ffb25681d1bb7faeb05dc55eda8248124dc6bc82edcb8aea",
+      "sha256": "1c68902f551aae6a6c102abe54317671d662dee8d310199ef315e4249fb10b4d",
       "executable": false
     },
     "tests/chest/browser-intake.mjs": {
@@ -6353,7 +6353,7 @@
       "executable": false
     },
     "tests/chest/organization-link-controls-flow.mjs": {
-      "sha256": "4a68f7e409cda8d5a488c3e2881d6c68ae12bec1988e8862491e203d07e9b4d1",
+      "sha256": "62045886e9da2d877c60f0f991a638c92b6e7df4ed5888d5a437362d78943f37",
       "executable": false
     },
     "tests/chest/owner-cloud-restore.mjs": {

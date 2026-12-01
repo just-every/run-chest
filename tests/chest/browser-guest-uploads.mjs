@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {writeFile} from 'node:fs/promises';
+import {mkdir,utimes,writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {chromium,expect} from '@playwright/test';
 import {harness} from './harness.mjs';
 
+async function guestUploadFlow(width){
 const h=await harness();
 let browser;
 try{
@@ -18,7 +19,7 @@ try{
  const grant=await invite([email,other]),base=new URL(grant.url).pathname,uploads=base+'/uploads';
  const press=async(page,name)=>Promise.all([page.waitForNavigation(),page.getByRole('button',{name,exact:true}).click()]);
  browser=await chromium.launch({headless:true,args:['--use-mock-keychain','--password-store=basic']});
- const newPage=async()=> (await browser.newContext({viewport:{width:390,height:900},ignoreHTTPSErrors:true})).newPage();
+ const newPage=async()=> (await browser.newContext({viewport:{width,height:900},ignoreHTTPSErrors:true})).newPage();
  const verify=async(page,path,address)=>{
   await page.goto(h.origin+path);
   await page.getByLabel('Email',{exact:true}).fill(address);
@@ -38,7 +39,13 @@ try{
  const original=Buffer.alloc(metadata.size);
  for(let i=0;i<original.length;i++)original[i]=i%251;
  const digest=createHash('sha256').update(original).digest('hex'),local=join(h.directory,metadata.name);
+ const modified=new Date('2026-01-01T12:00:00Z');
  await writeFile(local,original);
+ await utimes(local,modified,modified);
+ const changedDirectory=join(h.directory,'changed');await mkdir(changedDirectory);
+ const changed=join(changedDirectory,metadata.name),different=Buffer.from(original);
+ different[0]^=1;
+ await writeFile(changed,different);await utimes(changed,modified,modified);
  const pick=guest.getByLabel('Files',{exact:true}),submit=guest.getByRole('button',{name:'Upload files',exact:true});
  const progress=guest.getByRole('status'),partRequests=[],uploadPaths=new Set();
  let offline=true;
@@ -74,11 +81,30 @@ try{
  await expect(guest.getByRole('heading',{name:'Unfinished uploads'})).toBeVisible();
  await expect(guest.getByRole('listitem').filter({hasText:metadata.name})).toContainText('47%');
  offline=false;partRequests.length=0;
+ await pick.setInputFiles(changed);
+ await submit.click();
+ await expect(progress).toContainText('The selected file differs from the unfinished upload.');
+ assert.deepEqual(partRequests,[],'matching file metadata cannot reuse parts from different bytes');
+ const wrongPart=await guest.request.post(h.origin+reservation+'?part=1',{headers:origin,data:different.subarray(0,8*1024*1024)});
+ assert.equal(wrongPart.status(),400);
+ assert.equal((await wrongPart.json()).error,'checksum_mismatch');
+ assert.equal((await children()).length,0);
+
+ // Lose the response after Chest commits. A second reload must recover the completed item.
+ const ending=url=>url.pathname.startsWith(uploads+'/')&&!url.search;
+ await guest.route(ending,async route=>{
+  const committed=await route.fetch({maxRedirects:0});
+  assert.equal(committed.status(),200);
+  await route.abort('internetdisconnected');
+ });
  await pick.setInputFiles(local);
  await submit.click();
- await expect(guest.getByRole('link',{name:`Open file and versions: ${metadata.name}`})).toBeVisible({timeout:45_000});
+ await expect(progress).toContainText('Connection interrupted at 100%',{timeout:45_000});
  assert.deepEqual(partRequests,[2,3],'the browser sends only missing parts after reload');
  assert.equal(uploadPaths.size,1,'the browser resumes the same reservation');
+ await guest.unroute(ending);
+ await guest.reload();
+ await expect(guest.getByRole('link',{name:`Open file and versions: ${metadata.name}`})).toBeVisible();
  await expect(guest.getByRole('heading',{name:'Unfinished uploads'})).toHaveCount(0);
  const [file]=await children();
  assert.ok(file);
@@ -97,9 +123,22 @@ try{
  assert.equal(download.status(),200);
  assert.equal(createHash('sha256').update(await download.body()).digest('hex'),digest);
 
+ const note='Handover note.txt',notePath=join(h.directory,note);
+ await writeFile(notePath,'Check the supplied originals.');
+ partRequests.length=0;
+ await pick.setInputFiles([local,notePath]);
+ await submit.click();
+ await expect(guest.getByRole('link',{name:`Open file and versions: ${note}`})).toBeVisible();
+ assert.deepEqual(partRequests,[1],'retrying a completed file sends only the new small file');
+ const files=await children();
+ assert.equal(files.length,2);
+ const second=files.find(row=>row.name===note);
+ assert.ok(second);
+ const noteHistory=await h.api(`/items/${second.id}`,owner);
+ assert.equal(noteHistory.versions[0].actor,email);
+
  // Revoke after every part reaches Chest, immediately before the browser sends completion.
  await guest.unroute(partPattern);
- const ending=url=>url.pathname.startsWith(uploads+'/')&&!url.search;
  await guest.route(ending,async route=>{
   if(route.request().method()==='POST')await h.api(`/public-links/${grant.link.id}/revoke`,owner,{});
   await route.continue();
@@ -109,9 +148,12 @@ try{
  await submit.click();
  assert.equal((await refused).status(),410);
  await expect(progress).toContainText('This link was turned off.');
- assert.equal((await children()).length,1,'a revoked grant publishes nothing');
- console.log('SHARE-010 guest browser upload passed: verified scope, interrupted multipart resume after reload, one attributed original, and completion refused after revocation.');
+ assert.equal((await children()).length,2,'a revoked grant publishes nothing');
+ console.log(`SHARE-010 guest browser upload passed at ${width}: verified scope, exact-byte resume after reload, lost completion response, guest attribution and revocation.`);
 }finally{
  await browser?.close();
  await h.close();
 }
+}
+
+for(const width of [1440,390])await guestUploadFlow(width);

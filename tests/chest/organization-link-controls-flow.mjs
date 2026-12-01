@@ -29,7 +29,7 @@ export async function organizationLinkControlsFlow({browserProof=false}={}){
   if(!browserProof)await organizationAudience();
   const folder=await h.api('/items',owner,{space,type:'folder',name:'Shared delivery'});
   const file=await h.api('/items',owner,{parent:folder.id,name:'Pinned terms.txt',base64:b64('synthetic-chest-original')}),first=file.payload.current;await h.api(`/items/${file.id}/versions`,owner,{base64:b64('synthetic-chest-replacement')});
-  const link=await h.api(`/items/${file.id}/links`,owner,{audience:'organisation',role:'commenter',password:'synthetic-chest-50',versionMode:'pinned',version:first,limit:10,expires:'2026-11-30'}),token=new URL(link.url).pathname.split('/s/')[1];
+  const link=await h.api(`/items/${file.id}/links`,owner,{audience:'organisation',role:'commenter',password:'synthetic-chest-50',versionMode:'pinned',version:first,limit:10,expires:'2099-11-30'}),token=new URL(link.url).pathname.split('/s/')[1];
   assert.equal(link.link.password,true);assert.ok(!JSON.stringify(link).includes('salt'));
   assert.equal((await h.api('/search?q=Pinned',colleague)).count,0);await h.api('/links/open',colleague,{token,password:'wrong'},401);await h.api('/links/open',colleague,{token,password:'synthetic-chest-50'});
   console.log('Organization link: password admission complete');

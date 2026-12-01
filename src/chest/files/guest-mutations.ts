@@ -11,7 +11,7 @@ import { guestPolicy } from './guest-policy'
 import { passwordAdmission, admissionUntil } from './capability'
 import { addVersion, bytes, createItem, nameVersion, restoreVersion } from './items'
 import { type Resolved, reachable } from './public-links'
-import { begin, complete, readUploadBody, receive, status, unfinished } from './uploads'
+import { begin, complete, MAX, PART, readUploadBody, receive, status, unfinished } from './uploads'
 import { esc, stamp } from '../ui-shared'
 import { publicPage, uploadProgress, unfinishedUploads } from './ui-public'
 export async function guestAuthority(env:Bindings,request:Request,r:Resolved){
@@ -35,7 +35,7 @@ export async function guestTools(env:Bindings,request:Request,r:Resolved,base:st
  if(r.link.payload.audience!=='guests'||!['viewer','commenter','editor','contributor'].includes(r.link.payload.role??'viewer'))return ''
  const {identity,w}=await guestAuthority(env,request,r),files=await reachable(env,r),ctx=await context(env,w,r.root.id)
  const upload=r.root.payload.type==='folder'&&allowed(ctx,'contribute')
-  ? unfinishedUploads(await unfinished(env,w,{parent:r.root.id}))+`<form data-guest-upload="${esc(base)}" method="post" enctype="multipart/form-data" action="${esc(base)}/guest/${esc(r.root.id)}"><input type="hidden" name="action" value="upload"><label for="guest-files">Files</label><input id="guest-files" name="files" type="file" multiple required><button class="action">Upload files</button><p class="quiet">Large files upload in parts. If the connection drops, choose the same file again to resume.</p>${uploadProgress}</form><script src="/chest-request.js" defer></script>`
+  ? unfinishedUploads(await unfinished(env,w,{parent:r.root.id}))+`<form data-guest-upload="${esc(base)}" data-part-size="${PART}" data-max-size="${MAX}" method="post" enctype="multipart/form-data" action="${esc(base)}/guest/${esc(r.root.id)}"><input type="hidden" name="action" value="upload"><label for="guest-files">Files</label><input id="guest-files" name="files" type="file" multiple required><button class="action">Upload files</button><p class="quiet">Large files upload in parts. If the connection drops, choose the same file again to resume.</p>${uploadProgress}</form><script src="/chest-request.js" defer></script>`
   : ''
  return `<h2>Your guest access</h2><p>Verified as ${esc(identity.email)}. Your current role applies only to files in this grant. Sharing onward and library browsing are unavailable.</p>${upload}<ul>${files.map(f=>`<li><a href="${esc(base)}/guest/${esc(f.row.id)}">Open file and versions: ${esc(f.row.payload.name)}</a></li>`).join('')}</ul>`
 }
@@ -50,7 +50,7 @@ export async function guestUpload(env:Bindings,request:Request,r:Resolved,key?:s
   const input=await new Response(body).json().catch(()=>null) as Record<string,unknown>|null
   insist(input&&typeof input==='object'&&!Array.isArray(input),'invalid_input')
   // The link supplies the destination. Browser metadata cannot select an item, folder or owner.
-  return result(await begin(env,s,w,{parent:r.root.id,name:input.name,size:input.size,lastModified:input.lastModified,checksum:input.checksum}))
+  return result(await begin(env,s,w,{parent:r.root.id,name:input.name,size:input.size,lastModified:input.lastModified,checksum:input.checksum,partChecksums:input.partChecksums}))
  }
  if(request.method==='GET')return result(await status(env,w,key))
  insist(request.method==='POST','method_not_allowed',405)

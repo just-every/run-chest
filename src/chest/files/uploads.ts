@@ -1,7 +1,7 @@
 import { effectiveGovernance, prepareFiling } from './folder-metadata'
 import type { Bindings } from '../../auth.server'
 import type { Session } from '../../modules/operator-auth/index.mjs'
-import { custody, signature, SMALL, streamDigest } from '../blobs'
+import { custody, digest, signature, SMALL, streamDigest } from '../blobs'
 import { ChestError, id, insist, now, type Row } from '../model'
 import { commit, fresh, maybe, next, where, type Op } from './repo'
 import { context, demand, type Who } from './access'
@@ -13,11 +13,12 @@ import { day, name, type FileVersion, type Item } from './model'
 // the open session and sends only the missing parts. Completion verifies every byte before the file appears.
 export const PART = 8 * 1024 * 1024, MAX = 4 * 1024 ** 3
 type Target = { space: string; parent: string | null; item: string | null }
-export type Upload = Target & { filing?: Item['filing']; owner: string; guestLink?: string; name: string; size: number; lastModified: number; checksum: string | null; partSize: number; key: string; multipart: string; state: 'open' | 'complete'; result?: { item: string; version: string }; createdAt: string; expiresAt: string }
+export type Upload = Target & { filing?: Item['filing']; owner: string; guestLink?: string; partChecksums?: string[]; name: string; size: number; lastModified: number; checksum: string | null; partSize: number; key: string; multipart: string; state: 'open' | 'complete'; result?: { item: string; version: string }; createdAt: string; expiresAt: string }
 type Part = { upload: string; n: number; etag: string; size: number }
 const count = (u: Upload) => Math.ceil(u.size / u.partSize)
 const expected = (u: Upload, n: number) => n < count(u) ? u.partSize : u.size - (count(u) - 1) * u.partSize
 const parts = (env: Bindings, key: string) => where<Part>(env, 'upload-part', '$.upload', key)
+const sha256 = /^[0-9a-f]{64}$/
 // Guest reservations belong to one invitation and verified email, including after re-verification.
 const owns = (w: Who, u: Upload) => u.owner === w.email && u.guestLink === w.guest?.link
 export async function readUploadBody(request: Request, max: number, code: string) {
@@ -47,9 +48,24 @@ async function view(env: Bindings, row: Row<Upload>) {
 export async function begin(env: Bindings, s: Session, w: Who, input: any) {
  const target = await allowedTarget(env, w, input), value = name(input.name), size = input.size, lastModified = Number.isSafeInteger(input.lastModified) ? input.lastModified : 0
  insist(Number.isSafeInteger(size) && size > 0, 'invalid_size'); insist(size <= MAX, 'file_too_large', 413)
- insist(input.checksum === undefined || (typeof input.checksum === 'string' && /^[0-9a-f]{64}$/.test(input.checksum)), 'invalid_checksum')
- if (!target.item) unique(await siblings(env, target.space, target.parent), value)
- const open = (await where<Upload>(env, 'upload', '$.owner', w.email)).find(r => { const u = r.payload; return owns(w,u) && u.state === 'open' && Date.parse(u.expiresAt) > Date.now() && u.space === target.space && u.parent === target.parent && u.item === target.item && u.name === value && u.size === size && u.lastModified === lastModified })
+ insist(input.checksum === undefined || (typeof input.checksum === 'string' && sha256.test(input.checksum)), 'invalid_checksum')
+ const partChecksums: unknown = w.guest ? input.partChecksums : undefined
+ if (w.guest) insist(Array.isArray(partChecksums) && partChecksums.length === Math.ceil(size / PART) && partChecksums.every(hash => typeof hash === 'string' && sha256.test(hash)), 'invalid_part_checksums')
+ const checksums = partChecksums as string[] | undefined
+ const candidates = (await where<Upload>(env, 'upload', '$.owner', w.email)).filter(({ payload: u }) =>
+  owns(w,u) && Date.parse(u.expiresAt) > Date.now() && u.space === target.space && u.parent === target.parent && u.item === target.item &&
+  u.name === value && u.size === size && u.lastModified === lastModified)
+ const matching = candidates.filter(({ payload: u }) =>
+  !checksums || (u.checksum === (input.checksum ?? null) && checksums.every((hash, index) => hash === u.partChecksums?.[index])))
+ if (!target.item) {
+  const children = await siblings(env, target.space, target.parent)
+  // A reload after a lost completion response can recover the same result, while it is still in this folder.
+  const completed = w.guest && matching.find(({ payload: u }) => u.state === 'complete' && children.some(child => child.id === u.result?.item && child.payload.name === value && !child.payload.restricted))
+  if (completed) return status(env, w, completed.id)
+  unique(children, value)
+ }
+ const open = matching.find(r => r.payload.state === 'open')
+ insist(!w.guest || open || !candidates.some(({ payload: u }) => u.state === 'open' && u.partChecksums), 'upload_file_changed', 409)
  const ctx = target.item ? await context(env,w,target.item) : await place(env,w,target.space,target.parent)
  const existingItem = target.item ? ctx.chain.at(-1)!.payload : {type:'file',createdBy:w.email} as Item
  // Reservations have no trusted media type yet. A scan-intake reservation may defer missing values;
@@ -59,26 +75,40 @@ export async function begin(env: Bindings, s: Session, w: Who, input: any) {
   const updated=next(open,{...open.payload,filing});await commit(env,s,[{row:updated,previous:open}],{fences:ctx.fences});return view(env,updated)
  }
  const key = id(), staging = `uploads/${key}`, multipart = await env.BLOBS.createMultipartUpload(staging), at = now()
- const row = fresh<Upload>('upload', { ...target, filing, owner: w.email, guestLink: w.guest?.link, name: value, size, lastModified, checksum: input.checksum ?? null, partSize: PART, key: staging, multipart: multipart.uploadId, state: 'open', createdAt: at, expiresAt: new Date(Date.now() + 6 * day).toISOString() }, key)
+ const row = fresh<Upload>('upload', { ...target, filing, owner: w.email, guestLink: w.guest?.link, partChecksums: checksums, name: value, size, lastModified, checksum: input.checksum ?? null, partSize: PART, key: staging, multipart: multipart.uploadId, state: 'open', createdAt: at, expiresAt: new Date(Date.now() + 6 * day).toISOString() }, key)
  await commit(env, s, [{ row }], { fences:ctx.fences, audits: [{ action: 'upload.begin', object: key, detail: { ...target, size } }] })
  return view(env, row)
 }
-export async function status(env: Bindings, w: Who, key: string) { return view(env, await mine(env, w, key)) }
+export async function status(env: Bindings, w: Who, key: string) {
+ const row = await mine(env, w, key), u = row.payload
+ if (w.guest) {
+  if (u.result) demand(await context(env, w, u.result.item), 'view')
+  else {
+   insist(u.partChecksums && Date.parse(u.expiresAt) > Date.now(), 'upload_expired', 410)
+   await allowedTarget(env, w, u)
+  }
+ }
+ return view(env, row)
+}
 export async function receive(env: Bindings, s: Session, w: Who, key: string, n: number, request: Request) {
  const row = await mine(env, w, key), u = row.payload; insist(u.state === 'open', 'upload_complete', 409); insist(Date.parse(u.expiresAt) > Date.now(), 'upload_expired', 410)
  insist(Number.isSafeInteger(n) && n >= 1 && n <= count(u), 'invalid_part')
- await allowedTarget(env, w, u)
+ if (w.guest) insist(u.partChecksums, 'upload_expired', 410)
+ const ctx = w.guest ? await place(env, w, u.space, u.parent) : null
+ if (!ctx) await allowedTarget(env, w, u)
  const length = Number(request.headers.get('content-length') ?? -1); insist(length === -1 || length === expected(u, n), 'part_size')
  const bytes = await readUploadBody(request, expected(u, n), 'part_size'); insist(bytes.length === expected(u, n), 'part_size')
+ if (u.partChecksums) insist(await digest(bytes) === u.partChecksums[n - 1], 'checksum_mismatch')
  const sent = await env.BLOBS.resumeMultipartUpload(u.key, u.multipart).uploadPart(n, bytes), previous = await maybe<Part>(env, 'upload-part', `${key}:${n}`)
  const part: Part = { upload: key, n, etag: sent.etag, size: bytes.length }
- await commit(env, s, previous ? [{ row: next(previous, part), previous }] : [{ row: fresh('upload-part', part, `${key}:${n}`) }], { fences: [row] })
+ await commit(env, s, previous ? [{ row: next(previous, part), previous }] : [{ row: fresh('upload-part', part, `${key}:${n}`) }], { fences: [row, ...ctx?.fences ?? []] })
  return view(env, row)
 }
 // Completing twice never makes a second file: the session closes in the same batch that publishes the file.
 export async function complete(env: Bindings, s: Session, w: Who, key: string) {
  const row = await mine(env, w, key), u = row.payload
- if (u.state === 'complete') return view(env, row)
+ if (u.state === 'complete') return w.guest ? status(env, w, key) : view(env, row)
+ if (w.guest) insist(u.partChecksums && Date.parse(u.expiresAt) > Date.now(), 'upload_expired', 410)
  const target = await allowedTarget(env, w, u), received = (await parts(env, key)).sort((a, b) => a.payload.n - b.payload.n)
  insist(received.length === count(u) && received.every((p, i) => p.payload.n === i + 1 && p.payload.size === expected(u, i + 1)), 'upload_incomplete', 409)
  if (!await env.BLOBS.head(u.key)) await env.BLOBS.resumeMultipartUpload(u.key, u.multipart).complete(received.map(p => ({ partNumber: p.payload.n, etag: p.payload.etag })))
@@ -108,6 +138,6 @@ export async function cancel(env: Bindings, s: Session, w: Who, key: string) {
 }
 // Open uploads in one place, for the folder page: what was received and how to continue.
 export async function unfinished(env: Bindings, w: Who, t: { space?: string; parent?: string | null; item?: string | null }) {
- const rows = (await where<Upload>(env, 'upload', '$.owner', w.email)).filter(r => owns(w,r.payload) && r.payload.state === 'open' && Date.parse(r.payload.expiresAt) > Date.now() && (t.item ? r.payload.item === t.item : !r.payload.item && r.payload.parent === (t.parent ?? null) && (t.parent || r.payload.space === t.space)))
+ const rows = (await where<Upload>(env, 'upload', '$.owner', w.email)).filter(r => owns(w,r.payload) && (!w.guest || r.payload.partChecksums) && r.payload.state === 'open' && Date.parse(r.payload.expiresAt) > Date.now() && (t.item ? r.payload.item === t.item : !r.payload.item && r.payload.parent === (t.parent ?? null) && (t.parent || r.payload.space === t.space)))
  return Promise.all(rows.map(r => view(env, r)))
 }
