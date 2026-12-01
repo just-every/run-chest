@@ -22,17 +22,43 @@ try {
  const space = (await h.api('/files', owner)).personal;
  const mkdir = (name, parent) => h.api('/items', owner, {space, parent, name, type: 'folder'});
  const write = (parent, name, text) => h.api('/items', owner, {parent, name, base64: Buffer.from(text).toString('base64')});
- const brief = await mkdir('Weekly brief');
+ const brief = await mkdir("Vendor's weekly brief (draft)");
  const note = await write(brief.id, 'Schedule.txt', 'Original schedule.');
  const publicLink = await h.api(`/items/${brief.id}/links`, owner, {audience: 'public', limit: 1});
  const publicArchive = new URL(publicLink.url).pathname + '/archive';
  const revised = 'Revised schedule.';
  await h.api(`/items/${note.id}/versions`, owner, {base64: Buffer.from(revised).toString('base64')});
+ const rule = {scope: 'organization', files: 1, bytes: 5_000_000_000, deletions: 200, pause: true};
+ await h.api('/content-security/rule', owner, rule);
  const contenders = await Promise.all([h.fetch(publicArchive), h.fetch(publicArchive)]);
  assert.deepEqual(contenders.map(response => response.status).sort(), [200, 410]);
- const currentZip = await contenders.find(response => response.ok).arrayBuffer();
- assert.equal(Buffer.from(unzipSync(new Uint8Array(currentZip))['Weekly brief/Schedule.txt']).toString(), revised);
+ const accepted = contenders.find(response => response.ok);
+ assert.equal(accepted.headers.get('content-disposition'), "attachment; filename*=UTF-8''Vendor%27s%20weekly%20brief%20%28draft%29.zip");
+ const currentZip = await accepted.arrayBuffer();
+ assert.equal(Buffer.from(unzipSync(new Uint8Array(currentZip))["Vendor's weekly brief (draft)/Schedule.txt"]).toString(), revised);
  await contenders.find(response => !response.ok).text();
+
+ const pausedLink = await h.api(`/items/${brief.id}/links`, owner, {audience: 'public', limit: 1});
+ const nextArchive = new URL(pausedLink.url).pathname + '/archive';
+ const paused = await h.fetch(nextArchive);
+ assert.equal(paused.status, 423);
+ assert.match(await paused.text(), /activity_downloads_paused/);
+ assert.equal((await h.api(`/items/${brief.id}`, owner)).publicLinks.find(link => link.id === pausedLink.link.id).downloads, 0);
+ await h.api('/content-security/rule', owner, {...rule, files: 500, pause: false});
+ await h.api('/content-security/resume', owner, {subject: 'account:anyone with the link', reason: 'Reviewed the archive activity'});
+
+ const empty = await mkdir('Empty delivery');
+ const emptyLink = await h.api(`/items/${empty.id}/links`, owner, {audience: 'public', limit: 1});
+ const emptyBase = new URL(emptyLink.url).pathname;
+ assert.ok(!(await (await h.fetch(emptyBase)).text()).includes('Download folder ZIP'));
+ const noFiles = await h.fetch(emptyBase + '/archive');
+ assert.equal(noFiles.status, 410);
+ assert.match(await noFiles.text(), /No files available to download/);
+ await write(empty.id, 'Ready.txt', 'The first file in this delivery.');
+ const filled = await h.fetch(emptyBase + '/archive');
+ assert.equal(filled.status, 200);
+ await filled.arrayBuffer();
+
  const previewLink = await h.api(`/items/${brief.id}/links`, owner, {audience: 'public', download: false});
  const previewBase = new URL(previewLink.url).pathname;
  assert.ok(!(await (await h.fetch(previewBase)).text()).includes('Download folder ZIP'));

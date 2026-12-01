@@ -1,15 +1,17 @@
 import type { Bindings } from '../../auth.server'
 import { meterOriginal } from '../administration/egress'
+import { facts } from '../audit/journal'
+import { identityRedactor } from '../audit/privacy'
 import { serve } from '../blobs'
 import { one, streaming, zip64, zip64Size, type ZipEntry } from '../bulk/zip'
 import { activity } from '../content-security/activity'
-import { ChestError, insist, type Version } from '../model'
+import { ChestError, id, insist, now, type Version } from '../model'
 import { passwordAdmission } from './capability'
 import { guestIdentity, verifyPage } from './guest-links'
 import { publicVersion } from './link-snapshots'
 import type { FileVersion, PublicLink } from './model'
 import { fileThrough, reachable, resolveLink, resolveLinkRecord, type Resolved } from './public-links'
-import { commit, maybe, next } from './repo'
+import { maybe, next } from './repo'
 import { passwordPage, refusedLink } from './ui-public'
 
 type Member = { item: string; path: string; version: FileVersion }
@@ -87,9 +89,10 @@ async function archiveStream(env: Bindings, request: Request, r: Resolved, actor
   await currentLink()
   yield { path: manifestName, chunks: one(manifest) }
  }
+ const filename = encodeURIComponent(r.root.payload.name + '.zip').replace(/['()*]/g, char => `%${char.charCodeAt(0).toString(16).toUpperCase()}`)
  const headers = {
   'content-type': 'application/zip',
-  'content-disposition': `attachment; filename*=UTF-8''${encodeURIComponent(r.root.payload.name + '.zip')}`,
+  'content-disposition': `attachment; filename*=UTF-8''${filename}`,
   'cache-control': 'private, no-store',
   'x-content-type-options': 'nosniff',
  }
@@ -116,16 +119,26 @@ export async function downloadFolder(env: Bindings, request: Request, secret: st
    if (canDownload) members.push({ item: row.id, path: name, version })
    else excluded.push({ item: row.id, path: name, reason: 'download_restricted' })
   }
+  if (!members.length) return refusedLink('no_archive_members')
   const included = members.map(({ path, version }) => ({ path, version: version.id, size: version.size, sha256: version.checksum }))
   const manifest = new TextEncoder().encode(JSON.stringify({ format: 'chest-shared-folder-v1', complete: !excluded.length, included, excluded: excluded.map(({path, reason}) => ({path, reason})) }, null, 2))
   const manifestName = r.root.payload.name.toLowerCase() === 'chest-manifest.json' ? 'chest-manifest (download).json' : 'chest-manifest.json'
-  const link = r.link.payload, downloads = link.downloads + 1
+  const link = r.link.payload, downloads = link.downloads + 1, after = next(r.link, { ...link, downloads })
+  const bytes = included.reduce((sum, file) => sum + file.size, 0)
   try {
-   if (members.length) await activity(env, null, 'download', included.reduce((sum, file) => sum + file.size, 0), { actor, source: `link:${r.link.id}`, fences }, members.length)
-   // Count the archive as one link download and fence the current admission.
-   await commit(env, null, [{ row: next(r.link, { ...link, downloads }), previous: r.link }], {
-    by: actor, fences, audits: [{ action: 'link.download', object: r.root.id, detail: { link: r.link.id, archive: true, downloads, limit: link.limit } }],
-   })
+   await activity(env, null, 'download', bytes, {
+    actor, source: `link:${r.link.id}`, fences,
+    // The activity batch has fenced this link revision, so only the accepted
+    // request can log the activity and advance the download count together.
+    async onAdmitted(unpaused, subjects) {
+     const redact = await identityRedactor(env)
+     const detail = await redact(JSON.stringify(facts({ version: null, link: r.link.id, format: 'zip64', downloads, limit: link.limit }, actor)))
+     return [
+      env.DB.prepare(`UPDATE chest_records SET payload=?,revision=? WHERE id=? AND ${unpaused}`).bind(JSON.stringify(after.payload), after.revision, after.id, subjects),
+      env.DB.prepare(`INSERT INTO chest_audit SELECT ?,?,'link.download',?,?,? WHERE ${unpaused}`).bind(id(), await redact(actor), r.root.id, detail, now(), subjects),
+     ]
+    },
+   }, members.length)
   } catch (error) {
    if (String(error).includes('CHECK constraint failed')) continue
    throw error

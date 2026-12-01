@@ -330,7 +330,7 @@ Core · target · **partial** · From BULK-001
 1. A guest downloads a 6 GB folder through a folder link as a valid ZIP64 archive containing only granted items.
 2. A request recipient's archive holds only what their grant covers.
 
-**Evidence.** `tests/chest/guest-folder-archive.mjs`; `docs/bulk.md`
+**Evidence.** `tests/chest/guest-folder-archive.mjs`; `tests/chest/browser-guest-links.mjs`; `docs/bulk.md`
 **Gap.** Point 1 covers a 6 GB ZIP64 download through a verified guest link, with exact member hashes, restricted descendants omitted and refusal after revocation. Point 2, file-request recipient archives, remains open.
 
 #### SYNC-001 — Sync protocol for clients

@@ -19,6 +19,7 @@ const gone: Record<string, [string, string]> = {
  expired: ['Link expired', 'This link has expired. Ask the person who shared it for a new one.'],
  limit: ['Download limit reached', 'This link has been used for all the downloads it allows. Ask the person who shared it for a new one.'],
  download_off: ['Downloads turned off', 'The owner turned off original downloads for this link. Ask the person who shared it if you need the original.'],
+ no_archive_members: ['No files available to download', 'There are no downloadable files in this shared folder.'],
 }
 export const refusedLink = (reason: string) => { const [title, text] = gone[reason] ?? gone.not_found; return publicPage(title, `<p>${esc(text)}</p>`, reason === 'not_found' || reason === 'unavailable' ? 404 : 410) }
 export const passwordPage = (action: string, wrong = false, status = 200) => publicPage('Enter the password', `<p>The person who shared this link protected it with a password.</p>${wrong ? '<p class="notice" role="alert">That password is not right. Try again.</p>' : ''}<form method="post" action="${esc(action)}"><label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password" required autofocus><button class="action">Open</button></form>`, status)
