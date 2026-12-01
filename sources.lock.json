@@ -189,7 +189,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "000cd12d767b6c2fde4deba56eed33ce3aa81f0626549c42ccb60942cf6bef8b",
+      "sha256": "b71a238cad426014c9b3c24c47f5028259c3a1d8a93e5677390c9144e9d3cdb2",
       "executable": false
     },
     "agent-surface.json": {
@@ -212,6 +212,10 @@
       "sha256": "2dcbfc72b9f694b4ba9475ba1d8401b8e489b64c619b1ca07a69eff381cf61cd",
       "executable": false
     },
+    "android/app/src/androidTest/java/com/runeditrun/chest/OfflinePinsTest.java": {
+      "sha256": "e7c49d462daaba91bfa564967f889cba06ea2503e3631796574e1da01a7c0052",
+      "executable": false
+    },
     "android/app/src/androidTest/java/com/runeditrun/chest/SelectPhotosTest.java": {
       "sha256": "2b66c15e7d47a18991d9d7a2c866a1036f7c291ac074cb17015d37c74b3d8637",
       "executable": false
@@ -221,19 +225,39 @@
       "executable": false
     },
     "android/app/src/main/AndroidManifest.xml": {
-      "sha256": "bf9cab2b158ac639548d23abf1b14aa44708d99b0275f8e5716c6230f3cbd029",
+      "sha256": "49d230f466cb40f0e1df875b8fd060033e7b7764e31bd85adc29f14948c90697",
+      "executable": false
+    },
+    "android/app/src/main/java/com/runeditrun/chest/ChestApplication.java": {
+      "sha256": "242fb12c23b482f9dc280dd44489153b3995b0586ff9d6abf30c5c022944ef47",
       "executable": false
     },
     "android/app/src/main/java/com/runeditrun/chest/ChestConnection.java": {
-      "sha256": "011d13bca1b4cbb356ea41c79686f03b27eb37196cf1d8dbd4293e3086e37a43",
+      "sha256": "dced9127d2e670ebacfd475dd14a66b9a88e2606efeccee82ec5e58fc6cb6fcd",
       "executable": false
     },
     "android/app/src/main/java/com/runeditrun/chest/MainActivity.java": {
-      "sha256": "4e49ba5d72d47ba0d210869e02ca0c658328a3f1073c0f764012290379e10da0",
+      "sha256": "924a592e235fbcd8bf56b418160e5c57c7d2212ac4823bf8af667eb0771cc19a",
+      "executable": false
+    },
+    "android/app/src/main/java/com/runeditrun/chest/OfflineActivity.java": {
+      "sha256": "97679417d9a3cab80876609bb202318d3c2566aecf2fd9738dbc378a52eefd1b",
+      "executable": false
+    },
+    "android/app/src/main/java/com/runeditrun/chest/OfflineCacheCheck.java": {
+      "sha256": "7b1ac791f46c930f1fb64f1a89228d814d20768f22827abccc0783f7c7c8bc4b",
+      "executable": false
+    },
+    "android/app/src/main/java/com/runeditrun/chest/OfflineFileProvider.java": {
+      "sha256": "aadb692749fbbf5ac0695535c0e2cbbed4490c00652de2ee680c9e444b355fc0",
       "executable": false
     },
     "android/app/src/main/java/com/runeditrun/chest/PhotoUpload.java": {
       "sha256": "20fe57360d97c969c4d59e70f80b21492a37878395d513e04de4586cb4b2d246",
+      "executable": false
+    },
+    "android/app/src/main/java/com/runeditrun/chest/PinnedFiles.java": {
+      "sha256": "5210f765fd961e424b2da0a5caf6cc2f937ab05ff0361af35c4582fbd7e7848b",
       "executable": false
     },
     "android/app/src/main/java/com/runeditrun/chest/QueueStore.java": {
@@ -285,7 +309,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "a2247885a3a1f8571bc7ab50220f51adc5cf55727fb49bb6598f73efb5e50269",
+      "sha256": "0fcf319421a275baf88ff4ce44ed572fcf0802beb45969cd12c76f1af567bf27",
       "executable": false
     },
     "DEMO.md": {
@@ -325,7 +349,7 @@
       "executable": false
     },
     "docs/android-photos.md": {
-      "sha256": "a90fb22ae3a5c9e288dd00a4bd9acf0ed554a7de0aaa00ed289e781a5856e99a",
+      "sha256": "9f1bcee9ba292b5f4fbf67eb1cd4624648e89d1be72e59ca73b8da966c480b79",
       "executable": false
     },
     "docs/ask.md": {
@@ -634,6 +658,10 @@
     },
     "migrations/core/0035_agent_replay_custody.sql": {
       "sha256": "05c475cfb42504c4254a773817b3b204936722b2112ce2e3ac884c2d4827a453",
+      "executable": false
+    },
+    "migrations/core/0036_android_offline_wipe.sql": {
+      "sha256": "b6a660932684589f91299f5bdaf2bed20bf601301819183f66ab91bc39c1f67b",
       "executable": false
     },
     "ONBOARDING.md": {
@@ -2525,7 +2553,7 @@
       "executable": false
     },
     "src/chest/files/devices.ts": {
-      "sha256": "a85cd22d71f957b8d6ad23e30f05988f905c10e37ed9edf689d45dd6d1dcf912",
+      "sha256": "ffe5ff0e68522e6655121b8db36fecdb5b052bf9fad9750aca9bc8f5bca3ba05",
       "executable": false
     },
     "src/chest/files/exposure.ts": {
@@ -2697,11 +2725,11 @@
       "executable": false
     },
     "src/chest/files/sync-api.ts": {
-      "sha256": "9151cf81c531918d1ca32e85a27ff00db938d61e4083b0c38fd5a192c378519e",
+      "sha256": "30e752d7a8bc0f0d589a25c689165013dada96baf4d7d4759474a95dcedf3b84",
       "executable": false
     },
     "src/chest/files/sync.ts": {
-      "sha256": "96b1c99c06109a439e4c567abdca9a67b3646b5ab0fbf5c615de98d3a7633ad2",
+      "sha256": "df7b54d184f98400a02b9a21c3a9caa9ea3e1b3d173e677f70ad143bc37df897",
       "executable": false
     },
     "src/chest/files/trash.ts": {
@@ -2753,7 +2781,7 @@
       "executable": false
     },
     "src/chest/files/ui-pages.ts": {
-      "sha256": "e6f0ae758513157540a7be90dc776f363ca8503c48c8689da4aaef69c4be743f",
+      "sha256": "911a49d524e7a851c9324da6b3af7543c47a3796fc2272e6138decd6ad2a1da9",
       "executable": false
     },
     "src/chest/files/ui-panel.ts": {
@@ -6052,6 +6080,10 @@
       "sha256": "3581d4c594875a0185c3e6c2ac660ee44daf5dd1df25d33522ba18e6d8706a77",
       "executable": false
     },
+    "tests/chest/android-offline-pins.mjs": {
+      "sha256": "24bd42542166254a3a44b0e2988a8d0ea29d1972cb6a189fb27dbe23af01e2dc",
+      "executable": false
+    },
     "tests/chest/android-photo-queue.mjs": {
       "sha256": "caa07f0630998719bf87d32cd6e09d30bfb6c053220e92e6f249242e309f163c",
       "executable": false
@@ -6281,7 +6313,7 @@
       "executable": false
     },
     "tests/chest/files.mjs": {
-      "sha256": "0e5f0cf53ca2ebaa02c00464200c80181547184b7d204b294a282c381ff64d0a",
+      "sha256": "a18a84a8cf3316312db477ddff4f55561d678d1eb297a309e5af1e910c2b01d4",
       "executable": false
     },
     "tests/chest/filing.mjs": {
@@ -6378,6 +6410,10 @@
     },
     "tests/chest/memo.docx": {
       "sha256": "65f0e718e75fa518ad6bdfa48b608cd1551981c2345dea0790f3ece6caeae586",
+      "executable": false
+    },
+    "tests/chest/mobile-offline-flow.mjs": {
+      "sha256": "cc931791e5c1f2c66566350cd5c8aebf9567df9c404dcf7ea272729a66e1c10a",
       "executable": false
     },
     "tests/chest/mobile-uploads-flow.mjs": {

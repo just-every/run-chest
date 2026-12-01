@@ -193,6 +193,9 @@ public final class MainActivity extends Activity {
         choose.setEnabled(false);
         choose.setOnClickListener(view -> pickPhotos());
         page.addView(choose);
+        Button offline = button("Offline files");
+        offline.setOnClickListener(view -> startActivity(new Intent(this, OfflineActivity.class)));
+        page.addView(offline);
         page.addView(message);
         page.addView(text("Upload queue", 21));
         rows = new LinearLayout(this);

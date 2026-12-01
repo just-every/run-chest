@@ -5,6 +5,7 @@ import android.content.pm.ApplicationInfo;
 import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
+import android.os.SystemClock;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -19,8 +20,12 @@ import java.net.URI;
 import java.net.URL;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.security.GeneralSecurityException;
+import java.security.MessageDigest;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 
 final class ChestConnection {
     private final Context context;
@@ -31,6 +36,9 @@ final class ChestConnection {
     record Destination(String space, Object parent, String label) {
         @Override public String toString() { return label; }
     }
+
+    record OfflineFile(String item, String version, String name, String label, String checksum, int size) {}
+    record Download(byte[] bytes, String mediaType, long expiresAt, long wallDeadline, long elapsedDeadline) {}
 
     static final class Waiting extends IOException {
         Waiting() { super("Waiting for a connection."); }
@@ -104,6 +112,64 @@ final class ChestConnection {
         return result;
     }
 
+    List<OfflineFile> offlineFiles() throws IOException, JSONException {
+        List<OfflineFile> result = new ArrayList<>();
+        String after = "";
+        String cursor = "";
+        do {
+            JSONObject page = request("GET", "/tree?offline=1&limit=100&after=" + URLEncoder.encode(after, "UTF-8")
+                    + cursor, null, 0, null);
+            JSONArray items = page.getJSONArray("items");
+            for (int i = 0; i < items.length(); i++) {
+                JSONObject item = items.getJSONObject(i);
+                JSONObject version = item.getJSONObject("version");
+                result.add(new OfflineFile(item.getString("id"), version.getString("id"), item.getString("name"),
+                        item.getString("offlinePath"), version.getString("checksum"), version.getInt("size")));
+            }
+            after = page.isNull("next") ? "" : page.getString("next");
+            cursor = "&cursor=" + page.getLong("cursor");
+        } while (!after.isEmpty());
+        result.sort(Comparator.comparing(OfflineFile::label, String.CASE_INSENSITIVE_ORDER));
+        return result;
+    }
+
+    private static String offlinePath(String item, String version, String action) throws IOException {
+        return "/items/" + URLEncoder.encode(item, "UTF-8") + "/offline" + action
+                + "?version=" + URLEncoder.encode(version, "UTF-8");
+    }
+
+    void checkDownload(PinnedFiles.Pin pin) throws IOException, JSONException {
+        request("GET", offlinePath(pin.item(), pin.version(), "/check"), null, 0, null);
+    }
+
+    Download download(OfflineFile file) throws IOException, JSONException, GeneralSecurityException {
+        if (file.size() < 0 || file.size() > PinnedFiles.MAX_BYTES) throw new IOException("The file is too large to pin.");
+        long started = SystemClock.elapsedRealtime();
+        MessageDigest digest = MessageDigest.getInstance("SHA-256");
+        String path = offlinePath(file.item(), file.version(), "");
+        return exchange("GET", path, "application/octet-stream", null, 0, null, (connection, input) -> {
+            long issued = connection.getHeaderFieldLong("x-chest-offline-issued-at", -1);
+            long expires = connection.getHeaderFieldLong("x-chest-offline-expires-at", -1);
+            long duration = expires - issued;
+            if (connection.getResponseCode() != 200 || issued <= 0 || duration <= 0 || duration > PinnedFiles.GRANT_MS) {
+                throw new IOException("Chest did not issue a valid offline grant.");
+            }
+            byte[] bytes = readBounded(input, file.size());
+            StringBuilder checksum = new StringBuilder();
+            for (byte value : digest.digest(bytes)) checksum.append(String.format(Locale.ROOT, "%02x", value & 0xff));
+            if (bytes.length != file.size() || !file.checksum().contentEquals(checksum)) {
+                throw new IOException("The download didn’t match the original file.");
+            }
+            long elapsedDeadline = started + duration;
+            long remaining = elapsedDeadline - SystemClock.elapsedRealtime();
+            if (remaining <= 0) throw new IOException("The offline grant expired during download.");
+            String mime = connection.getContentType();
+            if (mime == null) mime = "application/octet-stream";
+            return new Download(bytes, mime.split(";", 2)[0], expires,
+                    System.currentTimeMillis() + remaining, elapsedDeadline);
+        });
+    }
+
     JSONObject json(String path, JSONObject body) throws IOException, JSONException {
         byte[] bytes = body.toString().getBytes(StandardCharsets.UTF_8);
         return request("POST", path, "application/json", bytes.length, output -> output.write(bytes));
@@ -111,8 +177,29 @@ final class ChestConnection {
 
     interface Body { void write(OutputStream output) throws IOException; }
 
+    private interface Reply<T> { T read(HttpURLConnection connection, InputStream input) throws IOException, JSONException; }
+
     JSONObject request(String method, String path, String contentType, int length, Body body)
             throws IOException, JSONException {
+        return exchange(method, path, "application/json", contentType, length, body, (connection, input) ->
+                new JSONObject(new String(readBounded(input, 512 * 1024), StandardCharsets.UTF_8)));
+    }
+
+    private static byte[] readBounded(InputStream input, int limit) throws IOException {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        if (input != null) {
+            byte[] buffer = new byte[8192];
+            int count;
+            while ((count = input.read(buffer)) != -1) {
+                if (bytes.size() + count > limit) throw new IOException("Chest returned too much data.");
+                bytes.write(buffer, 0, count);
+            }
+        }
+        return bytes.toByteArray();
+    }
+
+    private <T> T exchange(String method, String path, String accept, String contentType, int length,
+                           Body body, Reply<T> reply) throws IOException, JSONException {
         // Each part has a fresh network check and a socket bound to the chosen transport.
         Network network = network(context, wifiOnly);
         if (network == null) throw new Waiting();
@@ -124,7 +211,7 @@ final class ChestConnection {
             connection.setConnectTimeout(15_000);
             connection.setReadTimeout(20_000);
             connection.setRequestProperty("Authorization", "Bearer " + token);
-            connection.setRequestProperty("Accept", "application/json");
+            connection.setRequestProperty("Accept", accept);
             if (body != null) {
                 connection.setRequestProperty("Content-Type", contentType);
                 connection.setFixedLengthStreamingMode(length);
@@ -135,17 +222,8 @@ final class ChestConnection {
             if (status >= 300 && status < 400) throw new Refused(status, new JSONObject());
             boolean ok = status >= 200 && status < 300;
             try (InputStream input = ok ? connection.getInputStream() : connection.getErrorStream()) {
-                ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-                if (input != null) {
-                    byte[] buffer = new byte[8192];
-                    int count;
-                    while ((count = input.read(buffer)) != -1) {
-                        if (bytes.size() + count > 512 * 1024) throw new IOException("Chest returned too much data.");
-                        bytes.write(buffer, 0, count);
-                    }
-                }
-                String text = new String(bytes.toByteArray(), StandardCharsets.UTF_8);
-                if (ok) return new JSONObject(text);
+                if (ok) return reply.read(connection, input);
+                String text = new String(readBounded(input, 512 * 1024), StandardCharsets.UTF_8);
                 JSONObject error;
                 try { error = new JSONObject(text); } catch (JSONException ignored) { error = new JSONObject(); }
                 throw new Refused(status, error);

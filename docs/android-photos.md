@@ -14,6 +14,14 @@ For local development with a debug build on the Android emulator, use `http://10
 
 Give the phone enough free space for the selected originals. Chest temporarily stages them inside the app and removes each staged copy when the original is published. Each photo keeps its name. If the destination already contains that name, choose a different folder or rename the source before adding it again.
 
+## Take files offline
+
+Set a screen lock on the phone. In Chest, open **Offline files → Pin a file** while online and choose a file you can download. Each pin stores that version, up to 16 MB, in the encrypted app cache. Use **Open offline** to read it and **Remove pin** to free the space. Chest opens small plain-text files in the app and uses a compatible Android viewer for other formats. A viewer can keep a copy of anything it opens.
+
+The offline grant lasts 24 hours. It survives closing or force-stopping Chest, including in airplane mode. A phone reboot, an expired grant or a lost screen lock requires you to connect and pin the file again. Chest checks download access again when you open a pin while connected. Pinning again downloads the current version with a new grant.
+
+To revoke a phone, use **Sync devices → Revoke device** in the browser. Chest clears the phone’s cache and reports the wipe after it reconnects. **Offline cache wipe unconfirmed** means the phone has yet to report deletion. While the phone is unreachable, any pin remains subject to the original expiry.
+
 The device API uses the same upload parts and original-byte verification as the browser. With the device bearer, call `GET /api/chest/sync/upload-destinations` (page with `after` and the returned `next`), then `POST /api/chest/sync/uploads` with `queueId` (a UUID), `space`, `parent` (a folder ID or null), `name`, `size` and the original's SHA-256 `checksum`. Repeating that request with the same device, queue ID and original returns the stored parts or completion receipt. Use the returned `partSize` and send missing, one-based parts to `PUT /api/chest/sync/uploads/{id}/parts/{n}`. Read the receipt with `GET /api/chest/sync/uploads/{id}` or finish with `POST /api/chest/sync/uploads/{id}/complete`.
 
 ## Verify the restart journey
@@ -24,4 +32,7 @@ Build the Worker and the debug app and test APK, then run the journey with a dis
 pnpm exec vite build
 (cd android && ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest)
 ANDROID_SERIAL=emulator-5554 node tests/chest/android-photo-queue.mjs
+ANDROID_SERIAL=emulator-5554 node tests/chest/android-offline-pins.mjs
 ```
+
+The offline journey uses a disposable rootable Android emulator (an AOSP system image) so it can advance the clock, set a temporary screen lock and inspect the encrypted cache. It tests opening original bytes after restarting Chest in airplane mode, expiry while still offline and the cache wipe on reconnect.

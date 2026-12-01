@@ -2,20 +2,27 @@ import { attempt } from '../audit/journal'
 import type { Bindings } from '../../auth.server'
 import { insist } from '../model'
 import { who } from './access'
-import { deviceSession } from './devices'
+import { androidOfflineGrant, confirmOfflineWipe, deviceSession } from './devices'
 import { sweep } from './shares'
-import { changes, create, hydrate, relocate, remove, tree, upload, uploadDestinations } from './sync'
+import { changes, checkOffline, create, hydrate, pinOffline, relocate, remove, tree, upload, uploadDestinations } from './sync'
 import { begin, complete, receive, status } from './uploads'
 import { receiveReport, repairInstructions } from '../sync-repair/service'
 // /api/chest/sync: device-credential routes for sync clients. No cookie or browser origin is involved.
 export async function syncRoute(env: Bindings, request: Request, path: string): Promise<unknown> {
+ if (path === '/sync/offline/wipe' && request.method === 'POST') return confirmOfflineWipe(env, request)
  const s = await deviceSession(env, request), url = new URL(request.url), [, resource, key, sub, part, extra] = path.split('/').filter(Boolean), method = request.method
+ if (path === '/sync/offline' && method === 'GET') {
+  await androidOfflineGrant(env, s)
+  return { active: true }
+ }
  return attempt(env,s.operator.email,`device.${method.toLowerCase()}.${sub ?? key ?? 'request'}`,key ?? 'sync',{authority:`device:${(s as any).device}`},async()=>{
  await sweep(env)
  if (path === '/sync/repair' && method === 'GET') return repairInstructions(env,s,url.searchParams.get('folder')!)
  if (path === '/sync/repair' && method === 'POST') return receiveReport(env,s,await request.json())
  if (method === 'GET' && path === '/sync/tree') return tree(env, s, url)
  if (method === 'GET' && path === '/sync/changes') return changes(env, s, url)
+ if (method === 'GET' && key && path === `/sync/items/${key}/offline`) return pinOffline(env, s, key, url)
+ if (method === 'GET' && key && path === `/sync/items/${key}/offline/check`) return checkOffline(env, s, key, url)
  if (method === 'GET' && path === '/sync/upload-destinations') return uploadDestinations(env, s, url)
  if (resource === 'uploads' && !extra) {
   const w = await who(env, s)

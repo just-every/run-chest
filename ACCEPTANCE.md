@@ -8,10 +8,10 @@ The primary journey: create a team space, move originals and rights in, install 
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 40 | 46 | 37 | 123 |
+| Core | 40 | 47 | 36 | 123 |
 | Agent surface | 0 | 2 | 24 | 26 |
 | Later | 1 | 4 | 16 | 21 |
-| Full target | 41 | 52 | 77 | 170 |
+| Full target | 41 | 53 | 76 | 170 |
 
 Judged from the code and tests at commit `9e923814f40e83242ce8b8e8c6cc73fcae7a8ab7` (21 October 2026). Field proof register: 25 rows; 0 passed, 0 failed, 25 not run.
 
@@ -506,7 +506,7 @@ Core · target · **partial** · From MOBILE-001, TRANSFER-001, BULK-001 · Regi
 
 #### MOBILE-002 — Offline files and device protection on phones
 
-Core · target · **missing** · From MOBILE-001
+Core · target · **partial** · From MOBILE-001
 
 **Requirement.** Users pin files for offline edits. Device lock, local encryption, revocation and an explicit offline-grant expiry protect cached business data; an unreachable wipe is shown as such.
 
@@ -515,8 +515,8 @@ Core · target · **missing** · From MOBILE-001
 2. A revoked device loses access, and an unreachable cache wipe is shown as unconfirmed.
 3. After the offline-grant expiry, cached files no longer open.
 
-**Evidence.** None.
-**Gap.** No native app exists.
+**Evidence.** `tests/chest/mobile-offline-flow.mjs`; `tests/chest/android-offline-pins.mjs`
+**Gap.** Android pins an exact version for offline reading behind its screen lock and encrypted cache. Grants expire after 24 hours. Sync devices shows the cache wipe as unconfirmed until the revoked app reconnects and reports deletion. Offline edits and conflict reconciliation, and iOS, remain.
 
 #### MOBILE-003 — Mobile platforms and distribution
 
@@ -1134,8 +1134,8 @@ Core · target · **partial** · Cites BASE-SECRET-001, BASE-SECRET-002, BASE-AC
 2. Rotating or revoking a provider key and a device key makes the old one fail, while authorized originals stay recoverable under the documented key policy.
 3. A cross-origin mutation, an unauthenticated request and a stale-grant race all fail closed.
 
-**Evidence.** `tests/chest/reading.mjs`; `tests/chest/files.mjs`; `tests/chest/upgrade.mjs`; `tests/chest/restore.mjs`
-**Gap.** Transport and owner-storage encryption proof, installation-wide rotation and recovery, runtime-log canaries and the stale-grant race across every mutation door remain, and so does device-cache encryption on the desktop and mobile clients (SYNC-008, MOBILE-002), which do not exist yet.
+**Evidence.** `tests/chest/reading.mjs`; `tests/chest/files.mjs`; `tests/chest/upgrade.mjs`; `tests/chest/restore.mjs`; `tests/chest/android-offline-pins.mjs`
+**Gap.** Transport and owner-storage encryption proof, installation-wide rotation and recovery, runtime-log canaries and the stale-grant race across every mutation door remain. Android offline pins use local encryption; device-cache encryption for the planned desktop and iOS clients remains (SYNC-008, MOBILE-002).
 
 #### SECURITY-002 — Malware scanning and classification
 
