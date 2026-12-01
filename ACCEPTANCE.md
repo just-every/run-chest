@@ -8,10 +8,10 @@ The primary journey: create a team space, move originals and rights in, install 
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 40 | 45 | 38 | 123 |
+| Core | 40 | 46 | 37 | 123 |
 | Agent surface | 0 | 2 | 24 | 26 |
 | Later | 1 | 4 | 16 | 21 |
-| Full target | 41 | 51 | 78 | 170 |
+| Full target | 41 | 52 | 77 | 170 |
 
 Judged from the code and tests at commit `9e923814f40e83242ce8b8e8c6cc73fcae7a8ab7` (21 October 2026). Field proof register: 25 rows; 0 passed, 0 failed, 25 not run.
 
@@ -293,7 +293,7 @@ Core · target · **partial** · From TRANSFER-001, CHEST-15 · Cites BASE-INPUT
 
 #### TRANSFER-002 — Whole folders and large originals
 
-Core · target · **missing** · From TRANSFER-001 · Register R-3
+Core · target · **partial** · From TRANSFER-001 · Register R-3
 
 **Requirement.** Browser, API, desktop and mobile uploads take whole folder trees of at least 100,000 items with per-item results, and single files above today's 4 GB step up to a design maximum of 5 TB (5,000,000,000,000 bytes) through resumable parts. A declaration above 5 TB is refused before any byte is stored.
 
@@ -303,8 +303,8 @@ Core · target · **missing** · From TRANSFER-001 · Register R-3
 3. A 6 GB file uploads and verifies, and a 5 TB + 1 byte declaration is refused before storage.
 4. Part-size arithmetic for a 5 TB file stays within the object store's multipart limits.
 
-**Evidence.** None.
-**Gap.** Whole-folder upload, files above 4 GB and the 5 TB limit do not exist. The 5 TB upload itself is register row R-3.
+**Evidence.** `tests/chest/browser-files.mjs`; `tests/chest/folder-upload-flow.mjs`
+**Gap.** Files supports browser folder selection and drop with nested paths, per-file results, and resume after reselection. The browser run verifies collisions and hashes below 4 GB. The 50 GB and 100,000-item runs, larger originals, 5 TB limit and multipart arithmetic, and native desktop and mobile folder uploads remain outstanding.
 
 #### BULK-001 — Multi-select actions and ZIP downloads in the browser
 

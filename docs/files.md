@@ -30,6 +30,12 @@ up. Large files go up in parts, up to 4 GB per file:
 
 A file's page takes a new version the same way.
 
+Drop a folder or press **Choose folder** in a space or folder to upload its
+files with their nested paths. Choose or drop the same folder again to resume.
+Chest reports each file separately, including files already uploaded and names
+that need to be changed. Dragging a folder also preserves empty subfolders in
+browsers that support folder drop.
+
 ## Find a file
 
 The search field on **Files** and on every space looks through file names and

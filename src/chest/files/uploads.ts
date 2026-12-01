@@ -13,7 +13,7 @@ import { day, name, type FileVersion, type Item } from './model'
 // the open session and sends only the missing parts. Completion verifies every byte before the file appears.
 export const PART = 8 * 1024 * 1024, MAX = 4 * 1024 ** 3
 type Target = { space: string; parent: string | null; item: string | null }
-export type Upload = Target & { filing?: Item['filing']; owner: string; name: string; size: number; lastModified: number; checksum: string | null; partSize: number; key: string; multipart: string; state: 'open' | 'complete'; result?: { item: string; version: string }; createdAt: string; expiresAt: string }
+export type Upload = Target & { filing?: Item['filing']; folderUpload?: true; owner: string; name: string; size: number; lastModified: number; checksum: string | null; partSize: number; key: string; multipart: string; state: 'open' | 'complete'; result?: { item: string; version: string }; createdAt: string; expiresAt: string }
 type Part = { upload: string; n: number; etag: string; size: number }
 const count = (u: Upload) => Math.ceil(u.size / u.partSize)
 const expected = (u: Upload, n: number) => n < count(u) ? u.partSize : u.size - (count(u) - 1) * u.partSize
@@ -35,18 +35,34 @@ export async function begin(env: Bindings, s: Session, w: Who, input: any) {
  const target = await allowedTarget(env, w, input), value = name(input.name), size = input.size, lastModified = Number.isSafeInteger(input.lastModified) ? input.lastModified : 0
  insist(Number.isSafeInteger(size) && size > 0, 'invalid_size'); insist(size <= MAX, 'file_too_large', 413)
  insist(input.checksum === undefined || (typeof input.checksum === 'string' && /^[0-9a-f]{64}$/.test(input.checksum)), 'invalid_checksum')
- if (!target.item) unique(await siblings(env, target.space, target.parent), value)
- const open = (await where<Upload>(env, 'upload', '$.owner', w.email)).find(r => { const u = r.payload; return u.state === 'open' && Date.parse(u.expiresAt) > Date.now() && u.space === target.space && u.parent === target.parent && u.item === target.item && u.name === value && u.size === size && u.lastModified === lastModified })
+ const folderUpload = !target.item && input.folderUpload === true ? true : undefined
+ const matches = (await where<Upload>(env, 'upload', '$.owner', w.email)).filter(({ payload: u }) =>
+  u.space === target.space && u.parent === target.parent && u.item === target.item && u.name === value && u.size === size && u.lastModified === lastModified)
+ if (!target.item) {
+  const rows = await siblings(env, target.space, target.parent)
+  if (folderUpload) {
+   // Only a receipt from this actor's folder upload can acknowledge the file already at this path.
+   const existing = rows.find(r => r.payload.type === 'file' && r.payload.name === value)
+   const completed = existing && matches.find(({ payload: u }) => u.folderUpload && u.state === 'complete' &&
+    u.result?.item === existing.id && u.result.version === existing.payload.current && u.checksum === (input.checksum ?? null))
+   if (completed) {
+    demand(await context(env, w, existing.id), 'view')
+    return view(env, completed)
+   }
+  }
+  unique(rows, value)
+ }
+ const open = matches.find(({ payload: u }) => u.state === 'open' && Date.parse(u.expiresAt) > Date.now() && (!folderUpload || u.checksum === (input.checksum ?? null)))
  const ctx = target.item ? await context(env,w,target.item) : await place(env,w,target.space,target.parent)
  const existingItem = target.item ? ctx.chain.at(-1)!.payload : {type:'file',createdBy:w.email} as Item
  // Reservations have no trusted media type yet. A scan-intake reservation may defer missing values;
  // completion inspects actual bytes and applies the folder rule before publishing any file.
  const filing = (await prepareFiling(env,ctx,existingItem,input,w.email,!!effectiveGovernance(ctx,existingItem)?.scanIntake)).filing
  if (open) {
-  const updated=next(open,{...open.payload,filing});await commit(env,s,[{row:updated,previous:open}],{fences:ctx.fences});return view(env,updated)
+  const updated=next(open,{...open.payload,filing,folderUpload:folderUpload ?? open.payload.folderUpload});await commit(env,s,[{row:updated,previous:open}],{fences:ctx.fences});return view(env,updated)
  }
  const key = id(), staging = `uploads/${key}`, multipart = await env.BLOBS.createMultipartUpload(staging), at = now()
- const row = fresh<Upload>('upload', { ...target, filing, owner: w.email, name: value, size, lastModified, checksum: input.checksum ?? null, partSize: PART, key: staging, multipart: multipart.uploadId, state: 'open', createdAt: at, expiresAt: new Date(Date.now() + 6 * day).toISOString() }, key)
+ const row = fresh<Upload>('upload', { ...target, filing, folderUpload, owner: w.email, name: value, size, lastModified, checksum: input.checksum ?? null, partSize: PART, key: staging, multipart: multipart.uploadId, state: 'open', createdAt: at, expiresAt: new Date(Date.now() + 6 * day).toISOString() }, key)
  await commit(env, s, [{ row }], { fences:ctx.fences, audits: [{ action: 'upload.begin', object: key, detail: { ...target, size } }] })
  return view(env, row)
 }

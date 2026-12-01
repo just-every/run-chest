@@ -9,6 +9,7 @@ import {harness} from './harness.mjs';
 import {libraryWorkJourney} from './browser-flow.mjs';
 import {zip} from './fixtures.mjs';
 import {uploadResumeJourney} from './upload-resume-flow.mjs';
+import {folderUploadJourney} from './folder-upload-flow.mjs';
 import {archivePreviewJourney} from './browser-preview.mjs';
 import {accessibilityJourney} from './browser-accessibility.mjs';
 const h=await harness(),sha=v=>createHash('sha256').update(v).digest('hex'),day=86_400_000,cookies={},b64=v=>Buffer.from(v).toString('base64');
@@ -90,6 +91,7 @@ async function journey(width){
  await open(p.mo,'Add a person');{const add=p.mo.locator('form').filter({has:p.mo.getByRole('button',{name:'Add to space'})});await add.getByLabel('Email').fill('ben@example.test');await add.getByLabel('Role').selectOption('viewer');await press(add,'Add to space')}
  assert.deepEqual((await json(p.mo,`/spaces/${space}`)).members.map(m=>[m.principal,m.role]),[['mo@example.test','manager'],['ana@example.test','content_manager'],['cy@example.test','contributor'],['eve@example.test','commenter'],['ben@example.test','viewer']]);
  await fit(p.mo,'space',width);
+ if(width===1440)await folderUploadJourney(h,p.mo,width,space);
  await accessJourney(p,width,space);
  await uploadResumeJourney(h,p.mo,width,space);
  // Move in (MIGRATE-002 partial): a Takeout zip arrives with its folder tree under "Google Drive"; running it again adds nothing.
@@ -103,6 +105,7 @@ async function journey(width){
  assert.match(await moveIn(),/^0 file\(s\) and 0 folder\(s\) added · 2 already there · 0 not added$/);
  await go(p.ana,`/app/spaces/${space}`);await open(p.ana,'New folder');await p.ana.getByLabel('Folder name').fill('Client');await press(p.ana,'Create folder');const client=id(p.ana);
  await open(p.ana,'New folder');await p.ana.getByLabel('Folder name').fill('Contracts');await press(p.ana,'Create folder');const contracts=id(p.ana);
+ if(width===390)await folderUploadJourney(h,p.ana,width,space,contracts);
  await uploadResumeJourney(h,p.ana,width,space,contracts);await go(p.ana,`/app/items/${contracts}`);
  await pick(p.ana,{name:'terms.txt',mimeType:'text/plain',buffer:Buffer.from(`Payment terms ${width}`)});const terms=id(p.ana);
  await go(p.ana,`/app/items/${client}`);await fit(p.ana,'folder',width);
