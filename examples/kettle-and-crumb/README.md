@@ -7,7 +7,7 @@ files with a specific recipient.
 
 ## Start the example
 
-Use a fresh checkout and install the [pinned tools](../../RUN-LOCALLY.md#when-runtime-downloads-fail)
+Use a fresh checkout and install the [pinned tools](../../RUN-LOCALLY.md#when-tool-downloads-fail)
 if needed. Run these commands at the checkout root:
 
 ```sh
@@ -28,14 +28,14 @@ also use the installation name and colour. The setup command changes
 
 1. In **People & settings**, create the **Wholesale records** collection and
    the **Café allergen sheet** document type. Add one required **Text** field
-   named **Café account code**.
+   named **Café account code** and enable **Show in Library list** for it.
 2. From **Library → Upload a document**, choose that collection and type. Set
    **Title** to **Country sourdough allergen sheet**, pick the local owner for
    both **Responsible owner** and **Reviewer** in this one-person example, and enter
    **AKL-042** in **Café account code**. Upload the [sample sheet](allergen-sheet.txt).
    The café code is stored as record metadata. It is absent from the file and
    title so that a search for it exercises the new field.
-3. Expand **Custom fields** on the Library list row and confirm the value.
+3. Confirm the value on the Library list row.
    Search for `AKL-042` in **Library** and expect the sheet. Search for
    `AKL-043` and expect zero records.
 4. When finished with the sharing setup below, run `rer dev --stop` and

@@ -37,12 +37,13 @@ Core · published · **done** · Cites BASE-ACCESS-001, BASE-ACCESS-002
 
 Core · published · **done**
 
-**Requirement.** Owners manage collections, editable typed schemas, required fields, and accountable people and groups. Schema edits keep stored values, diagnose missing or invalid fields only on records the viewer can access, and validate new filings and uploads against the current definitions.
+**Requirement.** Owners manage collections, editable typed schemas, required fields, and accountable people and groups. Owners can choose which saved typed values appear in accessible Library record rows. Schema edits keep stored values, diagnose missing or invalid fields only on records the viewer can access, and validate new filings and uploads against the current definitions.
 
 **Acceptance.** Through the owner form and API:
 1. Create and edit a type.
 2. An old record stays unchanged while it is diagnosed.
 3. Invalid new values are refused, and diagnostics are hidden from an outsider.
+4. An opted-in field is shown in accessible Library rows and search results, and changing the display choice keeps its saved value.
 
 **Evidence.** `tests/chest/flows.mjs`
 **Gap.** None.

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { copyFile, chmod, mkdir, readFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { browserSignIn, json } from './local.mjs';
 import { chooseType } from './browser-custody.mjs';
@@ -10,22 +10,21 @@ const fieldName = 'Café account code';
 const title = 'Country sourdough allergen sheet';
 const submit = (page, button) => Promise.all([page.waitForNavigation(), button.click()]);
 
-export async function adoptionAnswers(root) {
- const path = '.seed/adoption-answers.json';
+export async function adoptionAnswers(root, filename) {
+ const brand = JSON.parse(await readFile(join(root, filename), 'utf8'));
+ const answers = '.seed/adoption-answers.json';
  await mkdir(join(root, '.seed'), { recursive: true, mode: 0o700 });
- await copyFile(join(root, example, 'setup.json'), join(root, path));
- await chmod(join(root, path), 0o600);
- return path;
+ await writeFile(join(root, answers), JSON.stringify({ ...brand, OWNER_EMAIL: 'owner@example.test' }), { mode: 0o600 });
+ return { answers, brand };
 }
 
-export async function adoptionFlow({ root, browser, origin, devKey }) {
- const brand = JSON.parse(await readFile(join(root, example, 'setup.json'), 'utf8'));
+export async function adoptionFlow({ root, browser, origin, devKey, brand }) {
  for (const width of [1440, 390]) {
   const page = await browser.newPage({ viewport: { width, height: 900 } });
   try {
    await page.goto(origin);
    assert.equal(await page.locator('h1 [data-rer-name]').textContent(), brand.APP_NAME);
-   await page.getByText(brand.APP_PURPOSE, { exact: true }).waitFor();
+   if (brand.APP_PURPOSE) await page.getByText(brand.APP_PURPOSE, { exact: true }).waitFor();
    assert.equal(await page.locator('html').evaluate(el => getComputedStyle(el).getPropertyValue('--rer-accent').trim()), brand.PRIMARY_COLOR);
    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
    // Enter the local dev gate without choosing a signed-in persona.
@@ -52,6 +51,7 @@ export async function adoptionFlow({ root, browser, origin, devKey }) {
   await type.getByLabel('Type name').fill(typeName);
   await type.getByLabel('Field 1 name').fill(fieldName);
   await type.locator('[name="f.0.required"]').check();
+  await type.locator('[name="f.0.showInList"]').check();
   await submit(page, type.getByRole('button', { name: 'Create document type', exact: true }));
 
   await page.goto(origin + '/app/library');
@@ -66,7 +66,6 @@ export async function adoptionFlow({ root, browser, origin, devKey }) {
 
   await page.goto(origin + '/app/library');
   const row = page.getByRole('article').filter({ has: page.getByRole('heading', { name: title, exact: true }) });
-  await row.getByText('Custom fields', { exact: true }).click();
   await row.getByText(accountCode, { exact: true }).waitFor();
   const search = code => page.goto(`${origin}/app/library?q=${code}`);
   await search('AKL-043');
@@ -110,7 +109,7 @@ export async function adoptionFlow({ root, browser, origin, devKey }) {
   const policy = (await json(page, origin, '/link-policy')).defaults;
   assert.equal(policy.allowPublic, false);
   assert.equal(policy.defaultAudience, 'restricted');
-  console.log('Kettle & Crumb setup, typed Library filing, field search and recipient-scoped link policy passed.');
+  console.log(`${brand.APP_NAME} setup, typed Library filing, field search and recipient-scoped link policy passed.`);
   return { brand, record, schema, original, policy, accountCode, links, delivery: delivery.id };
  } finally { await page.close(); }
 }

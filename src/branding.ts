@@ -24,6 +24,7 @@ html:root {
   --chest-action-hover: color-mix(in srgb, ${color} 92%, ${text === '#ffffff' ? 'black' : 'white'});
   --chest-action-soft: color-mix(in srgb, ${color} 10%, white);
   --chest-action-ink: ${darkAccent};
+  --chest-focus-ring: 0 0 0 3px color-mix(in srgb, ${color} 35%, transparent);
 }`
   return new Response(request.method === 'HEAD' ? null : css, {
     headers: { 'content-type': 'text/css; charset=utf-8', 'x-content-type-options': 'nosniff', 'cache-control': 'no-cache' },

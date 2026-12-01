@@ -5,10 +5,11 @@ import {join} from 'node:path';
 import {readArchive} from '@runeditrun/rer/modules/portability';
 import {command,serving,key,devSession} from './local.mjs';
 async function archive(path){const data=await readFile(path),records=[];for await(const record of readArchive(new ReadableStream({start(c){c.enqueue(data);c.close()}})))records.push(record);return records}
-export async function restoreJourney({root,target,port,oldCookie,expected,oldMemberCookie,reviewerEmail,reviewerPersona,custody,adoption}){
+export async function restoreJourney({root,target,port,oldCookie,expected,schema,oldMemberCookie,reviewerEmail,reviewerPersona,custody,adoption}){
  await command(root,['export','--output','public/exposure.rer'],{refuse:true});
  await command(root,['export','--output','exports/complete.rer']);const before=await archive(join(root,'exports/complete.rer'));
  const graph=before.filter(r=>r.kind==='part').flatMap(r=>r.items).filter(i=>i.kind==='row'&&i.table==='chest_records').map(i=>({...i.row,payload:JSON.parse(i.row.payload)}));
+ assert.deepEqual(graph.find(r=>r.id===schema.id).payload,schema.payload);
  assert.deepEqual(graph.find(r=>r.id===custody.group.id).payload,custody.group.payload);
  assert.deepEqual(graph.find(r=>r.id===custody.trash.id).payload,custody.trash.payload);assert.equal(custody.trash.payload.trash,true);
  assert.deepEqual(graph.find(r=>r.id===custody.imported.id).payload,custody.imported.payload);assert.equal(custody.imported.payload.private,true);assert.ok(custody.imported.payload.source);
@@ -44,6 +45,14 @@ export async function restoreJourney({root,target,port,oldCookie,expected,oldMem
  const server=await serving(target,'dev',port);const origin=`http://127.0.0.1:${port}`,devKey=await key(target);
  try{for(const old of [oldCookie,oldMemberCookie])assert.equal((await fetch(origin+'/api/chest/library',{headers:{cookie:old,'x-rer-dev-key':devKey}})).status,401);const cookie=await devSession(origin,devKey,'owner');
  const result=await(await fetch(origin+'/api/chest/library',{headers:{cookie,'x-rer-dev-key':devKey}})).json();const doc=result.documents.find(r=>r.id===expected.id);assert.deepEqual(doc.payload,expected.payload);
+ assert.deepEqual(result.schemas.find(r=>r.id===schema.id).payload,schema.payload);
+ const finished=await fetch(origin+'/setup',{method:'POST',headers:{cookie,origin,'x-rer-dev-key':devKey,'content-type':'application/x-www-form-urlencoded'},body:'confirm=yes',redirect:'manual'});
+ assert.equal(finished.status,303);
+ const search=await fetch(origin+'/app/library?q=cert-1',{headers:{cookie,'x-rer-dev-key':devKey}});
+ assert.equal(search.status,200);
+ const html=await search.text();
+ assert.match(html,/<dt>reference<\/dt><dd>CERT-1<\/dd>/);
+ assert.match(html,/<span data-rer-name>Chest<\/span>/,'a stock restore keeps its own brand');
  assert.deepEqual(result.groups.find(r=>r.id===custody.group.id).payload,custody.group.payload);
  assert.deepEqual(result.documents.find(r=>r.id===custody.imported.id).payload,custody.imported.payload);
  const trash=await(await fetch(origin+'/api/chest/documents/'+custody.trash.id,{headers:{cookie,'x-rer-dev-key':devKey}})).json();assert.deepEqual(trash.payload,custody.trash.payload);
@@ -72,7 +81,7 @@ export async function restoreJourney({root,target,port,oldCookie,expected,oldMem
  assert.equal((await(await fetch(origin+query,{headers:memberHeaders})).json()).count,0);
  const lobby=await(await fetch(origin)).text();
  assert.match(lobby,/<span class="word" data-rer-name>Chest<\/span>/);
- assert.ok(!lobby.includes(adoption.brand.APP_PURPOSE),'installation branding stays with the source checkout');
+ if(adoption.brand.APP_PURPOSE)assert.ok(!lobby.includes(adoption.brand.APP_PURPOSE),'installation branding stays with the source checkout');
 
  }finally{await server.stop()}
  console.log('CHEST-12 passed: real RER export, public-asset refusal, corrupt/nonempty refusal, fresh clone restore, complete semantic/byte equality and old credential refusal');

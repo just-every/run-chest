@@ -14,7 +14,7 @@ function groupMembers(r:any,data:any){
 // name removes that field.
 function fieldRows(fields:any[],blank:number){
  const kinds=[{id:'text',label:'Text'},{id:'number',label:'Number'},{id:'date',label:'Date'},{id:'boolean',label:'Yes or no'}]
- const row=(f:any,n:number)=>`<div class="field-row">${field(`Field ${n+1} name`,`f.${n}.name`,f.name??'','text',false)}${select('Kind',`f.${n}.type`,kinds,f.type??'text')}<label class="check"><input type="checkbox" name="f.${n}.required" value="true"${f.required?' checked':''}> Required</label></div>`
+ const row=(f:any,n:number)=>`<div class="field-row">${field(`Field ${n+1} name`,`f.${n}.name`,f.name??'','text',false)}${select('Kind',`f.${n}.type`,kinds,f.type??'text')}<div class="field-row-options"><label class="check"><input type="checkbox" name="f.${n}.required" value="true"${f.required?' checked':''}> Required</label><label class="check"><input type="checkbox" name="f.${n}.showInList" value="true"${f.showInList?' checked':''}> Show in Library list</label></div></div>`
  return `<fieldset class="field-rows"><legend>Fields</legend>${[...fields,...Array(blank).fill({})].map(row).join('')}</fieldset>`
 }
 // People: one tabbed row per person, their facts in mono and their actions on the row.

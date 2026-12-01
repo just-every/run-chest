@@ -61,7 +61,7 @@
 .field-rows { display: grid; gap: 10px; min-width: 0; margin: 0; padding: 0; border: 0; }
 .field-rows legend { margin-bottom: 6px; font-weight: 650; }
 .field-row { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto; gap: 10px; align-items: end; }
-@media (max-width: 760px) { .field-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .field-row .check { grid-column: 1 / -1; } }
+@media (max-width: 760px) { .field-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .field-row-options { grid-column: 1 / -1; } }
 .disclosure-panel h3 { margin: 20px 0 8px; }
 .disclosure-panel h3:first-child { margin-top: 0; }
 .field-hinted { display: grid; gap: 4px; min-width: 0; }

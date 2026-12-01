@@ -3,7 +3,9 @@
 Start from a clean, disposable checkout and follow [Run it locally](../RUN-LOCALLY.md).
 Keep an example's inputs and sample files under `examples/<business-slug>/`.
 The [Kettle & Crumb walkthrough](../examples/kettle-and-crumb/README.md)
-starts with a blank installation and proves one change at each of these doors.
+starts with a blank installation and follows a bakery’s wholesale filing and sharing.
+The [Saltmarsh Outdoor Co. walkthrough](../examples/saltmarsh-outdoor/README.md)
+sets up warranty intake for a Maine outdoor-gear retailer.
 
 ## Name, colour and wording
 
@@ -18,7 +20,8 @@ object with these keys:
 
 Copy your answers template into an owner-only file and pass its path
 relative to the checkout. Chest ignores `.seed/` in Git. Pass owner email
-separately and let setup generate the local credentials.
+separately or set `OWNER_EMAIL` in the answers file. Setup generates local
+credentials.
 
 ```sh
 mkdir -m 700 -p .seed
@@ -37,10 +40,11 @@ For customer-facing upload instructions, use the title and message on each
 
 In **People & settings**, add a collection and
 [a document type](set-up.md#create-a-document-type). A type declares the
-field names, kinds and required fields. In **Library**, upload with that type
-and enter a value. Expand **Custom fields** in the list, then use the search
-inside **Library** to find that value. The search in the workspace header
-searches Files. Library search and list use the same access grants.
+field names, kinds and required fields. Enable **Show in Library list** for
+values staff need in record rows. The schema API calls this `showInList`.
+In **Library**, upload with that type and enter a value. Library search can
+find the value either way, and searches use the same access as the record list.
+The search in the workspace header searches Files.
 
 For a portable export of the schema, values, originals and link policy, stop
 the local server and run `rer export --output exports/records.rer`. In a
@@ -64,3 +68,13 @@ or grant access to an invited staff member by name. External email verification
 needs outbound mail.
 See [guest collaboration](guest-collaboration.md) for which access and expiry
 controls apply to named recipients.
+
+## Set an intake workflow
+
+Open a folder you can manage, then **Manage this folder** → **File request**. You can
+choose allowed file types, a deadline, verification and the handling of late
+or duplicate content. For example, **Hold duplicates for review** keeps
+repeated content outside the destination folder until a staff member decides
+whether to release or reject it. Save these choices on each request that
+should use them. Create a separate private folder for each team or process
+whose incoming files need different access.

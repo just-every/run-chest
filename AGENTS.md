@@ -21,7 +21,7 @@ rer setup --owner-email you@example.com --non-interactive
 rer dev
 ```
 
-See [local runtime troubleshooting](RUN-LOCALLY.md#when-runtime-downloads-fail)
+See [local runtime troubleshooting](RUN-LOCALLY.md#when-tool-downloads-fail)
 if `rer install` cannot fetch the pinned Node or pnpm. For company adaptations,
 start with the [adoption guide](docs/adapt-chest.md).
 
@@ -29,6 +29,8 @@ Read [README.md](README.md), [CONTRACT.md](CONTRACT.md), [ACCEPTANCE.md](ACCEPTA
 and [RUN-LOCALLY.md](RUN-LOCALLY.md). Chest owns its source and product policy.
 [Source provenance](SOURCE.md) identifies the pinned foundation and adopted D1
 import runtime. Preserve migrations already applied by an owner.
+For first-run failures, see [tool downloads](RUN-LOCALLY.md#when-tool-downloads-fail)
+and [startup recovery](RUN-LOCALLY.md#resume-a-first-launch).
 
 Local runs suppress mail: the email-link path is proven by `tests/chest/flows.mjs`
 against the built Worker with mail received at the provider edge. Locally, staff
@@ -58,8 +60,8 @@ fresh clone with `CHEST_TEST_CHECKOUT=1`; never use that switch on owner data.
 No donor tests are copied. Keep tests small, public-door based and adversarial.
 Do not introduce mock application code or AI stubs. Phase two is unimplemented.
 
-Before heavy work check the one-minute load with `sysctl -n vm.loadavg`
-(macOS) or `uptime` (Linux). Above 36 do light work and recheck.
+Before heavy work check the 1-minute load with `sysctl -n vm.loadavg` on macOS
+or the first number in `/proc/loadavg` on Linux. Above 36 do light work and recheck.
 Use `nice -n 15`, at most two workers and one heavy job at a time across agents.
 Stop all owned servers and browsers. Do not read or print global secret files.
 No automatic public release, repository visibility change or provider deployment.

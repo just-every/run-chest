@@ -9,8 +9,9 @@ export function schemaDefinition(input: any): Schema {
     insist(field && typeof field === 'object' && !Array.isArray(field), 'invalid_schema')
     const name = text(field.name, 'field', 80)
     insist(name === field.name && !names.has(name) && ['text', 'number', 'date', 'boolean'].includes(field.type) && typeof field.required === 'boolean', 'invalid_schema')
+    insist(field.showInList === undefined || typeof field.showInList === 'boolean', 'invalid_schema')
     names.add(name)
-    return {name, type: field.type, required: field.required}
+    return {name, type: field.type, required: field.required, ...(field.showInList ? {showInList:true} : {})}
   })
   return {name: text(input.name, 'name'), fields}
 }
