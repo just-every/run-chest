@@ -6149,7 +6149,7 @@
       "executable": false
     },
     "test-budget.json": {
-      "sha256": "1a9831c03ddd54f5bfb98be4085d7f3ddcae1209d1433e61a67de66fb32781b3",
+      "sha256": "becbe389c7dde110c078fe43699e1f195856e14b1910d8ab75fad90623b1bcb2",
       "executable": false
     },
     "tests/agent-door/native.mjs": {
