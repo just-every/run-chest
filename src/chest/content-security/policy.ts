@@ -9,11 +9,13 @@ export type ActivityRule = { files: number; bytes: number; deletions: number; pa
 export type ContentPolicy = { enabled: boolean; sensitiveGroups: string[]; releaseGroups?:string[]; consentAt?: string }
 export const defaults: ActivityRule = { files: 500, bytes: 5_000_000_000, deletions: 200, pause: false }
 export const policyKey = 'content-security:policy'
+export const defaultContentPolicy: ContentPolicy = { enabled: false, sensitiveGroups: [] }
+export const contentPolicyRecord = (env: Bindings) => maybe<ContentPolicy>(env, 'content-policy', policyKey)
 export async function ownerOnly(env: Bindings, s: Session) {
  insist(await env.DB.prepare("SELECT 1 FROM oa_operators WHERE id=? AND email=? AND role='owner' AND status='active'").bind(s.operator.id,s.operator.email).first(), 'owner_required', 403)
  await requireAdmin(env,s,'sharing-security')
 }
-export async function policy(env: Bindings): Promise<ContentPolicy> { return (await maybe<ContentPolicy>(env,'content-policy',policyKey))?.payload ?? {enabled:false,sensitiveGroups:[]} }
+export async function policy(env: Bindings): Promise<ContentPolicy> { return (await contentPolicyRecord(env))?.payload ?? defaultContentPolicy }
 export async function rules(env: Bindings, email: string) {
  const groups=(await list<Group>(env,'group')).filter(g=>g.payload.members.includes(email)), rows=await list<ActivityRule>(env,'activity-rule')
  return [{id:'organization',name:'Organization',...defaults,...rows.find(r=>r.id==='activity:organization')?.payload},...rows.filter(r=>groups.some(g=>r.id===`activity:${g.id}`)).map(r=>({id:r.id.slice(9),name:groups.find(g=>r.id===`activity:${g.id}`)!.payload.name,...r.payload}))]

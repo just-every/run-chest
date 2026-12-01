@@ -61,6 +61,8 @@ try {
     [device,'device',{owner:'owner@example.test',name:'Must not transfer'}],
     ['ticket','transfer-session',{transfer:'package',tokenHash:'OLD_TICKET_HASH'}],
     ['notice','notice',{item:'item',message:'History retained',email:'queued'}],
+    ['library-record','document',{title:'Inspection',reviewDate:'2029-05-10',expiryDate:'2029-05-12',reminder:{days:3,recipient:'owner@example.test'},versions:[{id:'v1',checksum:hash,size:bytes.length}],trash:false,completions:[]}],
+    ['document-reminder:library-record:review:2029-05-10','notice',{to:'owner@example.test',type:'document.review.reminder',document:'library-record',item:null,from:'chest:system',message:'Review due May 10',at:'2029-05-07T00:00:00.000Z',read:true,email:'in_app_only'}],
     ['job','send-job',{item:'item',state:'queued',token:'OLD_JOB_TOKEN'}],
     ['checklist','collection-checklist',{title:'Retain rules',sendReminders:true,enabled:true,requirements:[{item:'item',version:'v1'}]}],
     ['future','new-product-record',{id:'future',comments:['comment'],versions:['v1'],rules:{keep:true}}],
@@ -151,7 +153,7 @@ else process.exit(1);
   assert.ok(restoreAccounting.some(r=>r.operation==='multipart-part'&&r.requestBytes>=64*1024*1024));
   assert.ok(restoreAccounting.some(r=>r.operation==='read'&&r.responseBytes===bytes.length));
   assert.deepEqual({...restored.prepare('SELECT source_identity,import_job,applying FROM rer_portability_state WHERE id=1').get()},{source_identity:'independent-source',import_job:null,applying:0});
-  for(const [id,kind,payload] of records.filter(r=>['item','offline-copy','sync-conflict:offline-copy','space','comment','mapping','future','content-verdict','admin-editor-settings',personal,deviceFolder,backupFolder,'backed-up-file'].includes(r[0])))assert.deepEqual(JSON.parse(restored.prepare('SELECT payload FROM chest_records WHERE id=?').get(id).payload),payload);
+  for(const [id,kind,payload] of records.filter(r=>['item','offline-copy','sync-conflict:offline-copy','space','comment','mapping','future','content-verdict','library-record','document-reminder:library-record:review:2029-05-10','admin-editor-settings',personal,deviceFolder,backupFolder,'backed-up-file'].includes(r[0])))assert.deepEqual(JSON.parse(restored.prepare('SELECT payload FROM chest_records WHERE id=?').get(id).payload),payload);
   for(const table of ['oa_sessions','chest_integration_secrets','chest_reader','chest_signing_key','chest_sso_config','rer_dependency_keys'])assert.equal(restored.prepare('SELECT COUNT(*) AS n FROM '+table).get().n,0,'restored target requires new authorization for '+table);
   assert.equal(restored.prepare('SELECT COUNT(*) AS n FROM chest_device_credentials').get().n,0);
   assert.equal(restored.prepare("SELECT COUNT(*) AS n FROM chest_records WHERE kind IN ('device','transfer-session','guest-session','member-link-session','editor-session','wopi-lock')").get().n,0);

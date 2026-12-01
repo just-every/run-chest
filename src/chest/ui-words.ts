@@ -17,6 +17,7 @@ const events: Record<string, string> = {
  'space.create': 'created the team space', 'space.personal': 'opened their personal area', 'space.members': 'changed the members', 'space.settings': 'changed the space settings',
  'policy.sharing': 'changed the sharing policy', 'person.offboard': 'offboarded someone', 'identity.sync': 'updated someone\'s sign-in details', 'erasure.complete': 'erased data permanently',
  'document.upload': 'added the record', 'document.read': 'opened the record', 'document.file': 'changed its filing', 'document.trash': 'moved the record to trash', 'document.restore': 'brought the record back from trash', 'document.complete': 'recorded a completed review or expiry check',
+ 'document.reminder': 'changed the record’s reminder',
  'review.approve': 'approved a version', 'review.submit': 'submitted a version', 'review.submitted': 'submitted a version', 'review.changes': 'asked for changes', 'review.comment': 'commented on a version', 'review.assign': 'assigned a reviewer',
  'collection.create': 'created a collection', 'schema.create': 'created a document type', 'schema.update': 'changed a document type', 'group.create': 'created a group', 'group.update': 'changed a group',
  'field.accept': 'accepted a value read from a scan', 'field.correct': 'corrected a value read from a scan', 'field.reject': 'rejected a value read from a scan', 'reader.save': 'changed the scan-reading settings', 'reader.remove': 'removed the scan-reading key',
@@ -26,5 +27,8 @@ const events: Record<string, string> = {
 }
 // An unlisted code still reads as words: "thing.done-now" becomes "thing done now".
 export const eventWords = (code: string) => events[code] ?? code.replace(/[._-]+/g, ' ')
-const notices: Record<string, string> = { 'space.request': 'Team space requested', filing: 'File filed', 'ownership.request': 'Ownership offered to you', 'ownership.accepted': 'Ownership accepted', 'ownership.declined': 'Ownership declined', 'ownership.cancelled': 'Ownership request cancelled', share: 'Shared with you', 'share.expiring': 'Access ending soon', request: 'Access request', 'request.decision': 'Your access request', 'request.expired': 'Access request ran out', 'file-request.upload': 'Files received' }
+const notices: Record<string, string> = {
+ 'space.request': 'Team space requested', filing: 'File filed', 'ownership.request': 'Ownership offered to you', 'ownership.accepted': 'Ownership accepted', 'ownership.declined': 'Ownership declined', 'ownership.cancelled': 'Ownership request cancelled', share: 'Shared with you', 'share.expiring': 'Access ending soon', request: 'Access request', 'request.decision': 'Your access request', 'request.expired': 'Access request ran out', 'file-request.upload': 'Files received',
+ 'document.review.reminder': 'Review reminder', 'document.expiry.reminder': 'Expiry reminder',
+}
 export const noticeWords = (type: string) => notices[type] ?? eventWords(type)

@@ -1594,6 +1594,7 @@ The CHEST-10 reviewer duty combines with any role from commenter up and adds no 
 1. A dated request and review move through due, reminder and escalation states, and completing the exact task stops reminders.
 2. A failed provider and a worker restart leave a durable outcome, with no duplicate reminder and no forbidden content after completion or revocation.
 3. A migrated assigned comment sends nothing during migration or on cutover day, and its first reminder arrives one interval after cutover.
+4. A Library editor saves a lead time for a record and receives one in-app notice before each open review and expiry check, including across a Worker restart. Completing the check, turning off reminders or losing access before delivery stops the pending notice.
 
 #### FOLLOW-002 — Reply and resolve from email
 
@@ -2443,7 +2444,7 @@ ADMIN-006 runtime source is judged from commit 9d951ccdecac60aea1be5f560119bf2cd
 | `CONNECT-015` | Google Chat app | target | missing |  | No delivered workflow. |
 | `CONNECT-016` | Google Forms file uploads | target | missing |  | No delivered workflow. |
 | `RULE-001` | Reversible arrival rules | target | done | `tests/chest/filing.mjs`; `tests/chest/arrival-rules.mjs`; `tests/chest/browser-arrival-rules.mjs` |  |
-| `FOLLOW-001` | Reminders and durable notifications | target | partial | `tests/chest/flows.mjs`; `tests/chest/files.mjs` | Due work, evidence completion and share, request and expiry notices by in-app and email exist; background reminders, push, chat channels and provider outcomes do not. |
+| `FOLLOW-001` | Reminders and durable notifications | target | partial | `tests/chest/flows.mjs`; `tests/chest/files.mjs`; `tests/chest/document-reminders.mjs` | Due work, evidence completion, share and request notices, and point 4's scheduled Library reminders are proven. Cross-channel reminders, file-request deadlines, escalation, quiet hours, migrated-task timing and authorized provider retries remain. |
 | `FOLLOW-002` | Reply and resolve from email | target | missing |  | Replies by email do not exist. |
 | `FOLLOW-003` | Personal notification settings | target | missing |  | Personal settings do not exist. |
 | `SURFACE-001` | The Agent surface is Chest's tool registry | target | missing |  | No registry, output schemas, annotations, class declarations, parity test, generated docs or Base harness. Today 9 tools run on `/mcp/chest` at protocol 2025-03-26 with input schemas only (`src/chest/integrations/mcp.ts`), and 39 of the table's 48 tools have no MCP tool. |

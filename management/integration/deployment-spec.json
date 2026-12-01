@@ -248,7 +248,9 @@
     "SIGNING_KEY_PREVIOUS_SECRET",
     "COLLABORA_URL"
   ],
-  "schedules": [],
+  "schedules": [
+    "*/15 * * * *"
+  ],
   "queueConsumers": [],
   "healthPath": "/health",
   "recovery": "Follow ARCHIVE.md and OPERATIONS.md. Pause writes, retain exact source and private configuration, export the complete database and original objects, restore into fresh empty resources, reconfigure owner authentication, and compare the restored records and original bytes before routing traffic. Preserve applied migration names and bytes.",
