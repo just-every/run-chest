@@ -97,7 +97,17 @@ export async function liveCollaboraReviewJourney(h,owner,browser,{stage}){
   };
   const raw=(session,method='GET',suffix='',headers={},body)=>h.fetch(`/wopi/files/${file.id}${suffix}?access_token=${session.token}`,{method,headers,body});
   const currentBytes=async()=>{const view=await h.api(`/items/${file.id}`,owner);return new Uint8Array(await(await h.raw(`/api/chest/items/${file.id}/bytes/${view.item.current}?download=true`,owner)).arrayBuffer())};
-  const type=async(session,text)=>{await session.frame.locator('#document-container').click({position:{x:Math.min(250,width-50),y:200}});await session.page.keyboard.press('Control+Home');await session.page.keyboard.type(text);await session.page.keyboard.press('Control+s')};
+  const type=async(session,text)=>{
+   const viewing=session.frame.getByText('Viewing',{exact:true}).filter({visible:true});
+   if(await viewing.isVisible()){
+    await viewing.click();
+    await session.frame.getByText('Editing',{exact:true}).filter({visible:true}).click();
+   }
+   await session.frame.locator('#document-container').click({position:{x:Math.min(250,width-50),y:200}});
+   await session.page.keyboard.press('Control+Home');
+   await session.page.keyboard.type(text);
+   await session.page.keyboard.press('Control+s');
+  };
   try{
    let guest=await open(guestCookie,base+'/guest/'+file.id);const info=await(await raw(guest)).json();assert.equal(info.DisableChangeTrackingRecord,false);assert.equal(info.HideChangeTrackingControls,true);assert.equal(info.UserFriendlyName,'reviewer@outside.test');
    await type(guest,`Guest tracked proposal ${width}. `);
@@ -118,7 +128,9 @@ export async function liveCollaboraReviewJourney(h,owner,browser,{stage}){
    await expect.poll(async()=>{const v=(await h.api(`/items/${file.id}`,owner)).versions[0];return[v.actor,v.suggestion?.author,v.suggestion?.decision]},{timeout:60000,intervals:[1000]}).toEqual(['live-review-editor@example.test','reviewer@outside.test','accept']);
    await editor.page.screenshot({path:`test-results/${width}-collabora-live-accepted.png`,fullPage:true});await editor.ctx.close();
    guest=await open(guestCookie,base+'/guest/'+file.id);await type(guest,`Rejected proposal ${width}. `);
-   await expect.poll(async()=>{const v=(await h.api(`/items/${file.id}`,owner)).versions[0];return v.actor==='reviewer@outside.test'&&!v.suggestion?.decision},{timeout:60000,intervals:[1000]}).toBe(true);await guest.ctx.close();
+   await expect.poll(async()=>{const v=(await h.api(`/items/${file.id}`,owner)).versions[0];return v.actor==='reviewer@outside.test'&&!!v.suggestion&&!v.suggestion.decision},{timeout:60000,intervals:[1000]}).toBe(true);
+   assert.ok(strFromU8(unzipSync(await currentBytes())['word/document.xml']).includes(`Rejected proposal ${width}`));
+   await guest.ctx.close();
    editor=await open(contributor,'/app/items/'+file.id);await editor.page.getByText('Review suggestions',{exact:true}).click();await editor.page.getByRole('button',{name:'Reject suggestion',exact:true}).click();
    await expect.poll(async()=>{const v=(await h.api(`/items/${file.id}`,owner)).versions[0];return[v.actor,v.suggestion?.author,v.suggestion?.decision]},{timeout:60000,intervals:[1000]}).toEqual(['live-review-editor@example.test','reviewer@outside.test','reject']);await editor.page.screenshot({path:`test-results/${width}-collabora-live-rejected.png`,fullPage:true});await editor.ctx.close();
    const read=await open(viewer,'/app/items/'+file.id),readonly=await(await raw(read)).json();assert.equal(readonly.ReadOnly,true);assert.equal(readonly.UserCanWrite,false);assert.equal(await read.page.locator('[data-review-decision]').count(),0);const versions=(await h.api(`/items/${file.id}`,owner)).versions;assert.equal((await raw(read,'POST','/contents',{'X-WOPI-Lock':lock},content)).status,403);assert.deepEqual((await h.api(`/items/${file.id}`,owner)).versions,versions);await read.page.screenshot({path:`test-results/${width}-collabora-live-viewer.png`,fullPage:true});
