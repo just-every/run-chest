@@ -2377,7 +2377,7 @@ Later · target · **partial** · From EDIT-001
 2. Insert Chest link finds a contract in a restricted folder the author can open, and finds nothing the author cannot open.
 3. The author is told that colleague B cannot open the link and offered a viewer grant; declined, B following the link sees Request access.
 
-**Evidence.** `tests/chest/browser-collabora-links.mjs` (live CODE at 1440 and 390, invoked by `tests/chest/collabora-live.mjs --chest-links`)
+**Evidence.** `tests/chest/browser-collabora-links.mjs` (live CODE at 1440 and 390, invoked by `tests/chest/collabora-live.mjs` with --chest-links)
 **Gap.** Staff editing DOCX can search files they can open, insert stable named Chest links, and offer current staff readers a viewer grant under sharing policy. The command uses Collabora's Insert tab Smart Picker, with a named button and shortcut on the Chest host page. A named command and shortcut inside the frame, other formats, assigning from the editor comment box, checking pasted Chest URLs, guest authoring and checking guest audiences remain.
 
 #### EDIT-011 — Download as another format
