@@ -140,7 +140,7 @@ export async function liveCollaboraChestLinksJourney(h, owner, browser, {stage})
     else await canvas.tap({position: {x: 70, y: 92}});
     const hyperlink = reader.frame.locator('#hyperlink-pop-up');
     const openExternal = reader.frame.getByRole('button', {name: 'Open link', exact: true});
-    await hyperlink.or(openExternal).first().waitFor({timeout: 5000});
+    await hyperlink.filter({visible: true}).or(openExternal).first().waitFor({timeout: 5000});
     if (await hyperlink.isVisible()) await hyperlink.click();
     const [destination] = await Promise.all([reader.page.waitForEvent('popup'), openExternal.click()]);
     await destination.waitForURL(url);
