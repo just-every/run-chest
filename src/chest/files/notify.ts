@@ -7,9 +7,11 @@ import { now, type Person, type Row } from '../model'
 import { commit, fresh, maybe, next } from './repo'
 import type { Notice } from './model'
 import { personName } from '../names'
-// In-app notices are records; each is also emailed through the installation's mail provider. The notice keeps the
-// provider's real outcome: accepted, suppressed (local runs), not configured, or the failure code.
+// Notices are durable in-app records. When emailed, they keep the provider's outcome.
 export const notice = (to: string, type: string, item: string | null, from: string, message: string, request?: string) => fresh<Notice>('notice', { to, type, item, from, message, at: now(), read: false, email: 'queued', ...(request ? { request } : {}) })
+export function documentNotice(key: string, to: string, type: string, document: string, message: string, at: string) {
+ return fresh<Notice>('notice', { to, type, item: null, document, from: 'chest:system', message, at, read: false, email: 'in_app_only' }, key)
+}
 // `from` is the sender's name, or their address before they set one.
 function compose(env: Bindings, n: Notice, from: string) {
  const base = env.AUTH_ORIGIN, open = n.item ? `${base}/app/items/${n.item}` : `${base}/app/files`

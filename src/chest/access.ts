@@ -4,9 +4,10 @@ import type { Bindings } from '../auth.server'
 import type { Session } from '../modules/operator-auth/index.mjs'
 import { get,list } from './store'
 import { insist, type Collection, type Document, type Group, type Row } from './model'
-export const isOwner=(s:Session)=>s.operator.role==='owner'
+type LibraryActor = { operator: Pick<Session['operator'], 'email'|'role'> }
+export const isOwner=(s:LibraryActor)=>s.operator.role==='owner'
 export function owner(s:Session){insist(isOwner(s),'owner_required',403)}
-export async function roles(env:Bindings,s:Session,doc:Document,security?:ContentPolicy):Promise<{roles:string[]; fences:Row[]}> {
+export async function roles(env:Bindings,s:LibraryActor,doc:Document,security?:ContentPolicy):Promise<{roles:string[]; fences:Row[]}> {
  if(!await contentReadable(env,doc.versions,s.operator.email,false,security))return {roles:[],fences:[]}
  if(doc.trash&&!isOwner(s))return {roles:[],fences:[]}
  if(isOwner(s))return {roles:['reader','editor','reviewer'],fences:[]}

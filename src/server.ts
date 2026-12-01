@@ -15,6 +15,7 @@ import { publicAttempt } from './chest/audit/public'
 import { publicResponse } from './chest/files/public'
 import { signResponse } from './chest/signatures/public'
 import { sweepSignatures } from './chest/signatures/sweep'
+import { sweepDocumentReminders } from './chest/reminders'
 import { dispatch } from './base/dispatch'
 import { staticAssetResponse } from './base/static-assets'
 import { deploymentHealth } from './base/deployment-health'
@@ -39,7 +40,10 @@ function documentResponse(response: Response): Response {
 }
 
 export default withDemo(withOutboundPolicy({
-  async scheduled(_controller, original) { await Promise.all([sweepIntegrations(runtimeBindings(original)),sweepBackups(runtimeBindings(original)),collectionSweep(runtimeBindings(original)),sweepLinkRepairs(runtimeBindings(original)),sweepAgents(runtimeBindings(original)),sweepSignatures(runtimeBindings(original))]) },
+  async scheduled(controller, original) {
+    const env = runtimeBindings(original)
+    await Promise.all([sweepIntegrations(env), sweepBackups(env), collectionSweep(env), sweepLinkRepairs(env), sweepAgents(env), sweepSignatures(env), sweepDocumentReminders(env, controller.scheduledTime)])
+  },
   async email(message, env) { await receiveIntake(runtimeBindings(env), message) },
   async fetch(request, original, execution) {
     const asset = await staticAssetResponse(request, original)

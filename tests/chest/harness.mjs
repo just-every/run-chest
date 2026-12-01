@@ -41,6 +41,7 @@ export async function harness({edge,bindings={},hostname='127.0.0.1',tls,publicO
   if(!migrated)await migrate()
  }
  async function stop(){if(!worker)return;await worker.dispose();worker=null}
+ async function scheduled(at){const entry=await worker.getWorker();return at===undefined?entry.scheduled():entry.scheduled({scheduledTime:new Date(at)})}
  // Miniflare's fetch has its own undici: send a form as its encoded multipart bytes.
  async function fetch(path,init={}){
   if(!(init.body instanceof FormData))return worker.dispatchFetch(origin+path,{redirect:'manual',...init,headers:{host:new URL(origin).host,...init.headers}});
@@ -57,5 +58,5 @@ export async function harness({edge,bindings={},hostname='127.0.0.1',tls,publicO
  }
  try{await start()}catch(e){await stop();await rm(directory,{recursive:true,force:true});throw e}// Expiry journeys age stored timestamps; date-filter journeys may supply a frozen Worker clock.
  const sql=async(query,...params)=>(await worker.getD1Database('DB')).prepare(query).bind(...params).run();
- return {scheduled:async()=>(await worker.getWorker()).scheduled(),email:async(from,to,raw)=>{const response=await worker.dispatchFetch(origin+'/cdn-cgi/local/email?'+new URLSearchParams({from,to,format:'json'}),{method:'POST',body:raw});assert.equal(response.status,200,await response.clone().text());return response.json()},get origin(){return origin},vars,mails,fetch,raw,api,signIn,start,stop,directory,sql,async close(){await stop();await rm(directory,{recursive:true,force:true})}};
+ return {scheduled,email:async(from,to,raw)=>{const response=await worker.dispatchFetch(origin+'/cdn-cgi/local/email?'+new URLSearchParams({from,to,format:'json'}),{method:'POST',body:raw});assert.equal(response.status,200,await response.clone().text());return response.json()},get origin(){return origin},vars,mails,fetch,raw,api,signIn,start,stop,directory,sql,async close(){await stop();await rm(directory,{recursive:true,force:true})}};
 }

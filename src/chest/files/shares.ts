@@ -2,8 +2,9 @@ import type { Bindings } from '../../auth.server'
 import type { Session } from '../../modules/operator-auth/index.mjs'
 import { get, list } from '../store'
 import { validPerson } from '../access'
+import { canReadDocumentNotice } from '../reminders'
 import { insist, now, type Group, type Row } from '../model'
-import { commit, fresh, maybe, next, type Op } from './repo'
+import { commit, fresh, maybe, next, where, type Op } from './repo'
 import { allowed, context, demand, descend, everything, isAdmin, level, start, type Who } from './access'
 import { deliver, notice } from './notify'
 import { personLine } from '../names'
@@ -136,7 +137,8 @@ export async function decide(env: Bindings, s: Session, w: Who, id: string, inpu
 export async function pending(env: Bindings, w: Who, item?: string) { return (await list<AccessRequest>(env, 'request')).filter(r => r.payload.status === 'pending' && r.payload.approvers.includes(w.email) && (!item || r.payload.item === item)) }
 export async function notices(env: Bindings, w: Who) {
  const rows=[]
- for(const row of (await list<Notice>(env,'notice')).filter(n=>n.payload.to===w.email)){
+ for(const row of await where<Notice>(env,'notice','$.to',w.email)){
+  if(row.payload.document && !await canReadDocumentNotice(env,row.payload.document,w.email))continue
   if(row.payload.type!=='filing'){rows.push(row);continue}
   try{const ctx=await context(env,w,row.payload.item!);demand(ctx,'view');const move=await maybe<any>(env,'filing_move',row.payload.undo??'');rows.push({...row,canUndo:allowed(ctx,'manage')&&move?.payload.status==='filed'&&ctx.chain.at(-1)!.revision===move.payload.movedRevision})}catch{}
  }

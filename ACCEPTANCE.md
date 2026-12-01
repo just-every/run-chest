@@ -1703,9 +1703,10 @@ Core · target · **partial** · Cites BASE-MAIL-001, BASE-OPS-004
 1. A dated request and review move through due, reminder and escalation states, and completing the exact task stops reminders.
 2. A failed provider and a worker restart leave a durable outcome, with no duplicate reminder and no forbidden content after completion or revocation.
 3. A migrated assigned comment sends nothing during migration or on cutover day, and its first reminder arrives one interval after cutover.
+4. A Library editor saves a lead time for a record and receives one in-app notice before each open review and expiry check, including across a Worker restart. Completing the check, turning off reminders or losing access before delivery stops the pending notice.
 
-**Evidence.** `tests/chest/flows.mjs`; `tests/chest/files.mjs`
-**Gap.** Due work, evidence completion and share, request and expiry notices by in-app and email exist; background reminders, push, chat channels and provider outcomes do not.
+**Evidence.** `tests/chest/flows.mjs`; `tests/chest/files.mjs`; `tests/chest/document-reminders.mjs`
+**Gap.** Due work, evidence completion, share and request notices, and point 4's scheduled Library reminders are proven. Cross-channel reminders, file-request deadlines, escalation, quiet hours, migrated-task timing and authorized provider retries remain.
 
 ### Agents that maintain the file system
 
