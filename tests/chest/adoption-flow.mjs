@@ -28,7 +28,13 @@ export async function adoptionFlow({ root, browser, origin, devKey }) {
    await page.getByText(brand.APP_PURPOSE, { exact: true }).waitFor();
    assert.equal(await page.locator('html').evaluate(el => getComputedStyle(el).getPropertyValue('--rer-accent').trim()), brand.PRIMARY_COLOR);
    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-   await page.goto(origin + '/signin');
+   // Enter the local dev gate without choosing a signed-in persona.
+   try {
+    await page.goto(`${origin}/__dev/key#rer-dev=${devKey}&next=%2Fsignin`);
+    await page.waitForURL('**/signin');
+   } catch {
+    throw new Error('Local sign-in did not open after the dev gate');
+   }
    await page.getByRole('heading', { name: `Sign in to ${brand.APP_NAME}`, exact: true }).waitFor();
    assert.equal(await page.locator('html').evaluate(el => getComputedStyle(el).getPropertyValue('--chest-action').trim()), brand.PRIMARY_COLOR);
   } finally { await page.close(); }
