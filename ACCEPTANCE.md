@@ -2387,7 +2387,7 @@ Later · target · **partial** · From EDIT-001
 2. With no-download on, each format is refused.
 
 **Evidence.** `tests/chest/download-as-flow.mjs`; `tests/chest/collabora-live.mjs`
-**Gap.** File page, version history and authenticated API offer PDF and matching Office or OpenDocument formats through configured Collabora. The DOCX-to-PDF and DOCX-to-ODT journeys check source version, audit, unchanged history and no-download. Native app actions and live acceptance for the other format pairs remain.
+**Gap.** File page, version history and authenticated API offer PDF and matching Office or OpenDocument formats through configured Collabora for originals up to 8 MiB. Live browser and API journeys check DOCX-to-PDF and DOCX-to-ODT, source attribution, unchanged history and no-download. Live API journeys cover both conversion directions and PDF for documents, spreadsheets and presentations. Native app actions and support for larger originals remain.
 
 #### EDIT-012 — CODE production notice
 

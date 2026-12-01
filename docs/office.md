@@ -7,8 +7,9 @@ With Collabora configured, open an Office file in **Files** and choose
 **Version history** entry to export that version. Word documents offer PDF
 and ODT, spreadsheets offer PDF and ODS, and presentations offer PDF and ODP.
 The matching Office format is available when the source is OpenDocument.
-Conversion supports originals up to 8 MB. The filename includes the source
-version number and the audit records its exact version ID and export format.
+Conversion supports originals up to 8 MiB. The filename includes the version
+number in the source file's history. The audit records its exact version ID
+and export format. A combined history uses the access rules of each source file.
 The download leaves the current version and history intact. No-download
 applies to every export format.
 

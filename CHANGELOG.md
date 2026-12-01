@@ -4,6 +4,12 @@
 
 - **Download as.** Export the current or retained version of an Office file from Files as PDF or its matching Office or OpenDocument format. The filename and audit identify the source version, and the export adds no version.
 
+## 0.2.4 — 2026-12-01
+
+- **Hosted mail.** `rer deploy` accepts `MAIL_PROVIDER=rer`: the `MAIL_FROM`, `MAIL_RELAY_URL` and `MAIL_API_KEY` a Business's `mail.sender` gives send Chest's sign-in mail through Run Edit Run managed mail. Cloudflare Email Sending (`MAIL_PROVIDER=cloudflare` with `MAIL_ACCOUNT_ID`) is accepted too, and the self-hosted server (`rer run server`) takes the same settings. Before, the deploy hook refused anything but SendGrid or Resend.
+
+No database migrations are added in this release.
+
 ## 0.2.3 — 2026-11-30
 
 Release carries the site bundle.

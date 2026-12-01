@@ -6,7 +6,8 @@ export function collaboraConverter(env: Bindings) {
  insist(env.COLLABORA_URL, 'collabora_not_configured', 503)
  let base: URL
  try { base = new URL(env.COLLABORA_URL) } catch { throw new ChestError('collabora_requires_https', 503) }
- const local = ['localhost', '127.0.0.1', '[::1]'].includes(new URL(env.AUTH_ORIGIN).hostname)
+ const loopback = ['localhost', '127.0.0.1', '[::1]']
+ const local = loopback.includes(base.hostname) && loopback.includes(new URL(env.AUTH_ORIGIN).hostname)
  insist((base.protocol === 'https:' || local && base.protocol === 'http:') && !base.username && !base.password && !base.search && !base.hash, 'collabora_requires_https', 503)
  return base
 }

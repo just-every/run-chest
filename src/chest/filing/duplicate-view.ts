@@ -16,12 +16,16 @@ export function mergeBrief(s: Session, row: Row<Merge>, keep: Ctx, duplicate: Ct
  return { id: row.id, keep: fileBrief(keep.chain.at(-1)!), duplicate: fileBrief(duplicate.chain.at(-1)!), reason: p.reason, similarity: p.similarity,
   at: p.at, by: p.by, undone: p.undone, canUndo: !p.undone && s.operator.role === 'owner' && allowed(keep, 'manage') && allowed(duplicate, 'manage') }
 }
+function lineageVersions(ctx: Ctx): (LineageVersion & { canDownload: boolean })[] {
+ const source = ctx.chain.at(-1)!, canDownload = allowed(ctx, 'download')
+ return source.payload.versions.map(v => ({ ...v, sourceItem: source.id, canDownload }))
+}
 // The caller must keep each version's sourceItem in its preview/download URL. A canonical URL does not confer
 // access to a source's bytes, and the ordinary bytes endpoint continues to check that source's live ACL.
 export async function mergeView(env: Bindings, s: Session, w: Who, item: Row<Item>) {
  const ctx = await context(env, w, item.id); demand(ctx, 'view')
  const fresh = ctx.chain.at(-1)!, p = (await maybe<DuplicateState>(env, 'duplicate_state', stateId(fresh.id)))?.payload
- const versions: LineageVersion[] = fresh.payload.versions.map(v => ({ ...v, sourceItem: fresh.id }))
+ const versions = lineageVersions(ctx)
  let mergedInto: { id: string; name: string; merge: string } | null = null
  if (p?.duplicateMerge) {
   const receipt = await maybe<Merge>(env, 'duplicate_merge', p.duplicateMerge.merge)
@@ -37,7 +41,7 @@ export async function mergeView(env: Bindings, s: Session, w: Who, item: Row<Ite
   const source = duplicate.chain.at(-1)!
   const membership = await maybe<DuplicateState>(env, 'duplicate_state', stateId(source.id))
   if (membership?.payload.duplicateMerge?.merge !== receipt.id) continue
-  versions.push(...source.payload.versions.map(v => ({ ...v, sourceItem: source.id })))
+  versions.push(...lineageVersions(duplicate))
   merges.push(mergeBrief(s, receipt, ctx, duplicate))
  }
  return { versions: versions.sort((a, b) => b.at.localeCompare(a.at) || a.id.localeCompare(b.id)), mergedInto, merges }

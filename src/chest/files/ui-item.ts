@@ -69,10 +69,10 @@ export function addHere(target: { space?: string; parent?: string }, returnTo: s
 // Versions are numbered in the order they arrived, oldest 1, so a number never moves when a newer one is added or
 // restored. d.versions lists newest first.
 const number = (d: any, id: string) => { const at = d.versions.findIndex((v: any) => v.id === id); return at < 0 ? 0 : d.versions.length - at }
-function downloadMenu(d: any, v: FileVersion & { sourceItem?: string }, summaryClass: string) {
- if (!d.can.download || !d.collabora || v.size > SMALL || (v.sourceItem && v.sourceItem !== d.id)) return ''
+function downloadMenu(d: any, v: FileVersion & { sourceItem: string; canDownload: boolean }, summaryClass: string) {
+ if (!d.can.download || !v.canDownload || !d.collabora || v.size > SMALL) return ''
  const formats = downloadFormats(v.filename)
- const path = `/api/chest/items/${encodeURIComponent(d.id)}/download-as/${encodeURIComponent(v.id)}`
+ const path = `/api/chest/items/${encodeURIComponent(v.sourceItem)}/download-as/${encodeURIComponent(v.id)}`
  return formats.length ? details('Download as', `<ul class="plain-list">${formats.map(format => `<li><a class="link" href="${path}?format=${format}" download>${format.toUpperCase()}</a></li>`).join('')}</ul>`, summaryClass) : ''
 }
 function version(v: any, d: any, returnTo: string, named: (email: string) => string) {
