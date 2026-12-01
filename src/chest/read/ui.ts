@@ -14,8 +14,9 @@ export function readingLine(r: NonNullable<Summary>) {
   if (r.state === 'queued') return 'Waiting for transcription.'
   if (r.state === 'reading') return 'Transcribing with the local runner.'
   if (r.problem) return r.problem
-  if (!r.chars) return 'No searchable speech was found.'
-  return `${r.chars.toLocaleString('en-US')} characters searchable · ${speechLanguage(r.speech?.language ?? null)} · ${r.model ?? 'Local Whisper'}${r.speech?.confidence == null ? '' : ` · Language ${pct(r.speech.confidence)}`}.${r.state === 'partial' && r.speech ? ` Partially indexed through ${speechClock(r.speech.indexedThroughMs)}.` : ''}`
+  const limit = r.state === 'partial' && r.speech ? ` Partially indexed through ${speechClock(r.speech.indexedThroughMs)}.` : ''
+  if (!r.chars) return 'No searchable speech was found.' + limit
+  return `${r.chars.toLocaleString('en-US')} characters searchable · ${speechLanguage(r.speech?.language ?? null)} · ${r.model ?? 'Local Whisper'}${r.speech?.confidence == null ? '' : ` · Language ${pct(r.speech.confidence)}`}.${limit}`
  }
  const read = r.pages.filter(p => ['done', 'empty', 'failed', 'skipped'].includes(p.state)).length, scans = r.pages.filter(p => p.source !== 'text')
  if (r.state === 'queued') return 'Waiting to be read.'

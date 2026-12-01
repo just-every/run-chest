@@ -35,9 +35,11 @@ A Chest installation running on your computer can index English and Spanish
 speech in MP4, MOV, MP3, WAV and M4A. The file's **Transcript** section shows
 reading progress and searchable text. Search for a phrase under **Files**. Results
 with a transcript match show the time range, detected language and model. Choose
-**Any retained version** to include speech from earlier uploads. Search and
-transcript access follow your current permission to open the original. In the
-search response, `matchedVersion` identifies the source and `speech` has
+**Any retained version** to include speech from earlier uploads, and follow the
+version link to its history entry. Transcript matches and reading status follow
+your current download permission. Scoped app search also requires the
+`download` grant for transcript matches. In a transcript search hit,
+`matchedVersion` identifies the source and `speech` has
 `startMs`, `endMs`, `language`, `confidence`, `parser` and `model`.
 Confidence is the model's estimate for the language.
 
@@ -58,7 +60,9 @@ file, set `CHEST_SPEECH_URL=http://127.0.0.1:8795` and
 `CHEST_SPEECH_TOKEN` to a fresh random token of at least 32 ASCII characters.
 Export the same token in the runner's private shell environment. Use a separate
 runner and token per installation, and keep the runner on loopback. If you set
-`CHEST_OUTBOUND_HOSTS`, include `127.0.0.1`. From the checkout, start the runner and then start or restart `rer dev` in a second shell.
+`CHEST_OUTBOUND_HOSTS`, include `127.0.0.1`. If the computer uses an HTTP proxy,
+include `127.0.0.1` in its proxy bypass list. From the checkout, start the runner
+and then start or restart `rer dev` in a second shell.
 
 ```sh
 .cache/chest-speech/venv/bin/python services/transcription/server.py --model .cache/chest-speech/base

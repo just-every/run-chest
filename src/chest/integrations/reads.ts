@@ -25,12 +25,24 @@ export async function listItems(env: Bindings,auth: Authorized,url: URL) {
  const results=items.slice(0,limit);return {items:results,nextCursor:hasMore?cursorFor(results.at(-1)!.id):null}
 }
 export async function scopedSearch(env: Bindings,auth: Authorized,url: URL) {
- action(auth,'search');const {limit,cursor}=pageArgs(url),f=filters(url.searchParams),q=(url.searchParams.get('q')??'').trim().toLowerCase(),all=await everything(env,await who(env,auth.session)),w=await who(env,auth.session),eligible=new Map<string,Entry>()
+ action(auth,'search');const {limit,cursor}=pageArgs(url),f=filters(url.searchParams),q=(url.searchParams.get('q')??'').trim().toLowerCase(),w=await who(env,auth.session),all=await everything(env,w),eligible=new Map<string,Entry>()
  for(const [id,e] of all){if(e.state.trash||!allowed(e,'view')||!ancestors(e,all).some(a=>auth.grant.payload.resources.includes(a.row.id)))continue;eligible.set(id,e)}
  const hidden=await hiddenMerged(env,w,[...eligible.values()]),extracted=await textHits(env,q),formats=await extractionFormats(env),prefs=(await maybe<Prefs>(env,'prefs',`prefs:${w.email}`))?.payload,links=await permittedLinks(env,await list<Link>(env,'link'),new Map([...all.values()].map(e=>[e.row.id,e.space.id]))),items=[]
  for(const [id,e] of [...eligible].sort(([a],[b])=>a.localeCompare(b))){if(id<=cursor||hidden.has(id))continue;const authors=[...sharedBy(e,all,w),...links.filter(l=>l.payload.item===e.row.id&&(l.payload.discoverable||w.opened.includes(l.id))).map(l=>l.payload.createdBy)];if(!matches(e,all,w,f,prefs?.starred??[],authors))continue
-  const p=e.row.payload,vs=f.versions==='any'?p.versions:p.versions.filter(v=>v.id===p.current),v=vs.find(v=>!q||v.text.toLowerCase().includes(q)||(extracted.has(v.checksum)&&(!extracted.get(v.checksum)?.speech||allowed(e,'download')))),name=[p.name,...(p.tags??[]),JSON.stringify(p.filing?.fields??{}),p.createdBy,p.filing?.owner??e.space.payload.owner,...ancestors(e,all).filter(a=>a.state.role).map(a=>a.row.payload.name)].join(' ').toLowerCase().includes(q),current=p.versions.find(v=>v.id===p.current),kind=p.type==='folder'?'folders':category(current,formats.get(current?.checksum??''));if(f.type.length&&!f.type.includes(kind)||q&&!name&&!v)continue
-  items.push({...brief(e.row),matchedVersion:v?.id??p.current});if(items.length>limit)break
+  const p=e.row.payload,current=p.versions.find(v=>v.id===p.current),vs=f.versions==='any'?p.versions:current?[current]:[]
+  const name=[p.name,...(p.tags??[]),JSON.stringify(p.filing?.fields??{}),p.createdBy,p.filing?.owner??e.space.payload.owner,...ancestors(e,all).filter(a=>a.state.role).map(a=>a.row.payload.name)].join(' ').toLowerCase().includes(q)
+  const regular=vs.find(v=>{
+   const hit=extracted.get(v.checksum)
+   return !q||v.text.toLowerCase().includes(q)||(hit&&!hit.speech)
+  })
+  const canReadSpeech=auth.grant.payload.actions.includes('download')&&allowed(e,'download')
+  const currentSpeech=current&&extracted.get(current.checksum)?.speech?current:undefined
+  const spoken=canReadSpeech?(currentSpeech??(!name?vs.findLast(v=>extracted.get(v.checksum)?.speech):undefined)):undefined
+  if(q&&!name&&!regular&&!spoken)continue
+  const categorized=spoken??current,kind=p.type==='folder'?'folders':category(categorized,formats.get(categorized?.checksum??''))
+  if(f.type.length&&!f.type.includes(kind))continue
+  const hit=spoken&&extracted.get(spoken.checksum)
+  items.push({...brief(e.row),matchedVersion:spoken?.id??regular?.id??p.current,...(hit?.speech?{snippet:hit.snippet,speech:hit.speech}:{})});if(items.length>limit)break
  }
  const more=items.length>limit,results=items.slice(0,limit);return {items:results,nextCursor:more?cursorFor(results.at(-1)!.id):null}
 }

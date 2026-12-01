@@ -41,6 +41,14 @@ export async function visible(env: Bindings, ctx: ToolContext) {
     .map(publicRecord);
   return { items: items.sort((a, b) => a.id.localeCompare(b.id)), spaces };
 }
+
+function searchUrl(env: Bindings, args: Record<string, unknown>) {
+  const url = new URL("/search", env.AUTH_ORIGIN);
+  for (const [key, value] of Object.entries(args))
+    url.searchParams.set(key, String(value));
+  return url;
+}
+
 export function readTools(env: Bindings): ToolDefinition[] {
   const read = (
     name: string,
@@ -174,11 +182,12 @@ export function readTools(env: Bindings): ToolDefinition[] {
       untrusted: true,
       async classify(a, c) {
         const { local } = await agentSession(env, c);
-        if (local) return standard();
-        const view = await nativeCall(env, c, "GET", "/search", {}, a);
-        for (const hit of view.results) {
+        const hits = local
+          ? (await scopedSearch(env, local, searchUrl(env, a))).items
+          : (await nativeCall(env, c, "GET", "/search", {}, a)).results;
+        for (const hit of hits) {
           if (!hit.snippet) continue;
-          const row = (await itemContext(env, c, hit.id)).chain.at(-1)!,
+          const row = (await itemContext(env, c, hit.id, "download", "search")).chain.at(-1)!,
             risk = await sensitivity(env, {
               ...row,
               payload: {
@@ -194,12 +203,8 @@ export function readTools(env: Bindings): ToolDefinition[] {
       },
       async run(a, c) {
         const { local } = await agentSession(env, c);
-        if (local) {
-          const url = new URL("/search", env.AUTH_ORIGIN);
-          for (const [k, v] of Object.entries(a))
-            url.searchParams.set(k, String(v));
-          return { result: await scopedSearch(env, local, url) };
-        }
+        if (local)
+          return { result: await scopedSearch(env, local, searchUrl(env, a)) };
         const view = await nativeCall(env, c, "GET", "/search", {}, a);
         return { result: { ...view, items: view.results } };
       },

@@ -4,7 +4,8 @@ import { chestAgentDoor } from '../agent-door/index.ts'
 import { localAgentId } from '../agent-door/identity.ts'
 import { fromBase64 } from '../blobs'
 import { action, resource, type Authorized } from './auth'
-import { listItems, scopedSearch, brief, versions, paginate } from './reads'
+import { listItems, brief, versions, paginate, pageArgs } from './reads'
+import { filters } from '../files/search-filters'
 import { get } from '../store'
 import { requestsOn, describeRequest } from '../files/file-requests'
 import type { FileRequest } from '../files/model'
@@ -24,7 +25,15 @@ export async function resourceCall(env:Bindings,auth:Authorized,method:string,pa
  // read tool has received the current company policy decision.
  if(method==='GET'){
   if(head==='items'&&!id)await invoke('items.list',{limit:Math.min(Number(url.searchParams.get('limit')||100),100)})
-  if(head==='search')await invoke('search',{q:url.searchParams.get('q')??''})
+  if(head==='search'){
+   const f=filters(url.searchParams),{limit}=pageArgs(url),cursor=url.searchParams.get('cursor')
+   const args={
+    q:url.searchParams.get('q')??'',type:f.type.join(','),owner:f.owner.join(','),creator:f.creator.join(','),sharedBy:f.sharedBy.join(','),
+    modified:f.modified,modifiedFrom:f.customFrom,modifiedTo:f.customTo,location:f.location,versions:f.versions,timeZone:f.timeZone,limit,
+    ...(cursor!==null?{cursor}:{}),
+   }
+   return (await invoke('search',args)).result
+  }
   // Metadata and version reads conceal inaccessible items (404) before the native door answers.
   if(head==='items'&&id&&!sub){await resource(env,auth,id,'read');await invoke('items.get',{id})}
   if(head==='items'&&sub==='shares')await invoke('access.list',{id})
@@ -34,7 +43,6 @@ export async function resourceCall(env:Bindings,auth:Authorized,method:string,pa
  }
 
  if(method==='GET'&&head==='items'&&!id)return listItems(env,auth,url)
- if(method==='GET'&&head==='search')return scopedSearch(env,auth,url)
  if(method==='GET'&&head==='requests'&&id){const row=await get<FileRequest>(env,'file-request',id);await resource(env,auth,row.payload.folder,'request');return describeRequest(row)}
  if(method==='GET'&&head==='items'&&id&&!sub){const c=await resource(env,auth,id,'read');return {...brief(c.chain.at(-1)!),canDownload:(await import('../files/access')).allowed(c,'download')}}
  if(method==='GET'&&head==='items'&&sub==='shares'){const c=await resource(env,auth,id,'share');(await import('../files/access')).demand(c,'share');return paginate(c.chain.at(-1)!.payload.grants,url,g=>g.principal)}

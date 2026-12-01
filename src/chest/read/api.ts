@@ -16,12 +16,13 @@ import { saveScanPolicy, scanPolicy } from './scan-policy'
 // /api/chest routes for reading: progress and text of a version, the page images that boxes are drawn on, decisions
 // on read field values, and the owner's AI key card. Access is the same as the original's on every request.
 export type Summary = ReturnType<typeof summary>
-export function summary(x: Extraction | null, mediaType: string, withText = true) {
- if (!x) return EXTRACTABLE.includes(mediaType) ? { recording: SPEECH_TYPES.includes(mediaType), speech: null, state: 'queued', pages: [], chars: 0, method: '', problem: null, truncatedAt: null, model: null, excerpt: '' } : null
+export function summary(x: Extraction | null, mediaType: string, withText = true, canReadRecording = true) {
+ const recording = SPEECH_TYPES.includes(x?.mediaType ?? mediaType)
+ if (recording && !canReadRecording) return null
+ if (!x) return EXTRACTABLE.includes(mediaType) ? { recording, speech: null, state: 'queued', pages: [], chars: 0, method: '', problem: null, truncatedAt: null, model: null, excerpt: '' } : null
  const scans = x.pages.filter(p => p.source !== 'text'), texts = x.pages.filter(p => p.source === 'text')
  const method = [texts.length ? (x.format ? `text of the ${x.format}` : 'PDF text layer') : '', scans.some(p => p.state === 'done') ? `read by ${x.model ?? 'the AI model'}` : ''].filter(Boolean).join(' and ')
- const recording = SPEECH_TYPES.includes(x.mediaType) || x.parser === SPEECH_PARSER && !!x.speech
- const speech = x.speech && withText ? { language: x.speech.language, confidence: x.speech.confidence, indexedThroughMs: x.speech.indexedThroughMs } : null
+ const speech = x.speech ? { language: x.speech.language, confidence: x.speech.confidence, indexedThroughMs: x.speech.indexedThroughMs } : null
  return { recording, speech, state: x.state, parser: x.parser ?? null, errorAt: x.errorAt ?? null, pages: x.pages.map(p => ({ n: p.n, source: p.source, state: p.state, chars: p.chars, language: p.language ?? null, confidence: p.confidence ?? null, image: !!p.image, width: p.image?.width ?? null, height: p.image?.height ?? null, problem: p.problem ?? null })), chars: x.text.replaceAll('\f', '').length, method, problem: x.problem, truncatedAt: x.truncatedAt, model: x.model, excerpt: withText ? x.text.slice(0, 20_000).replaceAll('\f', '\n\n') : '' }
 }
 async function pageCopy(env: Bindings, checksum: string, n: number) {
@@ -47,7 +48,8 @@ export async function readingExecute(env: Bindings, s: Session, method: string, 
   if (get_ && sub === 'reading') {
    if (url.searchParams.get('work') === '1') await advance(env)
    const v = item.payload.versions.find(v => v.id === (version || item.payload.current)); insist(v, 'version_not_found', 404)
-   return { item: key, version: v.id, reading: summary((await extraction(env, v.checksum))?.payload ?? null, v.mediaType, false), versions: allowed(ctx,'download') ? await itemReadings(env,key,item.payload,false) : [] }
+   const canDownload = allowed(ctx,'download')
+   return { item: key, version: v.id, reading: summary((await extraction(env, v.checksum))?.payload ?? null, v.mediaType, false, canDownload), versions: canDownload ? await itemReadings(env,key,item.payload,false) : [] }
   }
   if (post && sub === 'reading') {
    demand(ctx, 'contribute'); const v = item.payload.versions.find(v => v.id === (version || item.payload.versions.at(-1)?.id)); insist(v, 'version_not_found', 404); if (READABLE.includes(v.mediaType) && (await extraction(env,v.checksum))?.payload.parser !== SPEECH_PARSER) await requestReading(env,key,v.id,v.checksum); await requeue(env, v.checksum); kick(env); return { item: key, state: 'queued' }
