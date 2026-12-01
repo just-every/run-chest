@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Android document picker.** Enroll from **Sync devices**, then open Chest folders and files from another app’s system picker. A permitted edit creates an attributed version on the same file. Revoked access stops subsequent saves.
+
 ## 0.2.4 — 2026-12-01
 
 - **Hosted mail.** `rer deploy` accepts `MAIL_PROVIDER=rer`: the `MAIL_FROM`, `MAIL_RELAY_URL` and `MAIL_API_KEY` a Business's `mail.sender` gives send Chest's sign-in mail through Run Edit Run managed mail. Cloudflare Email Sending (`MAIL_PROVIDER=cloudflare` with `MAIL_ACCOUNT_ID`) is accepted too, and the self-hosted server (`rer run server`) takes the same settings. Before, the deploy hook refused anything but SendGrid or Resend.

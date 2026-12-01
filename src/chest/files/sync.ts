@@ -63,7 +63,7 @@ export async function upload(env: Bindings, s: Session, key: string, request: Re
  }
  insist(item.payload.versions.some(v => v.id === base), 'unknown_base_version', 409)
  const deviceName = (await get<{ name: string }>(env, 'device', device)).payload.name
- const copy = await createItem(env, s, w, { space: item.payload.space, parent: item.payload.parent, name: conflictName(item.payload.name, deviceName, new Set((await siblings(env, item.payload.space, item.payload.parent)).map(r => r.payload.name.toLowerCase()))), device }, 'conflict copy', body)
+ const copy = await createItem(env, s, w, { space: item.payload.space, parent: item.payload.parent, name: conflictName(item.payload.name, deviceName, new Set((await siblings(env, item.payload.space, item.payload.parent)).map(r => r.payload.name.toLowerCase()))), device }, 'conflict copy', body, { fences: ctx.fences })
  return { conflict: true, current: item.payload.current, kept: copy.id }
 }
 export async function create(env: Bindings, s: Session, url: URL, request: Request) {

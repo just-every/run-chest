@@ -419,8 +419,12 @@ try{
   assert.deepEqual((await(await sync('/sync/tree?space=synthetic-chest-absent')).json()).items,[]);
   assert.equal((await sync('/sync/tree?limit=0')).status,400);assert.equal((await sync('/sync/tree?cursor=-1')).status,400);
   const body='synced from the desktop client',created=await(await sync(`/sync/items?parent=${space.contracts}&name=desk.txt`,{method:'POST',body})).json();
+  const metadata=await(await sync(`/sync/items/${created.item}`)).json();
+  assert.equal(metadata.id,created.item);assert.equal(metadata.version.id,created.version);assert.equal(metadata.write,true);
+  assert.equal((await sync(`/sync/items/${space.hr}`)).status,403,'metadata follows current access');
   const part=await sync(`/sync/items/${created.item}/content`,{headers:{range:'bytes=7-10'}});assert.equal(part.status,206);assert.equal(await part.text(),body.slice(7,11));
   const saved=await(await sync(`/sync/items/${created.item}/content`,{method:'PUT',headers:{'if-match':created.version},body:'second save'})).json();assert.equal(saved.conflict,false);
+  assert.equal(saved.item,created.item);assert.notEqual(saved.version,created.version);assert.equal(saved.current,saved.version);
   const conflict=await(await sync(`/sync/items/${created.item}/content`,{method:'PUT',headers:{'if-match':created.version},body:'offline edit'})).json();assert.equal(conflict.conflict,true);
   const kept=await h.api(`/items/${conflict.kept}`,people.ana);assert.equal(kept.item.name,'desk (conflicted copy from Ana desktop).txt');assert.equal(kept.versions[0].arrival,'conflict copy');
   assert.equal(sha(await bytesOf('ana',created.item,(await h.api(`/items/${created.item}`,people.ana)).item.current)),sha('second save'),'the remote version stays current');

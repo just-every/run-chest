@@ -1,0 +1,9 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.INTERNET" />
+    <application android:allowBackup="false" android:usesCleartextTraffic="true"
+        android:label="Chest picker test">
+        <activity android:name=".EditorActivity" android:exported="false" />
+    </application>
+    <instrumentation android:name=".PickerTest"
+        android:targetPackage="com.runeditrun.chest.pickertest" />
+</manifest>

@@ -84,7 +84,10 @@ export function filesInput(input: any) {
 // Pages that must show a one-time secret instead of redirecting.
 export function filesReceipt(input: any, result: any) {
  if (/^\/items\/[^/]+\/comment-import\/preview$/.test(input.path)) return commentImportPreview(input, result)
- if (input.path === '/devices') return secretPage('Companion key created',result.token,'This key is shown once. Store it privately and supply it to the companion through CHEST_DEVICE_TOKEN. It authorizes this device with your current file permissions. Revoke it from Sync devices.','/app/devices')
+ if (input.path === '/devices') {
+  if (result.device.platform === 'android') return secretPage('Android key created', result.token, 'Enter this one-time-displayed key and this Chest’s HTTPS address in the Chest Android app. It uses your current file permissions. Revoke the key from Sync devices.', '/app/devices')
+  return secretPage('Companion key created',result.token,'This key is shown once. Store it privately and supply it to the companion through CHEST_DEVICE_TOKEN. It authorizes this device with your current file permissions. Revoke it from Sync devices.','/app/devices')
+ }
  if (input.path === '/transfers') return secretPage('Delivery package created',result.url,`Copy this link now. Email: ${result.email}. Email acknowledgment is not a recipient receipt.`, '/app/transfers/'+result.id)
  if (input.path === '/space-requests') return `<div class="page-head"><h1>Space request sent</h1></div><p>Your request is recorded and appears in Notices for ${esc(result.notifiedAdmins)} service-settings admin(s).</p><p><a class="link" href="/app/files">Back to Files</a></p>`
  if (/^\/items\/[^/]+\/links$/.test(input.path)) return secretPage('Link created', result.url, 'Copy this link now. Chest keeps only a fingerprint of it and cannot show it again.', input.returnTo || '/app/files')

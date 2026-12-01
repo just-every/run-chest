@@ -18,6 +18,7 @@
           "src/routes",
           "public/chest.css",
           "migrations",
+          "android",
           "tests/chest"
         ]
       }

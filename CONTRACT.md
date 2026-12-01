@@ -2304,8 +2304,8 @@ ADMIN-006 runtime source is judged from commit 9d951ccdecac60aea1be5f560119bf2cd
 | Clauses | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
 | Published | 11 | 2 | 0 | 13 |
-| Target and push further | 30 | 49 | 78 | 157 |
-| All | 41 | 51 | 78 | 170 |
+| Target and push further | 30 | 51 | 76 | 157 |
+| All | 41 | 53 | 76 | 170 |
 
 | Clause | Title | Kind | Status | Evidence | Gap |
 | --- | --- | --- | --- | --- | --- |
@@ -2345,10 +2345,10 @@ ADMIN-006 runtime source is judged from commit 9d951ccdecac60aea1be5f560119bf2cd
 | `SYNC-007` | Office presence and newer-version alerts | target | missing |  | No delivered workflow. Runs in licensed desktop Office are R-8. |
 | `SYNC-013` | Office edit locks and policy | target | missing |  | No delivered workflow. |
 | `SYNC-014` | Perpetual Office versions | target | missing |  | No delivered workflow (R-5, R-8). |
-| `MOBILE-001` | iOS and Android apps for everyday files | target | missing |  | No native app exists; phone-width browser upload is SPACE-001. Physical devices are R-7. |
-| `MOBILE-002` | Offline files and device protection on phones | target | missing |  | No native app exists. |
-| `MOBILE-003` | Mobile platforms and distribution | target | missing |  | No native app exists. Store listings are R-6, managed configuration R-5, physical devices R-7. |
-| `MOBILE-004` | Chromebooks through the Android app | target | missing |  | No native app exists (R-24). |
+| `MOBILE-001` | iOS and Android apps for everyday files | target | partial | `tests/chest/android-picker.mjs` | Android covers the shared-file picker workflow in point 2. The iOS journey, native scans and photo queue, archives and mobile quota receipts remain. Physical devices are R-7. |
+| `MOBILE-002` | Offline files and device protection on phones | target | missing |  | No native offline workflow exists. |
+| `MOBILE-003` | Mobile platforms and distribution | target | partial | `tests/chest/android-picker.mjs`; `docs/android-picker.md` | The Android 10 emulator proves point 2's Android picker journey: opening, saving an attributed version and revocation. The iOS File Provider, full OS matrix and signed release builds remain. Store listings are R-6, managed configuration R-5, physical devices R-7. |
+| `MOBILE-004` | Chromebooks through the Android app | target | missing |  | ChromeOS installation and the Files app journey remain unverified (R-24). |
 | `SHARE-001` | External links with password, expiry, versions and limits | target | done | `tests/chest/guest-links.mjs`; `tests/chest/link-versions.mjs`; `tests/chest/files.mjs`; `tests/chest/browser-links.mjs`; `tests/chest/browser-guest-links.mjs`; `tests/chest/link-discussions.mjs` |  |
 | `SHARE-006` | Organization links and discovery | target | done | `tests/chest/organization-link-controls-flow.mjs`; `tests/chest/link-policy.mjs`; `tests/chest/browser-links.mjs` |  |
 | `SHARE-007` | Link list, Shared too widely and one-click revoke | target | done | `tests/chest/organization-link-controls-flow.mjs`; `tests/chest/browser-links.mjs`; `tests/chest/files.mjs` |  |
