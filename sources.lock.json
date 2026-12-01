@@ -189,7 +189,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "21d7701fb0e7c247b79e51b3dc34275ac24df6e7818d3f96581b2305de281bda",
+      "sha256": "a6f06e395e5b658893f263b5245cb45611a0defb5fed40a5d3bdd97abc640470",
       "executable": false
     },
     "agent-surface.json": {
@@ -221,7 +221,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "7ce2433ace8bca6030a120b6ebbefff6420954e805193d6e41d00536f54d47d4",
+      "sha256": "4cf20ce821bc75ce34130e7914ef84f002293ffe72845b3ac05f0f0cb06e9df9",
       "executable": false
     },
     "DEMO.md": {
@@ -305,7 +305,7 @@
       "executable": false
     },
     "docs/files.md": {
-      "sha256": "5f806fd6c0e188662af1ed1f82f6a36c62edcc76f6647623372f0f31bca749a6",
+      "sha256": "8adcf0f1c17e1427d232be49f3f60fe479f297f7a36d3f85a9c3cf6d54b1f73b",
       "executable": false
     },
     "docs/filing.md": {
@@ -737,7 +737,7 @@
       "executable": false
     },
     "public/chest-upload.js": {
-      "sha256": "6723df743fae9ecc7683d8f92287238eb73b2554c5bc64c2ac3f1530c5e5ce61",
+      "sha256": "43ac8044af2bd7ab241b6f6153d448cedf285799128d4ee35f00b0f78f9eda95",
       "executable": false
     },
     "public/chest-zip.js": {
@@ -2661,7 +2661,7 @@
       "executable": false
     },
     "src/chest/files/ui-item.ts": {
-      "sha256": "f78a23bbd5d15788b78a222a17937b70c9e0b65391bb07bae76fe6d268298190",
+      "sha256": "14caebb136c41bc1960901fcdea21854427d2c9538b36b11a269e892aba667b1",
       "executable": false
     },
     "src/chest/files/ui-link-form.ts": {
@@ -2717,7 +2717,7 @@
       "executable": false
     },
     "src/chest/files/uploads.ts": {
-      "sha256": "568d286b91f806b820a6a219bf64a4c4dcdfe52dd4a70f377c77871db33ce534",
+      "sha256": "0a8a5f02667b0d02cf7126dbc823941e1c9c9c5e64c289ad4c3a9ab3ed40b713",
       "executable": false
     },
     "src/chest/files/views.ts": {
@@ -6209,7 +6209,7 @@
       "executable": false
     },
     "tests/chest/files.mjs": {
-      "sha256": "f4e9f291fc086c68583f682ddddc1351dfea6fc0cb92ee7f9b5c1fef0b196b00",
+      "sha256": "96df575faae8061bf0fedd7e04f5603e50bc3892ccfa609e9122e1de0a30da2a",
       "executable": false
     },
     "tests/chest/filing.mjs": {
@@ -6229,7 +6229,7 @@
       "executable": false
     },
     "tests/chest/folder-upload-flow.mjs": {
-      "sha256": "3acf27be4fb24512a4f7407cc48e0620cf8040d7f158400a4af7d586f31b188f",
+      "sha256": "3d386869f043480d16882ec51f8efa0dd50c4b6398788a2529b3c7666b7aba8f",
       "executable": false
     },
     "tests/chest/governance.mjs": {

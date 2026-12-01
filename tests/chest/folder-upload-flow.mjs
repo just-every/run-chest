@@ -1,7 +1,7 @@
 // TRANSFER-002: a real directory picker and directory drop against the built Worker.
 import assert from 'node:assert/strict';
 import {createHash,randomBytes} from 'node:crypto';
-import {mkdir,rm,writeFile} from 'node:fs/promises';
+import {mkdir,rm,utimes,writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
 
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
@@ -10,6 +10,7 @@ export async function folderUploadJourney(h,page,width,space,parent){
  const destination=parent?`/items/${parent}`:`/spaces/${space}`;
  const root=`Folder transfer ${width}`,path=join(h.directory,root),drop=join(h.directory,`Dropped ${width}`);
  const partSize=8*1024*1024,original=randomBytes(partSize+1024);
+ const readyPath=join(path,'A ready.txt'),readyBytes='uploaded before the interruption',mtime=new Date('2026-10-01T12:00:00Z');
  const api=async(path,body)=>{
   const url=h.origin+'/api/chest'+path;
   const response=body?await page.request.post(url,{headers:{origin:h.origin},data:body}):await page.request.get(url);
@@ -43,7 +44,8 @@ export async function folderUploadJourney(h,page,width,space,parent){
  };
  try{
   await mkdir(join(path,'Nested'),{recursive:true});await mkdir(join(path,'Other'));
-  await writeFile(join(path,'A ready.txt'),'uploaded before the interruption');
+  await writeFile(readyPath,readyBytes);
+  await utimes(readyPath,mtime,mtime);
   await writeFile(join(path,'Nested','A resume.bin'),original);
   await writeFile(join(path,'Nested','B collision.txt'),'incoming bytes');
   await writeFile(join(path,'Other','A ready.txt'),'same basename in a different branch');
@@ -81,12 +83,22 @@ export async function folderUploadJourney(h,page,width,space,parent){
   assert.equal(only(tree,'A ready.txt'),ready);
   assert.equal(only(tree,'Nested'),nested);
   assert.equal(only(nestedChildren,'B collision.txt'),collision);
-  await checked(ready,'uploaded before the interruption');
+  await checked(ready,readyBytes);
   await checked(only(nestedChildren,'A resume.bin'),original);
   await checked(collision,'existing bytes');
   await checked(only(await children(`/items/${only(tree,'Other')}`),'A ready.txt'),'same basename in a different branch');
   await Promise.all([page.waitForNavigation(),page.getByRole('button',{name:'Show the new files'}).click()]);
   await page.getByRole('link',{name:root,exact:true}).waitFor();
+
+  // A newly edited copy with the same name, size and mtime is a collision, not a successful resume.
+  await writeFile(readyPath,readyBytes.toUpperCase());
+  await utimes(readyPath,mtime,mtime);
+  sent.clear();
+  await picker.setInputFiles(path);
+  await status(`${root}/A ready.txt`,'Not uploaded').waitFor({timeout:60_000});
+  await status(`${root}/Other/A ready.txt`,'Already uploaded').waitFor({timeout:60_000});
+  assert.equal(sent.size,0);
+  await checked(ready,readyBytes);
 
   // Chromium's native drag data carries an on-disk directory, including its empty child.
   await mkdir(join(drop,'Nested'),{recursive:true});await mkdir(join(drop,'Empty'));
@@ -104,7 +116,7 @@ export async function folderUploadJourney(h,page,width,space,parent){
   assert.equal(dropChildren.length,2);
   assert.deepEqual(await children(`/items/${only(dropChildren,'Empty')}`),[]);
   await checked(only(await children(`/items/${only(dropChildren,'Nested')}`),'drop.txt'),'dropped original');
-  console.log(`TRANSFER-002 browser ${width}: directory picker and drop, nested resume, unchanged collision, unique files and verified hashes`);
+  console.log(`TRANSFER-002 browser ${width}: directory picker and drop, nested resume, same-mtime collision, unique files and verified hashes`);
  }finally{
   await page.unroute(parts,interrupt);
   await rm(path,{recursive:true,force:true});await rm(drop,{recursive:true,force:true});

@@ -1,7 +1,7 @@
 import { effectiveGovernance, prepareFiling } from './folder-metadata'
 import type { Bindings } from '../../auth.server'
 import type { Session } from '../../modules/operator-auth/index.mjs'
-import { custody, signature, SMALL, streamDigest } from '../blobs'
+import { custody, digest, signature, SMALL, streamDigest } from '../blobs'
 import { ChestError, id, insist, now, type Row } from '../model'
 import { commit, fresh, maybe, next, where, type Op } from './repo'
 import { context, demand, type Who } from './access'
@@ -13,8 +13,8 @@ import { day, name, type FileVersion, type Item } from './model'
 // the open session and sends only the missing parts. Completion verifies every byte before the file appears.
 export const PART = 8 * 1024 * 1024, MAX = 4 * 1024 ** 3
 type Target = { space: string; parent: string | null; item: string | null }
-export type Upload = Target & { filing?: Item['filing']; folderUpload?: true; owner: string; name: string; size: number; lastModified: number; checksum: string | null; partSize: number; key: string; multipart: string; state: 'open' | 'complete'; result?: { item: string; version: string }; createdAt: string; expiresAt: string }
-type Part = { upload: string; n: number; etag: string; size: number }
+export type Upload = Target & { filing?: Item['filing']; partsChecksum?: string; owner: string; name: string; size: number; lastModified: number; checksum: string | null; partSize: number; key: string; multipart: string; state: 'open' | 'complete'; result?: { item: string; version: string }; createdAt: string; expiresAt: string }
+type Part = { upload: string; n: number; etag: string; size: number; checksum?: string }
 const count = (u: Upload) => Math.ceil(u.size / u.partSize)
 const expected = (u: Upload, n: number) => n < count(u) ? u.partSize : u.size - (count(u) - 1) * u.partSize
 const parts = (env: Bindings, key: string) => where<Part>(env, 'upload-part', '$.upload', key)
@@ -35,16 +35,18 @@ export async function begin(env: Bindings, s: Session, w: Who, input: any) {
  const target = await allowedTarget(env, w, input), value = name(input.name), size = input.size, lastModified = Number.isSafeInteger(input.lastModified) ? input.lastModified : 0
  insist(Number.isSafeInteger(size) && size > 0, 'invalid_size'); insist(size <= MAX, 'file_too_large', 413)
  insist(input.checksum === undefined || (typeof input.checksum === 'string' && /^[0-9a-f]{64}$/.test(input.checksum)), 'invalid_checksum')
- const folderUpload = !target.item && input.folderUpload === true ? true : undefined
+ const partsChecksum = input.partsChecksum
+ insist(partsChecksum === undefined || (!target.item && typeof partsChecksum === 'string' && /^[0-9a-f]{64}$/.test(partsChecksum)), 'invalid_parts_checksum')
  const matches = (await where<Upload>(env, 'upload', '$.owner', w.email)).filter(({ payload: u }) =>
-  u.space === target.space && u.parent === target.parent && u.item === target.item && u.name === value && u.size === size && u.lastModified === lastModified)
+  u.space === target.space && u.parent === target.parent && u.item === target.item && u.name === value && u.size === size &&
+  u.partsChecksum === partsChecksum && (partsChecksum ? u.checksum === (input.checksum ?? null) : u.lastModified === lastModified))
  if (!target.item) {
   const rows = await siblings(env, target.space, target.parent)
-  if (folderUpload) {
+  if (partsChecksum) {
    // Only a receipt from this actor's folder upload can acknowledge the file already at this path.
    const existing = rows.find(r => r.payload.type === 'file' && r.payload.name === value)
-   const completed = existing && matches.find(({ payload: u }) => u.folderUpload && u.state === 'complete' &&
-    u.result?.item === existing.id && u.result.version === existing.payload.current && u.checksum === (input.checksum ?? null))
+   const completed = existing && matches.find(({ payload: u }) => u.state === 'complete' &&
+    u.result?.item === existing.id && u.result.version === existing.payload.current)
    if (completed) {
     demand(await context(env, w, existing.id), 'view')
     return view(env, completed)
@@ -52,17 +54,17 @@ export async function begin(env: Bindings, s: Session, w: Who, input: any) {
   }
   unique(rows, value)
  }
- const open = matches.find(({ payload: u }) => u.state === 'open' && Date.parse(u.expiresAt) > Date.now() && (!folderUpload || u.checksum === (input.checksum ?? null)))
+ const open = matches.find(({ payload: u }) => u.state === 'open' && Date.parse(u.expiresAt) > Date.now())
  const ctx = target.item ? await context(env,w,target.item) : await place(env,w,target.space,target.parent)
  const existingItem = target.item ? ctx.chain.at(-1)!.payload : {type:'file',createdBy:w.email} as Item
  // Reservations have no trusted media type yet. A scan-intake reservation may defer missing values;
  // completion inspects actual bytes and applies the folder rule before publishing any file.
  const filing = (await prepareFiling(env,ctx,existingItem,input,w.email,!!effectiveGovernance(ctx,existingItem)?.scanIntake)).filing
  if (open) {
-  const updated=next(open,{...open.payload,filing,folderUpload:folderUpload ?? open.payload.folderUpload});await commit(env,s,[{row:updated,previous:open}],{fences:ctx.fences});return view(env,updated)
+  const updated=next(open,{...open.payload,filing});await commit(env,s,[{row:updated,previous:open}],{fences:ctx.fences});return view(env,updated)
  }
  const key = id(), staging = `uploads/${key}`, multipart = await env.BLOBS.createMultipartUpload(staging), at = now()
- const row = fresh<Upload>('upload', { ...target, filing, folderUpload, owner: w.email, name: value, size, lastModified, checksum: input.checksum ?? null, partSize: PART, key: staging, multipart: multipart.uploadId, state: 'open', createdAt: at, expiresAt: new Date(Date.now() + 6 * day).toISOString() }, key)
+ const row = fresh<Upload>('upload', { ...target, filing, partsChecksum, owner: w.email, name: value, size, lastModified, checksum: input.checksum ?? null, partSize: PART, key: staging, multipart: multipart.uploadId, state: 'open', createdAt: at, expiresAt: new Date(Date.now() + 6 * day).toISOString() }, key)
  await commit(env, s, [{ row }], { fences:ctx.fences, audits: [{ action: 'upload.begin', object: key, detail: { ...target, size } }] })
  return view(env, row)
 }
@@ -74,7 +76,7 @@ export async function receive(env: Bindings, s: Session, w: Who, key: string, n:
  const length = Number(request.headers.get('content-length') ?? -1); insist(length === -1 || length === expected(u, n), 'part_size')
  const bytes = new Uint8Array(await request.arrayBuffer()); insist(bytes.length === expected(u, n), 'part_size')
  const sent = await env.BLOBS.resumeMultipartUpload(u.key, u.multipart).uploadPart(n, bytes), previous = await maybe<Part>(env, 'upload-part', `${key}:${n}`)
- const part: Part = { upload: key, n, etag: sent.etag, size: bytes.length }
+ const part: Part = { upload: key, n, etag: sent.etag, size: bytes.length, checksum: u.partsChecksum ? await digest(bytes) : undefined }
  await commit(env, s, previous ? [{ row: next(previous, part), previous }] : [{ row: fresh('upload-part', part, `${key}:${n}`) }], { fences: [row] })
  return view(env, row)
 }
@@ -84,6 +86,11 @@ export async function complete(env: Bindings, s: Session, w: Who, key: string) {
  if (u.state === 'complete') return view(env, row)
  const target = await allowedTarget(env, w, u), received = (await parts(env, key)).sort((a, b) => a.payload.n - b.payload.n)
  insist(received.length === count(u) && received.every((p, i) => p.payload.n === i + 1 && p.payload.size === expected(u, i + 1)), 'upload_incomplete', 409)
+ if (u.partsChecksum) {
+  // The folder client hashes the ordered, lowercase SHA-256 hex digests of the fixed-size parts.
+  const checksums = received.map(p => p.payload.checksum)
+  insist(checksums.every(Boolean) && await digest(new TextEncoder().encode(checksums.join(''))) === u.partsChecksum, 'checksum_mismatch')
+ }
  if (!await env.BLOBS.head(u.key)) await env.BLOBS.resumeMultipartUpload(u.key, u.multipart).complete(received.map(p => ({ partNumber: p.payload.n, etag: p.payload.etag })))
  const closing = (made: Row<Item>): Op[] => [{ row: next(row, { ...u, state: 'complete', result: { item: made.id, version: made.payload.current! } }), previous: row }, ...received.map(p => ({ row: p, previous: p, remove: true }))]
  let small: Uint8Array | undefined, version: FileVersion | undefined

@@ -7,12 +7,13 @@
     name_taken: 'A file with this name is already here. Rename one of them and try again.',
     folder_name_taken: 'A file or differently capitalized folder blocks this path. Rename it and try again.',
     local_read_failed: 'Chest could not read this path. Check that it is available on this device and try again.',
+    local_hash_unavailable: 'Open Chest in a secure browser connection to upload folders.',
     file_too_large: 'This file is larger than 4 GB, the most Chest takes in one file today.',
     suspect_upload_held: 'This upload source was paused. Suspect bytes were held before publication. Open Upload protection from Files to review and resume.',
     incident_downloads_paused: 'Downloads in this affected folder are paused. Open Upload protection from Files.',
     storage_limit_exceeded: 'This space has reached its storage limit. Ask the owner to raise the limit or permanently erase retained files.',
     invalid_size: 'Empty files cannot be uploaded.',
-    invalid_name: 'This name cannot be used for a file.',
+    invalid_name: 'Chest cannot use this name. Rename the file or folder and try again.',
     contribute_refused: 'You cannot add files here.',
     access_required: 'You cannot add files here.',
     checksum_mismatch: 'The bytes Chest received do not match this file. Nothing was saved.',
@@ -38,13 +39,14 @@
     if (!path) return target
     if (folders.has(path)) return folders.get(path)
     const cut = path.lastIndexOf('/'), name = path.slice(cut + 1)
+    if (name !== name.trim()) throw new Refused('invalid_name')
     const parent = await folder(target, cut < 0 ? '' : path.slice(0, cut), folders)
     let child
     try { child = await api('POST', '/items', { ...parent, name, type: 'folder' }) }
     catch (e) {
       if (!(e instanceof Refused) || e.code !== 'name_taken') throw e
       const view = await api('GET', parent.parent ? `/items/${parent.parent}` : `/spaces/${parent.space}`)
-      child = view.children.find(c => c.type === 'folder' && c.name === name.trim())
+      child = view.children.find(c => c.type === 'folder' && c.name === name)
       if (!child) throw new Refused('folder_name_taken')
     }
     const place = { parent: child.id }
@@ -66,6 +68,21 @@
       }
       if (empty) yield { path, directory: true }
     } catch { yield { path, error: 'local_read_failed' } }
+  }
+  async function partsChecksum(file, partSize, maxSize) {
+    if (!crypto.subtle) throw new Refused('local_hash_unavailable')
+    if (!file.size) throw new Refused('invalid_size')
+    if (file.size > maxSize) throw new Refused('file_too_large')
+    const hash = async bytes => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)),
+      byte => byte.toString(16).padStart(2, '0')).join('')
+    const checksums = []
+    // Read at most one part at a time, including for multi-GB originals.
+    try {
+      for (let start = 0; start < file.size; start += partSize) {
+        checksums.push(await hash(await file.slice(start, start + partSize).arrayBuffer()))
+      }
+      return await hash(new TextEncoder().encode(checksums.join('')))
+    } catch { throw new Refused('local_read_failed') }
   }
   // One part with upload progress; resolves when Chest has recorded it.
   function put(job, n, blob) {
@@ -115,11 +132,17 @@
     for (let attempt = 0; ; attempt++) {
       try {
         if (job.error) throw new Refused(job.error)
+        const panel = job.row.closest('[data-upload]')
+        if (job.folders && job.file && !job.partsChecksum) {
+          if (job.file.name !== job.file.name.trim()) throw new Refused('invalid_name')
+          job.partsChecksum = await partsChecksum(job.file, Number(panel.dataset.partSize), Number(panel.dataset.maxSize))
+        }
+        if (job.state === 'cancelled') return
         const dir = job.directory ? job.path : job.path.slice(0, Math.max(0, job.path.lastIndexOf('/')))
         const place = job.folders ? await folder(job.target, dir, job.folders) : job.target
         if (job.state === 'cancelled') return
         if (job.directory) { job.state = 'done'; draw(job); return }
-        const u = await api('POST', '/uploads', { ...place, ...Object.fromEntries([...job.row.closest('[data-upload]').querySelectorAll('input[name],select[name]')].filter(el=>el.type!=='radio'||el.checked).map(el=>[el.name,el.value])), name: job.file.name, size: job.file.size, lastModified: job.file.lastModified, ...(job.folders ? { folderUpload: true } : {}) })
+        const u = await api('POST', '/uploads', { ...place, ...Object.fromEntries([...panel.querySelectorAll('input[name],select[name]')].filter(el=>el.type!=='radio'||el.checked).map(el=>[el.name,el.value])), name: job.file.name, size: job.file.size, lastModified: job.file.lastModified, partsChecksum: job.partsChecksum })
         if (job.state === 'cancelled') {
           if (u.state === 'open') await api('POST', `/uploads/${u.id}/cancel`, {}).catch(() => {})
           return
@@ -165,6 +188,7 @@
     for (const fallback of document.querySelectorAll('[data-upload-fallback]')) fallback.hidden = true
     const target = { space: panel.dataset.space || undefined, parent: panel.dataset.parent || undefined, item: panel.dataset.item || undefined }
     const jobs = []
+    const refresh = panel.querySelector('[data-refresh]')
     let running = null, folderBatch = false
     async function drain() {
       if (running) return running
@@ -180,6 +204,8 @@
       return running
     }
     function add(entries, tree = false) {
+      if (!entries.length) return
+      refresh.hidden = true
       const folders = tree ? new Map() : null
       if (tree) { folderBatch = true; entries.sort((a, b) => a.path.localeCompare(b.path)) }
       for (const entry of entries) {
@@ -195,7 +221,9 @@
     if (picker && 'webkitdirectory' in picker) {
       picker.parentElement.hidden = false
       picker.addEventListener('change', () => {
-        if (picker.files.length) add([...picker.files].map(file => ({ file, path: file.webkitRelativePath })), true)
+        add([...picker.files].map(file => file.webkitRelativePath
+          ? { file, path: file.webkitRelativePath }
+          : { path: file.name, error: 'local_read_failed' }), true)
         picker.value = ''
       })
     }
@@ -220,6 +248,6 @@
       for (const directory of directories) for await (const entry of dropped(directory)) files.push(entry)
       add(files, true)
     })
-    panel.querySelector('[data-refresh]').onclick = () => location.reload()
+    refresh.onclick = () => location.reload()
   }
 })()

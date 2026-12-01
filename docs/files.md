@@ -32,9 +32,10 @@ A file's page takes a new version the same way.
 
 Drop a folder or press **Choose folder** in a space or folder to upload its
 files with their nested paths. Choose or drop the same folder again to resume.
-Chest reports each file separately, including files already uploaded and names
-that need to be changed. Dragging a folder also preserves empty subfolders in
-browsers that support folder drop.
+Chest checks the local bytes before reusing received parts or reporting a file
+as already uploaded. If a file at the destination has different bytes, Chest
+reports a name collision and continues with the other files. Dragging a folder
+also preserves empty subfolders in browsers that support folder drop.
 
 ## Find a file
 

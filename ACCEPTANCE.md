@@ -303,8 +303,8 @@ Core · target · **partial** · From TRANSFER-001 · Register R-3
 3. A 6 GB file uploads and verifies, and a 5 TB + 1 byte declaration is refused before storage.
 4. Part-size arithmetic for a 5 TB file stays within the object store's multipart limits.
 
-**Evidence.** `tests/chest/browser-files.mjs`; `tests/chest/folder-upload-flow.mjs`
-**Gap.** Files supports browser folder selection and drop with nested paths, per-file results, and resume after reselection. The browser run verifies collisions and hashes below 4 GB. The 50 GB and 100,000-item runs, larger originals, 5 TB limit and multipart arithmetic, and native desktop and mobile folder uploads remain outstanding.
+**Evidence.** `tests/chest/browser-files.mjs`; `tests/chest/folder-upload-flow.mjs`; `tests/chest/files.mjs`
+**Gap.** Files supports browser folder selection and drop with nested paths and per-file results. Reselection resumes matching file bytes, and changed bytes at a completed path report a collision. The browser run verifies nested resume, collisions and hashes below 4 GB. The 50 GB and 100,000-item runs, larger originals, 5 TB limit and multipart arithmetic, and native desktop and mobile folder uploads remain outstanding.
 
 #### BULK-001 — Multi-select actions and ZIP downloads in the browser
 

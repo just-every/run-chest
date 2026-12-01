@@ -307,6 +307,27 @@ try{
   await h.fetch(`/api/chest/uploads/${good.id}/parts/1`,{method:'PUT',headers:{cookie:people.cy,origin:h.origin},body:v2});await h.api(`/uploads/${good.id}/complete`,people.cy,{});
   const after=await h.api(`/items/${done.result.item}`,people.mo);assert.equal(after.versions.length,2);assert.equal(after.versions[0].checksum,sha(v2));assert.equal(after.versions[1].checksum,sha(big));
  });
+ await check('TRANSFER-002 folder resume matches the bytes and the actor',async()=>{
+  const name='folder-original.txt',initial=Buffer.from('old bytes'),updated=Buffer.from('new bytes');
+  const args={parent:space.contracts,name,size:initial.length,lastModified:1760000000000};
+  const begin=bytes=>({...args,partsChecksum:sha(sha(bytes))});
+  const put=(upload,body)=>h.fetch(`/api/chest/uploads/${upload.id}/parts/1`,{method:'PUT',headers:{cookie:people.ana,origin:h.origin,'content-type':'application/octet-stream'},body});
+  const old=await h.api('/uploads',people.ana,begin(initial));
+  assert.equal((await put(old,initial)).status,200);
+  const changed=await h.api('/uploads',people.ana,begin(updated));
+  assert.notEqual(changed.id,old.id);
+  assert.deepEqual(changed.parts,[]);
+  assert.equal((await put(changed,initial)).status,200);
+  assert.equal((await h.api(`/uploads/${changed.id}/complete`,people.ana,{},400)).error,'checksum_mismatch');
+  assert.ok(!(await h.api(`/items/${space.contracts}`,people.ana)).children.some(c=>c.name===name));
+  assert.equal((await put(changed,updated)).status,200);
+  const done=await h.api(`/uploads/${changed.id}/complete`,people.ana,{});
+  assert.equal(sha(await bytesOf('ana',done.result.item,done.result.version)),sha(updated));
+  assert.deepEqual((await h.api('/uploads',people.ana,{...begin(updated),lastModified:args.lastModified+1000})).result,done.result);
+  assert.equal((await h.api('/uploads',people.ana,begin(initial),409)).error,'name_taken');
+  assert.equal((await h.api('/uploads',people.cy,begin(updated),409)).error,'name_taken');
+  await h.api(`/uploads/${old.id}/cancel`,people.ana,{});
+ });
  await check('RECOVER-001 folder to a date',async()=>{
   // Harbor Freight on the 12th, then an overwrite, a deletion, a move out, a rename and a new file.
   const pause=()=>new Promise(r=>setTimeout(r,25)),f=await h.api('/items',people.ana,{space:space.id,type:'folder',name:'Harbor Freight'}),sub=await h.api('/items',people.ana,{parent:f.id,type:'folder',name:'Invoices'}),elsewhere=await h.api('/items',people.ana,{space:space.id,type:'folder',name:'Archive'});
