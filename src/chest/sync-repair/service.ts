@@ -9,7 +9,7 @@ import { versionPublication } from '../files/governance'
 import type { FileVersion } from '../files/model'
 import type { Device } from '../files/devices'
 import { assertContent } from '../content-security/scan'
-import { guardDownload } from '../upload-protection/guard'
+import { guardDownload, protect } from '../upload-protection/guard'
 import { conflictKey, grantKey, reportKey, type ConflictPicker, type Diagnosis, type Grant, type LocalFile, type Report, type ReportRow, type SyncConflict } from './model'
 const HASH = /^[a-f0-9]{64}$/
 const safePath = (path: unknown): path is string => typeof path === 'string' && path.length > 0 && path.length <= 4096 && !/[\x00-\x1f\\]/.test(path) && !path.startsWith('/') && !path.split('/').some(p => !p || p === '.' || p === '..' || p === '.chest-sync')
@@ -85,7 +85,7 @@ async function diagnose(env: Bindings,s: Session,row: ReportRow): Promise<Diagno
      }
     }catch(e){if(!(e instanceof ChestError)||![403,404,409].includes(e.status))throw e}
    }
-   result.files.push({item:f.item,path:f.path,state,reason,localChecksum:f.localChecksum,remoteChecksum:v.checksum,...conflictItem?{conflictItem}:{},...picker?{picker}:{}})
+   result.files.push({item:f.item,path:f.path,state,reason:picker && f.reason==='divergent_versions_kept'?'The offline edit differs from the server version.':reason,localChecksum:f.localChecksum,remoteChecksum:v.checksum,...conflictItem?{conflictItem}:{},...picker?{picker}:{}})
   }catch(e){if(!(e instanceof ChestError)||![403,404].includes(e.status))throw e;result.files.push({item:'',path:'Local file retained',state:'denied',reason:'Current access or folder scope refuses this file. Local work is retained.'})}
  }
  const fresh=Date.now()-Date.parse(p.at)<5*60_000
@@ -140,6 +140,7 @@ async function conflictScope(env: Bindings,s: Session,w: Who,deviceId: string,fo
 }
 
 export async function authorizeConflict(env: Bindings,s: Session,input: any) {
+ insist(input && typeof input==='object','invalid_sync_repair')
  const {device:deviceId,folder:folderId,item,revision,remoteVersion,side}=input
  insist(!((s as any).device) && (side==='offline' || side==='server') && [deviceId,folderId,item,revision,remoteVersion].every(v=>typeof v==='string' && v.length>0 && v.length<=200),'invalid_sync_repair')
  await device(env,s,deviceId)
@@ -162,6 +163,7 @@ export async function authorizeConflict(env: Bindings,s: Session,input: any) {
 export async function applyConflict(env: Bindings,s: Session,input: any) {
  const deviceId=(s as any).device as string
  insist(deviceId,'device_required',403)
+ insist(input && typeof input==='object','invalid_sync_repair')
  const {folder:folderId,item:itemId,copy:copyId,localChecksum,localSize}=input
  insist([folderId,itemId,copyId].every(v=>typeof v==='string' && v.length>0 && v.length<=200),'invalid_sync_repair')
  const saved=await maybe<SyncConflict>(env,'sync-conflict',conflictKey(copyId))
@@ -183,8 +185,8 @@ export async function applyConflict(env: Bindings,s: Session,input: any) {
   const ops: Op[]=[]
   if(choice.side==='offline'){
    insist(mayPromoteOffline(current),'conflict_requires_review',409)
-   chosen={...offline,id:id(),at:now(),actor:s.operator.email,filename:remote.filename,arrival:'restore',name:'',restoredFrom:offline.id}
-   delete chosen.device
+   await protect(env,s,{item,space:item.payload.space,parent:item.payload.parent,name:item.payload.name},null,offline)
+   chosen={...offline,id:id(),at:now(),actor:s.operator.email,filename:remote.filename,arrival:'sync client',name:'Offline conflict choice',device:deviceId}
    const payload=await versionPublication(env,current,item.payload,chosen)
    insist(payload.current===chosen.id,'conflict_requires_review',409)
    ops.push({row:next(item,payload),previous:item})

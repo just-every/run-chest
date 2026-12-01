@@ -83,11 +83,11 @@ try {
   assert.equal(await originalHash(budgetId,remoteVersion),hash(remoteBudget));
   assert.equal(await originalHash(budget.conflictItem,offlineVersion),hash(offlineBudget));
   const pick=async(name,side)=>{
-   await page.reload();
+   await page.goto(h.origin+'/app/devices');
    const devicePanel=page.getByRole('heading',{name:`Dana workstation ${width} · Project records`,exact:true}).locator('..');
    const row=devicePanel.getByRole('listitem').filter({has:page.getByText(name,{exact:true})});
    const button=row.getByRole('button',{name:'Save conflict choice',exact:true});
-   await row.getByLabel('Version to make current',{exact:true}).selectOption(side);
+   await row.getByRole('combobox',{name:/^Version to make current/}).selectOption(side);
    await Promise.all([page.waitForNavigation(),button.click()]);
    await row.getByText(side==='offline'?'Choice saved: offline copy.':'Choice saved: server version.',{exact:false}).waitFor();
   };
@@ -124,6 +124,9 @@ try {
   }
   report=(await h.api('/sync-repair',member)).find(r=>r.device===enrolled.device.id);
   assert.equal(report.files.find(f=>f.path==='Budget.txt').state,'verified');
+  await page.goto(h.origin+`/app/items/${folder.id}`);
+  assert.equal(await page.getByRole('heading',{name:'Sync conflict: Budget.txt was edited on two devices',exact:true}).count(),0);
+  await page.getByRole('heading',{name:'Sync conflict: Schedule.txt was edited on two devices',exact:true}).waitFor();
   await pick('Schedule.txt','offline');
   const pending=report.files.find(f=>f.path==='Schedule.txt'),scheduleVersion=(await item(scheduleId)).item.current;
   await h.api(`/items/${scheduleId}/settings`,owner,{restricted:true});

@@ -41,6 +41,8 @@ choice updates the local working file and keeps the prior local bytes under
 `.chest-sync/retained/`. Both originals stay available through the server file's
 version history and the named conflict copy. Files with an approved version
 still require ordinary review before a replacement can become current.
+For conflicts created before this picker was available, recover the originals
+from the named copy and the server file's version history.
 
 Pause transfers with:
 

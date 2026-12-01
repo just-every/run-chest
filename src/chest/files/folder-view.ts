@@ -7,7 +7,8 @@ import { linkState } from './public-links'
 import { notices } from './shares'
 import { linksView } from './exposure'
 import { proposals } from '../filing/duplicate-proposals'
-import type { Report } from '../sync-repair/model'
+import { conflictKey, type Report, type SyncConflict } from '../sync-repair/model'
+import { maybe } from './repo'
 import type { Device } from './devices'
 import { live, type Item, type PublicLink } from './model'
 // The folder browser's read model, beside the item and space views: for each row its sync state, who changed it,
@@ -39,6 +40,8 @@ export async function folderRows(env: Bindings, s: Session, w: Who, space: strin
  for (const e of entries) {
   const m = conflictName.exec(e.row.payload.name), original = m && siblings.get(`${m[1]}${m[3] ?? ''}`.toLowerCase())
   if (!m || !original || original.row.payload.type !== 'file' || e.row.payload.versions.at(-1)?.arrival !== 'conflict copy') continue
+  const resolution = await maybe<SyncConflict>(env, 'sync-conflict', conflictKey(e.row.id))
+  if (resolution?.payload.item === original.row.id && resolution.payload.choice?.appliedVersion) continue
   copies.add(e.row.id); originals.add(original.row.id)
   const keep = copyOf(original, 'Chest on the web'), copy = copyOf(e, m[2])
   conflicts.push({ original: { ...keep, device: keep.device === 'Chest on the web' ? `${keep.by} on the web` : keep.device, name: original.row.payload.name }, copy: { ...copy, name: e.row.payload.name }, keepBothName: `${m[1]} (${m[2]})${m[3] ?? ''}` })
