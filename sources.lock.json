@@ -245,7 +245,7 @@
       "executable": false
     },
     "docs/adapt-chest.md": {
-      "sha256": "8c84dafabd861a957656f24532c25e3dc700276a5a00d066e3a6a0087aa9514b",
+      "sha256": "7f5857090ce10666475de70e7b1b1a9a3b64554c5cf72412558fabac7719546a",
       "executable": false
     },
     "docs/administration.md": {
@@ -6101,7 +6101,7 @@
       "executable": false
     },
     "tests/chest/browser-flow.mjs": {
-      "sha256": "46a008e87650ede2dfe63157ddb3c3676ac4fdf103d629b5cc23d9f2ccad7972",
+      "sha256": "9c2698644a4dabb0a0dd536a815383c5d3e978fde10be45e212f9491236caf9f",
       "executable": false
     },
     "tests/chest/browser-governance.mjs": {

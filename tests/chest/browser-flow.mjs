@@ -12,12 +12,13 @@ async function nav(page,name){if(page.viewportSize().width<=760)await page.getBy
 async function brandedRequest(browser, owner, origin, width, branding) {
  const visitor = await browser.newPage({viewport:{width,height:1000}});
  try {
-  const assertBrand = async accent => {
-   assert.equal(await visitor.locator('[data-rer-name]').textContent(), branding.name);
-   assert.equal(await visitor.locator('html').evaluate((html, property) => getComputedStyle(html).getPropertyValue(property).trim(), accent), branding.primaryColor);
+  const assertBrand = async (page, accent) => {
+   assert.equal(await page.locator('[data-rer-name]').textContent(), branding.name);
+   assert.equal(await page.locator('html').evaluate((html, property) => getComputedStyle(html).getPropertyValue(property).trim(), accent), branding.primaryColor);
   };
-  await visitor.goto(origin+'/signin');
-  await assertBrand('--rer-accent');
+  // Local sign-in requires the gate cookie. Keep the request visitor sessionless.
+  await owner.goto(origin+'/signin');
+  await assertBrand(owner, '--rer-accent');
   const space = (await json(owner,origin,'/files')).personal;
   const folder = await json(owner,origin,'/items',{space,type:'folder',name:`Warranty intake ${width}`});
   const title = 'Send photos for your Saltmarsh warranty claim';
@@ -26,12 +27,12 @@ async function brandedRequest(browser, owner, origin, width, branding) {
   try {
    for (const [file, receipt] of [['SM-10428.png','Files received'], ['SM-10428-copy.png','Files held for review']]) {
     await visitor.goto(request.url);
-    await assertBrand('--chest-action');
+    await assertBrand(visitor, '--chest-action');
     await visitor.getByText(message,{exact:true}).waitFor();
     await visitor.getByLabel('Files',{exact:true}).setInputFiles({name:file,mimeType:'image/png',buffer:png});
     await visitor.getByRole('button',{name:'Upload',exact:true}).click();
     await visitor.getByRole('heading',{name:receipt,exact:true}).waitFor();
-    await assertBrand('--chest-action');
+    await assertBrand(visitor, '--chest-action');
    }
   } catch {
    throw Error('The branded upload-only request or duplicate receipt did not render as expected');

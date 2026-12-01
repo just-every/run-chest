@@ -17,8 +17,8 @@ If setup applies migrations but fails during local startup, follow
 Setup saves name and colour in `src/branding.json`. Keep that file in your
 business fork when you want the same brand in other installations. Use
 `git diff -- src/branding.json` before committing to review the change.
-Your name appears on sign-in, the signed-in workspace and the shared-link
-and file-request pages. A colour other than the shipped value (`#181818`)
+Your name appears on local and email-link sign-in, the signed-in workspace,
+shared links and file requests. A colour other than the shipped value (`#181818`)
 sets the action accent on those pages and the installed lobby. Chest's
 product site and its logo assets have their own edition identity.
 
