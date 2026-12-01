@@ -5,11 +5,12 @@ import type { Bindings } from '../../auth.server'
 import type { Session } from '../../modules/operator-auth/index.mjs'
 import { assertDomainSession } from '../organisation/domains'
 import { requireMfa } from '../security/session'
-import { ChestError, insist, now, type Row } from '../model'
+import { ChestError, insist } from '../model'
 import { get, sessionPredicate, snapshot } from '../store'
-import { commit, fresh, maybe, next, where, withCommitAttachment } from '../files/repo'
+import { commit, fresh, maybe, next, where } from '../files/repo'
 import { allowed, context, demand, who } from '../files/access'
 import { admit, bytes } from '../files/items'
+import { wordCommentPublication } from '../files/comments'
 import { versionPublication } from '../files/governance'
 import { protect } from '../upload-protection/guard'
 import { assertContent } from '../content-security/scan'
@@ -19,7 +20,7 @@ import { guestIdentityForSession, type GuestSession } from '../files/guest-links
 import { guestAuthorityForIdentity } from '../files/guest-mutations'
 import { resolveLinkRecord } from '../files/public-links'
 import { randomToken, tokenHash, tokenShape } from '../files/capability'
-import type { PublicLink, Item } from '../files/model'
+import type { PublicLink } from '../files/model'
 import { digest, SMALL } from '../blobs'
 import { esc } from '../ui-shared'
 import { publicPage } from '../files/ui-public'
@@ -128,14 +129,20 @@ export async function wopiResponse(request:Request,env:Bindings):Promise<Respons
    const original=await env.BLOBS.get(`sha256/${current.checksum}`);insist(original,'blob_missing',503)
    const source=new Uint8Array(await original.arrayBuffer());insist(source.length===current.size&&await digest(source)===current.checksum,'blob_integrity',503)
    if(commenter)content=await preserveWopiParts(env,source,content,current)
-   let suggestion
-   try{suggestion=await validateWopiReview(env,source,content,current,{email:a.s.operator.email,name:a.s.operator.displayName||a.s.operator.email},commenter)}catch(error){
+   let review
+   try{review=await validateWopiReview(env,source,content,current,{email:a.s.operator.email,name:a.s.operator.displayName||a.s.operator.email},commenter)}catch(error){
     if(error instanceof ChestError&&['author_mismatch','suggest_only'].includes(error.code))await commit(env,a.s,[],{fences:a.ctx.fences,audits:[{action:'office.collabora.refused',object:item,detail:{reason:error.code,source:current.id,...((error as any).reviewReason?{reviewReason:(error as any).reviewReason,...((error as any).reviewParts?{reviewParts:(error as any).reviewParts}:{})}:{})}}]})
     throw error
    }
    await protect(env,a.s,{item:file,space:file.payload.space,parent:file.payload.parent,name:current.filename},content)
+   const {suggestion,comments}=review
    const version=await admit(env,content,current.filename,a.s.operator.email,'browser edit',{},suggestion?{suggestion}:{}),result=next(file,await versionPublication(env,a.ctx,file.payload,version))
-   await commit(env,a.s,[{row:result,previous:file},{row:next(active,{...active.payload,version:version.id,expires:Date.now()+30*60000}),previous:active}],{fences:[...a.ctx.fences,a.row],changes:[{item,space:a.ctx.space.id,kind:'version'}],audits:[{action:suggestion?.decision?'suggestion.decide':suggestion?'suggestion.add':'version.upload',object:item,detail:{version:version.id,arrival:'browser edit',...suggestion}}]})
+   // The file and lock snapshots also fence the comment delta against concurrent saves.
+   const threads=wordCommentPublication(item,version,comments)
+   await commit(env,a.s,[{row:result,previous:file},{row:next(active,{...active.payload,version:version.id,expires:Date.now()+30*60000}),previous:active},...threads.ops],{
+    fences:[...a.ctx.fences,a.row],changes:[{item,space:a.ctx.space.id,kind:'version'}],
+    audits:[{action:suggestion?.decision?'suggestion.decide':suggestion?'suggestion.add':'version.upload',object:item,detail:{version:version.id,arrival:'browser edit',...suggestion}},...threads.audits],
+   })
    return new Response(null,{status:200,headers:{'X-WOPI-ItemVersion':result.payload.versions.at(-1)!.id}})
   }
   insist(false,'method_not_allowed',405)

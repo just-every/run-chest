@@ -8,6 +8,7 @@ import { deliver, notice } from './notify'
 import { personLine } from '../names'
 import { digest } from '../blobs'
 import type { ImportedSource } from './comment-import'
+import type { FileVersion } from './model'
 
 export type PdfAnchor = { kind: 'pdf'; page: number; region: [number, number, number, number] }
 export type Reply = { id: string; author: string; message: string; at: string; mentions?: string[]; imported?: Pick<ImportedSource, 'provider'|'file'|'id'|'authorId'|'authorName'> }
@@ -19,6 +20,13 @@ export type Comment = {
  imported?: ImportedSource
  assignmentGap?: string
  taskCustodians?: string[]
+}
+export function wordCommentPublication(item: string, version: FileVersion, messages: string[]) {
+ const rows = messages.map(message => fresh<Comment>('comment', { item, version: version.id, author: version.actor, message, at: version.at }))
+ return {
+  ops: rows.map(row => ({ row })),
+  audits: rows.map(row => ({ action: 'comment.add', object: item, detail: { comment: row.id, version: version.id, source: 'Word' } })),
+ }
 }
 const activePerson = (env: Bindings, email: string) => env.DB.prepare("SELECT 1 FROM oa_operators WHERE email=? AND status='active'").bind(email).first()
 const activeGuard = (email: string) => ({ sql: "INSERT INTO chest_assert(ok) SELECT CASE WHEN EXISTS(SELECT 1 FROM oa_operators WHERE email=? AND status='active') THEN 1 ELSE 0 END", params: [email] })
