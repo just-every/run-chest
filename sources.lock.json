@@ -2149,7 +2149,7 @@
       "executable": false
     },
     "src/chest/administration/egress.ts": {
-      "sha256": "c1dd6b24570e6858ee55a80f525929ac5eee46de37c8974d263a4d0d9b544e1e",
+      "sha256": "fc5cdd6c94259543fe4420a502870ac46741d36711440ec4bb17205839c7dbe5",
       "executable": false
     },
     "src/chest/administration/invitations.ts": {
@@ -2497,7 +2497,7 @@
       "executable": false
     },
     "src/chest/files/items.ts": {
-      "sha256": "68e72800d576327b70e646e74210cfe89064354d803248cf8cf5440ab1e06203",
+      "sha256": "e6f0e109769309e37a7a2482eb02676ff61389d3360d5242e801253edd80773c",
       "executable": false
     },
     "src/chest/files/link-comments.ts": {

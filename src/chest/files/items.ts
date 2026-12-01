@@ -141,8 +141,12 @@ export async function bytes(env: Bindings, s: Session, w: Who, key: string, vers
  }
  const current = await context(env, await (await import('./access')).who(env, s), key); demand(current, 'download')
  insist(current.chain.at(-1)!.payload.versions.some(version => version.id === v.id && version.checksum === v.checksum), 'version_not_found', 404)
- await recordAccess(env, s, item, action ?? (download || range ? 'version.download' : 'version.preview'), v.id,range?Number(response.headers.get('content-length')):v.size)
- return meterOriginal(env,response,key,s.operator.email,action??(download||range?'file download':'original preview'),range?Number(response.headers.get('content-length')):v.size)
+ const size = range ? Number(response.headers.get('content-length')) : v.size
+ await recordAccess(env, s, item, action ?? (download || range ? 'version.download' : 'version.preview'), v.id, size)
+ const metered = await meterOriginal(env, response, key, s.operator.email, action ?? (download || range ? 'file download' : 'original preview'), size)
+ if (!media || download || !metered.body) return metered
+ // Workerd derives Content-Length from the stream. Native players need the length of each response to seek.
+ return new Response(metered.body.pipeThrough(new FixedLengthStream(size)), { status: metered.status, headers: metered.headers })
 }
 async function ranged(env: Bindings, v: FileVersion, range: string) {
  const m = /^bytes=(\d+)-(\d*)$/.exec(range); if (!m) throw new ChestError('invalid_range', 416)
