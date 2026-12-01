@@ -7,6 +7,7 @@ import { activity } from '../content-security/activity'
 import { transferPublic } from '../transfers/public'
 import { runtimeBindings, type Bindings } from '../../auth.server'
 import { publicVersion } from './link-snapshots'
+import { downloadFolder } from './link-archive'
 import { externalComments, externalComment } from './link-comments'
 import { esc } from '../ui-shared'
 import { list } from '../store'
@@ -55,6 +56,7 @@ export async function publicResponse(request: Request, original: Bindings): Prom
   }
   if(door==='l' && sub==='comments' && key && request.method==='POST')return await externalComment(env,request,secret,key)
   if (door === 'l' && !sub) return await (request.method === 'POST' ? unlock(env, request, secret) : open(env, request, secret))
+  if (door === 'l' && sub === 'archive' && !key && request.method === 'GET') return await downloadFolder(env, request, secret)
   if (door === 'l' && sub === 'p' && key && request.method === 'GET') return await preview(env, request, secret, key)
   if (door === 'l' && sub === 'f' && key && request.method === 'GET') return await download(env, request, secret, key)
   if (door === 'r') return await requestResponse(env, request, secret, sub, key)
@@ -66,7 +68,7 @@ async function open(env: Bindings, request: Request, secret: string) {
  const r = await resolveLink(env, secret), base = `/l/${secret}`; if ('refused' in r) return refusedLink(r.refused)
  const actor=await guestEmail(env,request,r);if(!actor)return verifyPage(`/l/${secret}`)
  if (await locked(env, request, r)) return passwordPage(base)
- const files = (await reachable(env, r)).flatMap(({ row, path }) => { const v = publicVersion(row,r.link.payload); return v ? [{ id: row.id, path, name: row.payload.name, size: v.size, mediaType: v.mediaType, canPreview: v.size <= 8_000_000 && (isOffice(v.filename) || v.preview === 'text' || !!env.COLLABORA_URL && ['pdf','image'].includes(v.preview)) }] : [] })
+ const files = (await reachable(env, r)).flatMap(({ row, path, canDownload }) => { const v = publicVersion(row,r.link.payload); return v ? [{ id: row.id, path, name: row.payload.name, size: v.size, mediaType: v.mediaType, canDownload, canPreview: v.size <= 8_000_000 && (isOffice(v.filename) || v.preview === 'text' || !!env.COLLABORA_URL && ['pdf','image'].includes(v.preview)) }] : [] })
  await commit(env, null, [], { by: actor, audits: [{ action: 'link.view', object: r.root.id, detail: { link: r.link.id } }] })
  return linkPage(base, r.link.payload, r.root.payload, files, !r.state.noDownload,await externalComments(env,r,base)+await guestTools(env,request,r,base)+`<form method="post" action="${esc(base)}/sign-out"><button class="secondary">Sign out of link</button></form>`,(await list<Person>(env,'person')).find(p=>p.id===r.link.payload.createdBy)?.payload.name)
 }
