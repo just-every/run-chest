@@ -31,8 +31,8 @@ confirmation.
 Later replacements, changed approval or staff access reopen the mismatch and
 invalidate affected staff confirmations. Revoking a guest's delivery reopens
 the requirement unless another live receipt still proves the same version.
-Backups retain verified receipt history. Restored links stay revoked, so the
-checklist asks for a new delivery.
+Independent encrypted backups retain verified receipt history and restore
+delivery links as revoked, so the checklist asks for a new delivery.
 The page proposes a new pinned package for the named guest. Restored staff access
 requires fresh confirmation. Owners can pause the checklist or turn automatic
 reminders off. Reminder drafts and actual provider outcomes remain visible.
