@@ -33,11 +33,12 @@
    for(let index=0;index<selected.length;index++) {
     const file=selected[index];status.textContent=`Starting ${file.name} (${index+1} of ${selected.length})…`;
     const known=guestUploads.get(index),metadata={name:file.name,size:file.size,lastModified:file.lastModified};
+    if(guest&&!known)meter.value=0;
     if(!guest)Object.assign(metadata,{submitterName:String(data.get('name')||''),email:String(data.get('email')||''),checklist:String(data.get('checklist')||''),replace,filing});
     let upload=known?await call(known):await call('/uploads',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(metadata)});
     const path=`/uploads/${encodeURIComponent(upload.id)}`;
     if(guest)guestUploads.set(index,path);
-    if(upload.state==='complete')continue;
+    if(guest&&upload.state==='complete')continue;
     const done=new Set(upload.parts);let received=upload.received;
     meter.value=Math.floor(received*100/file.size);status.textContent=`${file.name} · ${meter.value}% received`;
     for(let n=1;n<=Math.ceil(file.size/upload.partSize);n++) {

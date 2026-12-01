@@ -668,13 +668,13 @@ Core · target · **partial** · From SHARE-005
 **Requirement.** Guests co-edit Office files in the shipped Collabora Online editor (EDIT-005) with no Microsoft or Google licence, and upload into folders where they hold contributor or editor. Every guest edit, upload, comment and version carries the guest's verified email. Guest editors and contributors download, restore, replace and name retained versions under VERSION-001 (on a governed file a restore is a submission); guest viewers and commenters cannot.
 
 **Acceptance.** A guest editor on a DOCX and contributor on a folder, on an installation with no Microsoft or Google provider:
-1. The guest co-edits with a staff member, and uploads two files, including one above the 8 MB direct-form limit by resumable upload; history and audit name the guest's email.
+1. The guest co-edits with a staff member and uploads two files. For the file above the 8 MB direct-form limit, reloading after an interruption sends only the missing parts and publishes one file. History and audit name the guest's email. Revoking the grant before another upload completes prevents publication.
 2. As editor and as contributor, the guest restores version 2 as version 4 with equal bytes, earlier versions kept and the stable ID and link serving version 4.
 3. On a governed file the guest's restore is a submission and the approved pointer stays.
 4. Guest viewers and commenters are refused restore, replacement and naming, and a revoked editor's next restore is refused.
 
 **Evidence.** `tests/chest/guest-editing-flow.mjs`; `tests/chest/browser-guest-uploads.mjs`; `tests/chest/wopi-flow.mjs`; `tests/chest/collabora-live.mjs`
-**Gap.** The browser proves guest upload resume above 8 MB after reload, verified-email attribution, and refusal at completion after revocation. Native guest collaboration in the apps and desktop clients (MOBILE-001, SYNC-008) remains.
+**Gap.** Native guest collaboration in the apps and desktop clients (MOBILE-001, SYNC-008) remains.
 
 #### POLICY-001 — Organization sharing policy
 

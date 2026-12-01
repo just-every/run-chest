@@ -189,7 +189,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "c5c509e243e31fa245ec8d4f6292f748f613355a7330fe5ce253fd465378524d",
+      "sha256": "fd1310ae49e78fe4f0eb392fd723065ccf8e4d8f7843c073a11a27e86694a7cd",
       "executable": false
     },
     "agent-surface.json": {
@@ -221,7 +221,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "679770719d472ae7bee7d9f6875a71d3bd03c95b4349243f7f098c070c6e9da8",
+      "sha256": "4bc7219c87aec26aef5646558871264605bb101c83c1fe2e368786ed4dfd5312",
       "executable": false
     },
     "DEMO.md": {
@@ -701,7 +701,7 @@
       "executable": false
     },
     "public/chest-request.js": {
-      "sha256": "cef4fd26d953e654cdfbec9fb3640262d2796f2e8424a1a40c499d3f4d0f2cc1",
+      "sha256": "06c78d485d69dc452e4f1a1a7a10fc04c1a7beac5328219ff4321d2403d72cc7",
       "executable": false
     },
     "public/chest-restricted-preview.css": {
