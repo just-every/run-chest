@@ -139,7 +139,7 @@ after the application health check. With dev identity it then prints
 checkout's dev key in its fragment: opening it signs the browser in through a
 real dev session, and the key is removed from the address bar and kept only as a
 host-only cookie. Treat that line as a credential and open it only on this
-computer. The product name reads **Chest Dev**. `rer dev --as PERSONA` starts as
+computer. The wordmark adds **Dev** to the installation name. `rer dev --as PERSONA` starts as
 one of the seed's personas (`admin` or `member`, real operators at
 `admin@dev.localhost` and so on) or `signed-out`. No email is sent.
 

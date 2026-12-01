@@ -24,7 +24,7 @@ export async function adoptionFlow({ root, browser, origin, devKey }) {
   const page = await browser.newPage({ viewport: { width, height: 900 } });
   try {
    await page.goto(origin);
-   await page.getByRole('heading', { name: brand.APP_NAME, exact: true }).waitFor();
+   assert.equal(await page.locator('h1 [data-rer-name]').textContent(), brand.APP_NAME);
    await page.getByText(brand.APP_PURPOSE, { exact: true }).waitFor();
    assert.equal(await page.locator('html').evaluate(el => getComputedStyle(el).getPropertyValue('--rer-accent').trim()), brand.PRIMARY_COLOR);
    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));

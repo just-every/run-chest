@@ -1009,7 +1009,7 @@
       "executable": false
     },
     "RUN-LOCALLY.md": {
-      "sha256": "f63c21a937fc48eff8f15a67bda190770e679e40a6ad299b9cb10fb21c197573",
+      "sha256": "6676c473d871ba643fbf6dc67a2886f7307b17a5526251a7620ce2d4152ea958",
       "executable": false
     },
     "scripts/backup/accounting-journal.mjs": {
@@ -6001,7 +6001,7 @@
       "executable": false
     },
     "tests/chest/adoption-flow.mjs": {
-      "sha256": "76587e8254da996353a09169f3235e2d1173f7231695e6ed7eddae9baf056a14",
+      "sha256": "6470f9a84314b67374d01d6d63477efd159214ce3178a2d1e3ff6620dbacf6f6",
       "executable": false
     },
     "tests/chest/agent-filing.mjs": {
