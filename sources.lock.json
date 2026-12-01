@@ -673,7 +673,7 @@
       "executable": false
     },
     "public/chest-office.js": {
-      "sha256": "aacf98b53e740d90516c92a81cd4c7d9a516cd13497608c3b0571fd48a324c15",
+      "sha256": "c9894f8b2a7cc7451ef43da30141ba9e25c1f19dec448985256ca37ac920e1f9",
       "executable": false
     },
     "public/chest-organisation.css": {
@@ -2697,7 +2697,7 @@
       "executable": false
     },
     "src/chest/files/ui-restricted-preview.ts": {
-      "sha256": "df4ce59009d336527bf5b9c8490d6cf82bc0e8631147db31a2fad6ac2d4919a5",
+      "sha256": "12758f725af8a191c2864b7b16fa0b3eba514b1d44fb7ae86c000701f6f759b1",
       "executable": false
     },
     "src/chest/files/ui-search.ts": {
@@ -3009,7 +3009,7 @@
       "executable": false
     },
     "src/chest/office/review-package.ts": {
-      "sha256": "643ded12bac7d13e4011fbef62e03dd920f85c15e8e5bf4aba39ca217379fdfa",
+      "sha256": "fd6b3e44ecc8c8f142fdd3760502355a1196c1b603940bbe68be407ba0a3febd",
       "executable": false
     },
     "src/chest/office/service.ts": {
@@ -3029,7 +3029,7 @@
       "executable": false
     },
     "src/chest/office/wopi-review.ts": {
-      "sha256": "459054e1e2b37e4920a8a4b505f00d40db15ee35fe4766c17eb5bf58cc9d7b9a",
+      "sha256": "b2cd8f36e3b79e9d6ddfd34c876081d2944c9773c195f98d8ce2fb68b1d2b07f",
       "executable": false
     },
     "src/chest/office/wopi-source.ts": {
@@ -6513,7 +6513,7 @@
       "executable": false
     },
     "tests/chest/wopi-flow.mjs": {
-      "sha256": "6ec53fffc99f797a8853bab83feefcd3bf31fddef0ea58e16b082edc84360a53",
+      "sha256": "8b41a0981941eec8ff8036feb965939159d66374b2c60ba27d675ce294ac0902",
       "executable": false
     },
     "THIRD-PARTY-LICENSES.md": {

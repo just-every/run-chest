@@ -15,10 +15,12 @@ for (const panel of document.querySelectorAll('[data-office-item]')) {
   if (stopped || refreshing || submitting || document.visibilityState === 'hidden') return;
   refreshing = true;
   try {
-   const response = await fetch(endpoint + '/presence', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({mode: panel.dataset.officeMode})});
-   if (!response.ok) { status.textContent = 'Presence is unavailable. Reload to check your access.'; return; }
-   const result = await response.json();
-   status.textContent = result.people.length ? result.people.map(p => `${p.name} · ${p.mode}`).join(' · ') : 'You are the only person here.';
+   if (status) {
+    const response = await fetch(endpoint + '/presence', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({mode: panel.dataset.officeMode})});
+    if (!response.ok) { status.textContent = 'Presence is unavailable. Reload to check your access.'; return; }
+    const result = await response.json();
+    status.textContent = result.people.length ? result.people.map(p => `${p.name} · ${p.mode}`).join(' · ') : 'You are the only person here.';
+   }
    const view = await fetch(endpoint);
    if (view.ok) {
     const data = await view.json();
@@ -27,7 +29,7 @@ for (const panel of document.querySelectorAll('[data-office-item]')) {
      if (!hasUnsavedInput()) { location.reload(); return; }
      // Keep the editing form's original base version so the server still merges or refuses stale edits.
      const frame = panel.querySelector('.office-frame');
-     const source = endpoint + '/office-preview/' + encodeURIComponent(data.item.current);
+     const source = endpoint + (status ? '/office-preview/' : '/rendered-preview/') + encodeURIComponent(data.item.current);
      if (frame.getAttribute('src') !== source) frame.setAttribute('src', source);
      const note = panel.querySelector('.office-updates');
      note.replaceChildren(document.createTextNode('The current version changed. The preview shows the new version; your unsaved input is kept. Saving reconciles your edits with the current version and refuses conflicts. '));
@@ -41,7 +43,7 @@ for (const panel of document.querySelectorAll('[data-office-item]')) {
     }
     previousComments = signature;
    }
-  } catch { status.textContent = 'Presence is unavailable while the connection is offline.'; }
+  } catch { if (status) status.textContent = 'Presence is unavailable while the connection is offline.'; }
   finally { refreshing = false; }
  }
  refresh();
@@ -49,6 +51,6 @@ for (const panel of document.querySelectorAll('[data-office-item]')) {
  document.addEventListener('visibilitychange', refresh);
  window.addEventListener('pagehide', () => {
   stopped = true; clearInterval(timer);
-  fetch(endpoint + '/presence', {method:'POST', keepalive:true, headers:{'content-type':'application/json'}, body:JSON.stringify({mode:panel.dataset.officeMode, leave:true})}).catch(() => {});
+  if (status) fetch(endpoint + '/presence', {method:'POST', keepalive:true, headers:{'content-type':'application/json'}, body:JSON.stringify({mode:panel.dataset.officeMode, leave:true})}).catch(() => {});
  });
 }

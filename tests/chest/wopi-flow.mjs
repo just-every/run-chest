@@ -68,8 +68,8 @@ function changedReview(text){const parts=unzipSync(docx());parts['word/document.
 
 async function wordCommentsJourney(h,owner,space,colleague,editor,call){
  const parts=unzipSync(docx()),ns='http://schemas.openxmlformats.org/wordprocessingml/2006/main';
- const wordComment=(id,author,text)=>`<w:comment w:id="${id}" w:author="${author}"><w:p><w:r><w:t>${text}</w:t></w:r></w:p></w:comment>`;
- const uploaded=wordComment(0,'Alex Morgan','Already in the uploaded document');
+ const wordComment=(id,author,text,date='2026-10-10T10:00:00Z')=>`<w:comment w:id="${id}" w:author="${author}" w:date="${date}"><w:p><w:r><w:t>${text}</w:t></w:r></w:p></w:comment>`;
+ const uploaded=wordComment(0,'review-editor@example.test','Already in the uploaded document');
  const withComments=comments=>strToU8(`<w:comments xmlns:w="${ns}">${comments}</w:comments>`);
  parts['word/comments.xml']=withComments(uploaded);
  parts['word/_rels/document.xml.rels']=strToU8('<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/comments" Target="comments.xml"/></Relationships>');
@@ -107,9 +107,36 @@ async function wordCommentsJourney(h,owner,space,colleague,editor,call){
  parts['word/document.xml']=strToU8(strFromU8(parts['word/document.xml']).replace('thirty days','forty days'));
  const later=await save(zipSync(parts));assert.equal(later.status,200);
  view=await h.api(path,colleague);assert.notEqual(view.item.current,version);assert.deepEqual(view.comments,[thread]);
+
+ // CODE numbers comments by document order. Adding one earlier changes both old IDs.
+ const renameId=(xml,from,to)=>xml.replaceAll(`w:id="${from}"`,`w:id="${to}"`);
+ const existing=strFromU8(parts['word/comments.xml']);
+ const shifted=renameId(renameId(strFromU8(parts['word/document.xml']),1,2),0,1);
+ parts['word/document.xml']=strToU8(shifted.replace('<w:body>',`<w:body><w:p>${mark(0,'Parties to the agreement')}</w:p>`));
+ const reordered=renameId(renameId(existing,1,2),0,1);
+ const nextComment=wordComment(0,'Alex Morgan','Check the named parties.','2026-10-10T10:05:00Z');
+ parts['word/comments.xml']=strToU8(reordered.replace('Already in the uploaded document','Tampered by another person'));
+ assert.equal((await save(zipSync(parts))).status,403);
+ assert.deepEqual((await h.api(path,colleague)).comments,[thread]);
+ parts['word/comments.xml']=strToU8(reordered.replace(/<w:comments\b[^>]*>/,'$&'+nextComment));
+ const acceptedReorder=await save(zipSync(parts));assert.equal(acceptedReorder.status,200);
+ const reorderedVersion=acceptedReorder.headers.get('X-WOPI-ItemVersion');
+ view=await h.api(path,colleague);
+ assert.equal(view.comments.length,2);
+ assert.deepEqual(view.comments.find(comment=>comment.id===thread.id),thread);
+ const added=view.comments.find(comment=>comment.id!==thread.id);
+ assert.equal(added.message,'Check the named parties.');assert.equal(added.author,h.vars.OWNER_EMAIL);assert.equal(added.version,reorderedVersion);
+
+ const replacement=wordComment(0,'Alex Morgan','Confirm both addresses.','2026-10-10T10:15:00Z');
+ parts['word/comments.xml']=strToU8(strFromU8(parts['word/comments.xml']).replace(nextComment,replacement));
+ const acceptedReplacement=await save(zipSync(parts));assert.equal(acceptedReplacement.status,200);
+ view=await h.api(path,colleague);
+ assert.deepEqual(view.comments.filter(comment=>comment.id===thread.id||comment.id===added.id),[thread,added]);
+ assert.equal(view.comments.length,3);
+ assert.equal(view.comments.find(comment=>comment.message==='Confirm both addresses.').version,acceptedReplacement.headers.get('X-WOPI-ItemVersion'));
  await h.api(path+'/unshare',owner,{principal:'review-viewer@example.test'});
  assert.equal((await h.raw('/api/chest'+path,colleague)).status,403);
- console.log('EDIT-008 Word thread publishes with its accepted version, keeps its author and version on later saves, and follows file access');
+ console.log('EDIT-008 Word threads keep their author and version through later saves and ID changes, refuse author tampering, and follow file access');
 }
 
 export async function liveCollaboraWordComments(h,owner,browser,{stage}){
@@ -119,8 +146,9 @@ export async function liveCollaboraWordComments(h,owner,browser,{stage}){
  const colleague=await h.signIn(email,true),space=(await h.api('/files',owner)).personal;
  for(const width of [1440,390]){
   const file=await h.api('/items',owner,{space,name:`Word review ${width}.docx`,base64:Buffer.from(docx()).toString('base64')});
-  const item=`/items/${file.id}`;
+  const item=`/items/${file.id}`,previewOnly=width===390;
   await h.api(item+'/shares',owner,{principal:email,role:'viewer'});
+  if(previewOnly)await h.api(item+'/settings',owner,{noDownload:true});
   const options={viewport:{width,height:1000},ignoreHTTPSErrors:true,...(width===390?{isMobile:true,hasTouch:true,userAgent:'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36'}:{})};
   const writer=await browser.newContext(options),reader=await browser.newContext(options);
   try{
@@ -136,31 +164,38 @@ export async function liveCollaboraWordComments(h,owner,browser,{stage}){
    const frame=editor.frameLocator('iframe[name=chest-collabora]'),canvas=frame.locator('#document-container');
    await canvas.waitFor();
    const mobileEdit=frame.locator('#mobile-edit-button');if(await mobileEdit.isVisible())await mobileEdit.click();
-   await canvas.click({position:{x:Math.min(250,width-50),y:200}});
-   const message=`Please confirm the delivery term ${width}.`;
+   const focusDocument=()=>canvas.click({position:{x:Math.min(250,width-50),y:200}});
    const comment=frame.getByText('Comment',{exact:true}).filter({visible:true});
-   if(width===390){
-    await frame.locator('#insertion_mobile_wizard').click();await comment.click();
-    await frame.locator('#input-modal-input').fill(message);await frame.locator('#response-ok').click();
-   }else{
-    await frame.locator('#Review-tab-label').click();await comment.click();
-    await frame.locator('#annotation-modify-textarea-new').fill(message);await frame.locator('#annotation-save-new').click();
+   async function postComment(message){
+    if(width===390){
+     await frame.locator('#insertion_mobile_wizard').click();await comment.click();
+     await frame.locator('#input-modal-input').fill(message);await frame.locator('#response-ok').click();
+    }else{
+     await frame.locator('#Review-tab-label').click();await comment.click();
+     await frame.locator('#annotation-modify-textarea-new').fill(message);await frame.locator('#annotation-save-new').click();
+    }
+    await editor.keyboard.press('Control+s');
    }
-   await editor.keyboard.press('Control+s');
+   const message=`Please confirm the delivery term ${width}.`;
+   await focusDocument();
+   if(width===1440)await editor.keyboard.press('Control+End');
+   await postComment(message);
    await page.bringToFront();
    await expect(threads).toHaveCount(1,{timeout:60000});
    const thread=threads.filter({hasText:message});
    await expect(thread).toContainText(h.vars.OWNER_EMAIL);
    const withComment=await h.api(item,colleague),version=withComment.item.current,original=thread.getByRole('link',{name:'Open original version'});
    assert.equal(withComment.comments[0].version,version);
-   const versionHref=new RegExp(`^/api/chest${item}/(?:bytes|office-preview)/${version}$`);
+   const versionHref=`/api/chest${item}/${previewOnly?'rendered-preview':'office-preview'}/${version}`;
    await expect(original).toHaveAttribute('href',versionHref);
+   assert.equal((await h.raw(versionHref,colleague)).status,200);
+   if(previewOnly)assert.equal((await h.raw(`/api/chest${item}/bytes/${version}?download=true`,colleague)).status,403);
    const threadId=await thread.getAttribute('data-comment');
    await expect(canvas).toBeVisible();
 
    // A real second save changes the document and retains its existing comment.
    await editor.bringToFront();
-   await canvas.click({position:{x:Math.min(250,width-50),y:200}});
+   await focusDocument();
    await editor.keyboard.press('Control+Home');
    await editor.keyboard.type(`Follow-up ${width}. `);
    await editor.keyboard.press('Control+s');
@@ -177,6 +212,16 @@ export async function liveCollaboraWordComments(h,owner,browser,{stage}){
    const parts=unzipSync(new Uint8Array(await bytes.arrayBuffer()));
    assert.ok(strFromU8(parts['word/comments.xml']).includes(message));
    stage(width+' Word comment reached the open file page with its author and version, and the next save created no duplicate');
+   if(width===1440){
+    const earlier='Please confirm the parties to the agreement.';
+    await editor.bringToFront();await focusDocument();await editor.keyboard.press('Control+Home');
+    await postComment(earlier);await page.bringToFront();
+    await expect(threads).toHaveCount(2,{timeout:60000});
+    await expect(original).toHaveAttribute('href',versionHref);
+    const latestView=await h.api(item,colleague);
+    assert.equal(latestView.comments.find(comment=>comment.message===earlier).version,latestView.item.current);
+    stage('1440 inserting a Word comment earlier in the open document preserved the first thread');
+   }
   }finally{await reader.close();await writer.close()}
  }
 }

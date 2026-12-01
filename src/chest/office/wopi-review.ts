@@ -26,6 +26,26 @@ async function same(env:Bindings,a:Uint8Array,b:Uint8Array,extension:string,repo
  if(report&&signatures[0]!==signatures[1]){const left=new Map(JSON.parse(signatures[0]) as [string,unknown][]),right=new Map(JSON.parse(signatures[1]) as [string,unknown][]);const reviewParts=[...new Set([...left.keys(),...right.keys()])].filter(path=>JSON.stringify(left.get(path))!==JSON.stringify(right.get(path)));throw Object.assign(new ChestError('suggest_only',403),{reviewReason:'base_content_changed',reviewParts})}
  return signatures[0]===signatures[1]
 }
+function matchWordComments(before:ReviewRecord[],after:ReviewRecord[],previous:Map<string,ReviewRecord>){
+ const matched=new Map<ReviewRecord,ReviewRecord>(),used=new Set<ReviewRecord>(),remaining=new Map<string,ReviewRecord[]>()
+ const match=(record:ReviewRecord,prior:ReviewRecord)=>{matched.set(record,prior);used.add(prior)}
+ const identity=(record:ReviewRecord)=>JSON.stringify([record.part,record.value])
+ // CODE can reassign package-local IDs when a comment is inserted earlier in the document.
+ // Reserve exact matches with the same ID first, then match unchanged comments that moved.
+ for(const record of after)if(record.word){
+  const prior=previous.get(record.key)
+  if(prior?.word&&prior.value===record.value)match(record,prior)
+ }
+ for(const prior of before)if(prior.word&&!used.has(prior)){
+  const key=identity(prior),records=remaining.get(key)??[]
+  records.push(prior);remaining.set(key,records)
+ }
+ for(const record of after)if(record.word&&!matched.has(record)){
+  const prior=remaining.get(identity(record))?.pop()
+  if(prior)match(record,prior)
+ }
+ return {matched,used}
+}
 export async function validateWopiReview(env:Bindings,source:Uint8Array,content:Uint8Array,current:FileVersion,actor:{email:string;name:string},commenter:boolean){
  const extension=current.filename.split('.').at(-1)!.toLowerCase(),before=reviewRecords(source),after=reviewRecords(content),previous=new Map(before.map(r=>[r.key,r])),allowedAuthors=new Set([actor.email,actor.name])
  let engineRecords:Map<string,ReviewRecord>|undefined
@@ -36,8 +56,15 @@ export async function validateWopiReview(env:Bindings,source:Uint8Array,content:
   engineRecords??=new Map(reviewRecords(await exported(env,source,extension)).map(record=>[record.key,record]))
   return engineRecords.get(record.key)?.value===record.value
  }
- for(const record of after){const prior=previous.get(record.key);if(prior)insist(prior.author===record.author,'author_mismatch',403);if(!allowedAuthors.has(record.author))insist(prior&&await equivalent(prior,record),'author_mismatch',403)}
- const comments=extension==='docx'?after.flatMap(record=>record.wordMessage&&!previous.has(record.key)?[record.wordMessage]:[]):[]
+ const {matched,used}=matchWordComments(before,after,previous),comments:string[]=[]
+ for(const record of after){
+  const sameKey=previous.get(record.key),retained=matched.get(record)
+  const prior=retained??(record.word&&sameKey&&used.has(sameKey)?undefined:sameKey)
+  const own=allowedAuthors.has(record.author)
+  if(prior)insist(prior.author===record.author,'author_mismatch',403)
+  if(!own)insist(prior&&await equivalent(prior,record),'author_mismatch',403)
+  if(extension==='docx'&&own&&record.word?.message&&!retained&&(!prior?.word||prior.word.date&&record.word.date&&prior.word.date!==record.word.date))comments.push(record.word.message)
+ }
  const pending=current.suggestion&&!current.suggestion.decision?current.suggestion:undefined
  if(commenter){
   if(extension==='docx')suggestOnly(trackingEnabled(content)!==false,'tracking_disabled')

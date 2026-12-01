@@ -3,7 +3,7 @@ import { OfficeArchive } from './archive'
 import { attr, elements, parseXml, serializeXml, type Element, type Node } from './xml'
 import { insist } from '../model'
 
-export type ReviewRecord = { key:string; author:string; value:string; kind:'comment'|'ins'|'del'; part:string; id:string; wordMessage?:string }
+export type ReviewRecord = { key:string; author:string; value:string; kind:'comment'|'ins'|'del'; part:string; id:string; word?:{message:string;date:string} }
 const mainNs = /(?:wordprocessingml|spreadsheetml|presentationml)/
 const tracked = new Set(['ins','del','moveFrom','moveTo','rPrChange','pPrChange','tblPrChange','trPrChange','tcPrChange','sectPrChange','numberingChange'])
 export function packageParts(bytes:Uint8Array) {
@@ -12,12 +12,12 @@ export function packageParts(bytes:Uint8Array) {
 }
 const isXml=(path:string)=>/\.(xml|rels)$/i.test(path)
 const nodeName=(node:Element)=>`{${node.namespaceURI??''}}${node.localName}`
-export function canonical(node:Node):string {
+export function canonical(node:Node,omitWordCommentId=false):string {
  if(node.nodeType===3||node.nodeType===4)return node.nodeValue??''
- if(node.nodeType!==1)return Array.from(node.childNodes).map(canonical).join('')
- const e=node as Element,attributes=Array.from(e.attributes).filter(a=>a.namespaceURI!=='http://www.w3.org/2000/xmlns/').map(a=>[`{${a.namespaceURI??''}}${a.localName}`,a.value]).sort(([a],[b])=>a.localeCompare(b))
+ if(node.nodeType!==1)return Array.from(node.childNodes).map(child=>canonical(child)).join('')
+ const e=node as Element,attributes=Array.from(e.attributes).filter(a=>a.namespaceURI!=='http://www.w3.org/2000/xmlns/'&&!(omitWordCommentId&&a.namespaceURI===e.namespaceURI&&a.localName==='id')).map(a=>[`{${a.namespaceURI??''}}${a.localName}`,a.value]).sort(([a],[b])=>a.localeCompare(b))
  const textBearing=['t','delText','instrText'].includes(e.localName??'')||e.getAttributeNS('http://www.w3.org/XML/1998/namespace','space')==='preserve'
- return JSON.stringify([nodeName(e),attributes,Array.from(e.childNodes).filter(n=>n.nodeType===1||n.nodeType===3&&(textBearing||!!n.nodeValue?.trim())||n.nodeType===4).map(canonical)])
+ return JSON.stringify([nodeName(e),attributes,Array.from(e.childNodes).filter(n=>n.nodeType===1||n.nodeType===3&&(textBearing||!!n.nodeValue?.trim())||n.nodeType===4).map(child=>canonical(child))])
 }
 function visit(node:Node,fn:(e:Element)=>void){for(const e of elements(node)){fn(e);visit(e,fn)}}
 function commentMarkerRevision(node:Element){
@@ -52,7 +52,8 @@ export function reviewRecords(bytes:Uint8Array):ReviewRecord[]{
    if((name==='comment'&&/wordprocessingml/.test(ns))||(name==='cm'&&/presentationml/.test(ns))||(name==='comment'&&/spreadsheetml/.test(ns))){
     const id=attr(e,'id')||attr(e,'idx')||attr(e,'ref'),author=/wordprocessingml/.test(ns)?attr(e,'author'):/spreadsheetml/.test(ns)?Array.from(doc.getElementsByTagName('*')).filter(x=>x.localName==='author')[Number(attr(e,'authorId'))]?.textContent??'':Array.from(parseXml(parts['ppt/commentAuthors.xml']??strToU8('<authors/>')).getElementsByTagName('*')).find(x=>x.localName==='cmAuthor'&&attr(x,'id')===attr(e,'authorId'))?.getAttribute('name')??''
     insist(id&&author,'invalid_review_author',403)
-    records.push({key:`${part}#comment:${id}`,id,part,kind:'comment',author,value:canonical(e),...(/wordprocessingml/.test(ns)?{wordMessage:wordCommentMessage(e)}:{})})
+    const root=doc.documentElement,isWordComment=/wordprocessingml/.test(ns)&&e.parentNode===root&&root.namespaceURI===ns&&root.localName==='comments'
+    records.push({key:`${part}#comment:${id}`,id,part,kind:'comment',author,value:canonical(e,isWordComment),...(isWordComment?{word:{message:wordCommentMessage(e),date:attr(e,'date')}}:{})})
    }
   })
  }
