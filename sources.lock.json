@@ -6349,7 +6349,7 @@
       "executable": false
     },
     "tests/chest/organization-link-controls-flow.mjs": {
-      "sha256": "4a68f7e409cda8d5a488c3e2881d6c68ae12bec1988e8862491e203d07e9b4d1",
+      "sha256": "cee92c4116bb30191a706ee0f459bb2f6dc997d6965254060a28f5a2eaf41e14",
       "executable": false
     },
     "tests/chest/owner-cloud-restore.mjs": {
