@@ -138,9 +138,9 @@ after the application health check. With dev identity it then prints
 checkout's dev key in its fragment: opening it signs the browser in through a
 real dev session, and the key is removed from the address bar and kept only as a
 host-only cookie. Treat that line as a credential and open it only on this
-computer. The product name reads **Chest Dev**. `rer dev --as PERSONA` starts as
-one of the seed's personas (`admin` or `member`, real operators at
-`admin@dev.localhost` and so on) or `signed-out`. No email is sent.
+computer. The product name reads **Chest Dev**. Use `/signin` in that browser
+profile to switch to an invited teammate or one of the dev personas such as
+`member@dev.localhost`. [Check a teammate's access](docs/access.md#check-a-teammates-access)
 
 Dev and preview are managed servers. In a terminal the first dev invocation
 stays active while serving; without one, `rer dev` returns once the app is ready

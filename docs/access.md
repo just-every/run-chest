@@ -47,11 +47,14 @@ actual email. Leave their installation role as ordinary staff. Give them a
 **reader** grant on one Library collection. Team-space roles under **Files**
 are separate from Library grants.
 
-For a local check, stop the owner run and use `rer dev --as their@email` with
-the same invited address. Use the private `RER_OPEN` link in a separate
-browser profile. The `member` shortcut creates a development persona, so it
-does not check the invited person's grants. When finished, stop that run and
-use `rer dev` to return to the owner.
+For a local check, open the owner run's private `RER_OPEN` link in a separate
+browser profile on the same computer. In that profile, open `/signin` with the
+app still running and select **Sign in as** for the actual invited teammate.
+The chooser uses the local gate established by the private link. The `member`
+shortcut selects a development persona with a different email and different
+grants. Return to `/signin` to choose the owner again. RER's `--as` command
+can wait for a signed persona entry that this pinned Chest runtime does not
+redeem. Use the sign-in chooser if `--as` stops before announcing `RER_READY`.
 
 Search for a record in the granted collection and open and download its
 original. Search for a control record in a second collection with no grant.

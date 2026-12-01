@@ -27,9 +27,9 @@ Open the `RER_OPEN` link on this computer and finish first-run setup. Treat that
 link as a credential. Create staff from **People & settings**; with outbound
 email configured they follow the emailed invitation and return through **Sign in**.
 Deactivation revokes their sessions; session inspection also supports individual
-revocation. Locally no email is sent: `rer dev --as their@email` opens Chest as
-someone you invited, and `rer dev --as member` as a separately gated development
-persona. Space members, groups, Library access and document types are all set
+revocation. Local invitations suppress mail. In the browser profile opened
+with the private `RER_OPEN` link, visit `/signin` and choose the invited person
+by name. Space members, groups, Library access and document types are all set
 with ordinary forms.
 
 **Files.** Team spaces with viewer, commenter, contributor, content manager and
