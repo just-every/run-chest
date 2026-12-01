@@ -6429,7 +6429,7 @@
       "executable": false
     },
     "tests/chest/restriction-flow.mjs": {
-      "sha256": "02242333eebe1e4c6e859de5a05e90495c48d63d4a4075b41170b62fdfc486d8",
+      "sha256": "dc711a49f74e5733a8d85dba0e0f825c9d00e508ac7deff4476d906c38d0660c",
       "executable": false
     },
     "tests/chest/role-browser-matrix.mjs": {
