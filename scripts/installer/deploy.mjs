@@ -3,26 +3,48 @@ import { join, relative } from 'node:path';
 import { privateDirectory, writePrivateFile } from '@runeditrun/rer/private-files';
 import { ownerDeploy } from '@runeditrun/rer/deploy';
 import { missing, invalid } from '@runeditrun/rer/errors';
+import { validateRerConfig } from '../../src/modules/mail/src/adapters/rer/contract.mjs';
 
 // A hosted Chest's mail is chosen from the environment or --env-file. MAIL_PROVIDER=none turns mail off.
-// SendGrid and Resend need MAIL_FROM (a sender the provider has verified). The key is
-// MAIL_API_KEY, or the provider's own SENDGRID_API_KEY / RESEND_API_KEY. With no MAIL_PROVIDER, the one provider
-// whose key is set is used. deploy.json's own mail values are only what `rer verify` serves locally.
-// Docs: docs/hosting.md (https://run-chest.com/docs/hosting).
-const keys = { sendgrid: 'SENDGRID_API_KEY', resend: 'RESEND_API_KEY' };
+// Chest's sender (src/mail.server.mjs) sends through each provider below; every one needs MAIL_FROM. RER managed mail
+// (MAIL_PROVIDER=rer: the MAIL_FROM, MAIL_RELAY_URL and MAIL_API_KEY a Business's mail.sender gives) sends through the
+// assigned relay. Cloudflare also needs MAIL_ACCOUNT_ID. The key is MAIL_API_KEY, or SendGrid's / Resend's own
+// SENDGRID_API_KEY / RESEND_API_KEY. With no MAIL_PROVIDER, the one provider whose key is set is used. deploy.json's own
+// mail values are only what `rer verify` serves locally. Docs: docs/hosting.md (https://run-chest.com/docs/hosting).
+const providers = {
+  rer: { label: 'RER managed mail' },
+  sendgrid: { label: 'SendGrid', key: 'SENDGRID_API_KEY', prefix: 'SG.' },
+  resend: { label: 'Resend', key: 'RESEND_API_KEY', prefix: 're_' },
+  cloudflare: { label: 'Cloudflare Email Sending' },
+};
+const choices = 'rer, sendgrid, resend or cloudflare';
 const address = /^(?:[^<>]*<)?[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+>?$/;
+const mailLabel = provider => providers[provider].label;
 export function mailSettings(env) {
   const given = env.MAIL_PROVIDER?.trim(), key = env.MAIL_API_KEY?.trim();
-  const configured = Object.keys(keys).filter(name => env[keys[name]]?.trim() || key && (name === 'sendgrid' ? key.startsWith('SG.') : key.startsWith('re_')));
+  const configured = ['sendgrid', 'resend'].filter(name => env[providers[name].key]?.trim() || key?.startsWith(providers[name].prefix));
   const provider = given || (configured.length === 1 ? configured[0] : undefined);
-  if (!provider) throw missing(configured.length ? 'Both SendGrid and Resend keys are set. Choose one with MAIL_PROVIDER=sendgrid or MAIL_PROVIDER=resend. Nothing was deployed.' : 'Hosted Chest signs people in by email. Set MAIL_PROVIDER (sendgrid or resend), MAIL_FROM (a sender address your provider has verified) and that provider\'s API key (SENDGRID_API_KEY or RESEND_API_KEY). See https://run-chest.com/docs/hosting. Nothing was deployed.');
-  if (!keys[provider]) throw invalid(`MAIL_PROVIDER must be sendgrid or resend, not ${provider}. Nothing was deployed.`);
+  if (!provider) throw missing(configured.length ? 'Both SendGrid and Resend keys are set. Choose one with MAIL_PROVIDER=sendgrid or MAIL_PROVIDER=resend. Nothing was deployed.' : `Hosted Chest signs people in by email. Set MAIL_PROVIDER (${choices}), MAIL_FROM and the provider's key: for RER managed mail, the MAIL_FROM, MAIL_RELAY_URL and MAIL_API_KEY your Business's mail.sender gives; otherwise a sender your provider has verified and MAIL_API_KEY (or SENDGRID_API_KEY / RESEND_API_KEY). See https://run-chest.com/docs/hosting. Nothing was deployed.`);
+  if (!Object.hasOwn(providers, provider)) throw invalid(`MAIL_PROVIDER must be ${choices} (or none to turn mail off), not ${provider}. Nothing was deployed.`);
+  const { label, key: own } = providers[provider];
   const from = env.MAIL_FROM?.trim();
-  if (!from) throw missing(`Set MAIL_FROM to the sender address ${provider === 'sendgrid' ? 'SendGrid' : 'Resend'} has verified for you, for example MAIL_FROM=files@example.com. Nothing was deployed.`);
+  if (!from) throw missing(`Set MAIL_FROM to the sender address ${provider === 'rer' ? 'mail.sender gave you' : `${label} has verified for you, for example MAIL_FROM=files@example.com`}. Nothing was deployed.`);
   if (!address.test(from) || /\.(invalid|test|example)>?$/.test(from)) throw invalid(`MAIL_FROM must be a real sender address your provider has verified (name@example.com or "Your Company <name@example.com>"), not ${from}. Nothing was deployed.`);
-  const apiKey = key || env[keys[provider]]?.trim();
-  if (!apiKey) throw missing(`Set ${keys[provider]} (or MAIL_API_KEY) to your ${provider === 'sendgrid' ? 'SendGrid' : 'Resend'} API key. Nothing was deployed.`);
-  return { provider, from, apiKey };
+  const apiKey = key || (own && env[own]?.trim());
+  if (!apiKey) throw missing(`Set ${own ? `${own} (or MAIL_API_KEY)` : 'MAIL_API_KEY'} to your ${label} key. Nothing was deployed.`);
+  const settings = { provider, from, apiKey };
+  if (provider === 'rer') {
+    const relayUrl = env.MAIL_RELAY_URL?.trim();
+    try { validateRerConfig({ relayUrl }); }
+    catch { throw (relayUrl ? invalid : missing)('MAIL_PROVIDER=rer needs MAIL_RELAY_URL: the exact HTTPS relay URL your Business\'s mail.sender gave, without credentials, a query or a fragment. Nothing was deployed.'); }
+    settings.relayUrl = relayUrl;
+  } else if (env.MAIL_RELAY_URL?.trim()) throw invalid(`MAIL_RELAY_URL is RER managed mail's relay; set MAIL_PROVIDER=rer with it, or remove it to send through ${label}. Nothing was deployed.`);
+  if (provider === 'cloudflare') {
+    const accountId = env.MAIL_ACCOUNT_ID?.trim();
+    if (!/^[a-f0-9]{32}$/i.test(accountId ?? '')) throw (accountId ? invalid : missing)('MAIL_PROVIDER=cloudflare needs MAIL_ACCOUNT_ID, the 32-character Cloudflare account ID Email Sending is enabled on. Nothing was deployed.');
+    settings.accountId = accountId;
+  }
+  return settings;
 }
 
 export const deploy = lifecycle => {
@@ -46,9 +68,11 @@ export const deploy = lifecycle => {
       delete declaration.vars.MAIL_FROM;
     } else {
       declaration.vars.MAIL_FROM = mail.from;
+      if (mail.relayUrl) declaration.vars.MAIL_RELAY_URL = mail.relayUrl;
+      if (mail.accountId) declaration.vars.MAIL_ACCOUNT_ID = mail.accountId;
       process.env.MAIL_PROVIDER = mail.provider;
       process.env.MAIL_API_KEY = mail.apiKey;
-      context.store.report(`Mail: ${mail.provider === 'sendgrid' ? 'SendGrid' : 'Resend'}, sending from ${mail.from}.`);
+      context.store.report(`Mail: ${mailLabel(mail.provider)}, sending from ${mail.from}.`);
     }
     const directory = await privateDirectory(root, ['.seed', 'installer']);
     const path = join(directory, 'owner-deploy.json');
