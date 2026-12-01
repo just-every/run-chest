@@ -301,7 +301,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "793bdd116b5a781a89bb07fe5c214eb1a250da650656e4a20c2293d5b7a59ba7",
+      "sha256": "fe029b24476d55ee1a5efb3447f9d2b9607988cf47acb6012734e4dd2d355643",
       "executable": false
     },
     "CLAUDE.md": {
@@ -709,7 +709,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "7941ad935750c192214e5db76d7b3c56ae24377f904a9f0e33a2117aa96a73f6",
+      "sha256": "fa4f23621f5a7f9452e08d08a1a90b297666b977afe48f44bcc012f11efe1ef0",
       "executable": false
     },
     "packaging.json": {
@@ -717,7 +717,7 @@
       "executable": false
     },
     "pnpm-lock.yaml": {
-      "sha256": "b1b3461a321c99a582a22f560ec6267f2e2ffbe7bdb722348361aa432cfe8b9e",
+      "sha256": "2d093aab60d493f5995463fdfafd63ad4f7904ab7c8292ada75f09b30b503895",
       "executable": false
     },
     "public/brand/apple-touch-icon.png": {
@@ -1105,7 +1105,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "e857e2a2b3c827213c322d354464628ab577e74f053fc96e14a1e3b5ba9f6e2b",
+      "sha256": "1995545c518c4087a63ad62fa1516054e08f363b39f90ab8af51e5b8b0e00cea",
       "executable": false
     },
     "rer-project.json": {
@@ -2121,7 +2121,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "9dab99858755b50bcd5571a074115642c2763915359d82525468925a640b43de",
+      "sha256": "2a896d3a85b49a6ab5aa6a0ba69a796092291a67f3f8c0f46fcd0b3a6011274f",
       "executable": false
     },
     "services/collabora/compose.yaml": {
@@ -2149,7 +2149,7 @@
       "executable": false
     },
     "SOURCE.md": {
-      "sha256": "a63e34d10c66bef898e0d095d2a67addd3dae1da17e267f2c542f040c6a7da01",
+      "sha256": "cbb420e103b6380809b0985fca0d6ef985a1d5e5e873f013cdec0b59207f9ee2",
       "executable": false
     },
     "src/auth.server.ts": {
@@ -3933,7 +3933,7 @@
       "executable": false
     },
     "src/modules/agent-door/credentials.ts": {
-      "sha256": "c1d2e915a1a53c3588d62a466c005efb5bfe476aa898b7f50be671c75d7a5c66",
+      "sha256": "3142bda81a5ff37d225970f45b17f605c7461f915fde55f24f7c94521045160f",
       "executable": false
     },
     "src/modules/agent-door/erasure.ts": {
@@ -6309,7 +6309,7 @@
       "executable": false
     },
     "tests/chest/browser-files.mjs": {
-      "sha256": "73ab6a1bd32ce2afed0fa3140c53ca2cfcc90b0f0ea5d2f983c4b3ef867b8b5e",
+      "sha256": "67c6f77bdcb50a2ae93ef79d1f320beb0c47dadcb33d889983db9467d1e6869a",
       "executable": false
     },
     "tests/chest/browser-flow.mjs": {
@@ -6365,7 +6365,7 @@
       "executable": false
     },
     "tests/chest/browser-scan-fields.mjs": {
-      "sha256": "6cf6fb41c8f1210049bed6d10a37b3bb63eecb3957172d0ff22bed166040f3ba",
+      "sha256": "2f2c7ae3e877ff0e3255ab43aca8c673d1f47b813aab007480b239ed15045ceb",
       "executable": false
     },
     "tests/chest/browser-search.mjs": {
@@ -6785,7 +6785,7 @@
       "executable": false
     },
     "tests/chest/upload-resume-flow.mjs": {
-      "sha256": "19f90113b2424698f3a254a754aa8dba6204dfc4aef345f65913ee6620f9a4f2",
+      "sha256": "6fda8900edcd6e2f9bc5bcfa6118081e9ca44ec706383a061e5ff6bad4e07d23",
       "executable": false
     },
     "tests/chest/windows-explorer.mjs": {

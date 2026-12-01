@@ -1,10 +1,10 @@
 {
-  "version": "0.2.4",
+  "version": "0.2.5",
   "date": "2026-12-01",
-  "publicReleaseNotes": "A hosted Chest can send its sign-in mail through Run Edit Run managed mail: rer deploy accepts MAIL_PROVIDER=rer with the MAIL_FROM, MAIL_RELAY_URL and MAIL_API_KEY a Business's mail.sender gives, and Cloudflare Email Sending with MAIL_ACCOUNT_ID. The self-hosted server takes the same settings.\n\nNo database migrations are added in this release.",
+  "publicReleaseNotes": "Chest's Files browser check passes on a busy machine: the resumed 150 MB upload is judged by its progress, tooltips and the reloaded file page are awaited instead of timed. Until a signed policy envelope binds this installation's Business, the agent door refuses Business tokens with 401, as Base does. The command package is pinned to rer 0.2.161.\n\nNo database migrations are added in this release.",
   "extensionPointChanges": [],
   "migrations": [],
   "breaking": false,
-  "agentUpdateInstructions": "Adopt v0.2.4 using the normal rer upgrade and retain existing configuration, customizations and the migration ledger. Apply pending migrations from earlier releases through rer.",
-  "previousVersion": "0.2.3"
+  "agentUpdateInstructions": "Adopt v0.2.5 using the normal rer upgrade and retain existing configuration, customizations and the migration ledger. Apply pending migrations from earlier releases through rer.",
+  "previousVersion": "0.2.4"
 }

@@ -266,7 +266,8 @@ async function journey(width){
     for(const control of await p.ben.locator('button,a,summary').filter({has:p.ben.locator('svg')}).all()){
      if((await control.innerText()).trim()||!await control.isVisible())continue;
      assert.ok(await control.getAttribute('data-tooltip'));await control.focus();await p.ben.getByRole('tooltip').waitFor({state:'visible'});
-     await p.ben.locator('h1').click();await control.hover();await p.ben.waitForTimeout(350);assert.equal(await p.ben.getByRole('tooltip').isVisible(),true);
+     // Leaving the control hides its tooltip; hovering shows it again after its delay, however long a busy machine takes.
+     await p.ben.locator('h1').click();await p.ben.getByRole('tooltip').waitFor({state:'hidden'});await control.hover();await p.ben.getByRole('tooltip').waitFor({state:'visible'});
     }
    }
    await fit(p.ben,`viewer-${kind}${manage?'-manage':''}`,width);
