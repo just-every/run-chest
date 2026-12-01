@@ -1,8 +1,12 @@
 One export holds your whole Chest in one file: team spaces, folders and files,
 every original and version, people, groups, roles and grants, the
-Library's typed fields and review decisions, completed work, trash, the audit
-trail and move-in history. Sign-in sessions, links and
-local passwords are not included.
+Library's document types, typed fields, relationships and review decisions,
+completed work, trash, the audit trail, move-in history and saved sharing policy.
+The local archive excludes sign-in sessions, private setup configuration and
+credentials. New exports keep sharing-link and file-request definitions for
+history, with their original URLs disabled. Keep the exact adapted source
+commit and your private setup information separately. Branding written to `src/branding.json`
+and any edited wording or style files are part of that source commit.
 
 This page is for Chest on your computer. A hosted Chest is backed up with its own
 command; see [Back up a hosted Chest](#back-up-a-hosted-chest) below.
@@ -10,36 +14,60 @@ command; see [Back up a hosted Chest](#back-up-a-hosted-chest) below.
 
 ## Export
 
-Stop Chest, then export into the `exports` folder inside your Chest folder:
+Stop all writers, including dev and preview, then export into the `exports`
+folder inside your Chest folder. Use a new archive filename for each backup.
 
 ```sh
 rer dev --stop
-rer export --output exports/library.rer
+rer preview --stop
+umask 077
+mkdir -p exports
+rer export --output exports/library.rer --json > exports/library.export.jsonl
+git rev-parse HEAD > exports/library.source-commit
+sha256sum exports/library.rer > exports/library.sha256
 ```
 
 Export and restore take time in proportion to your files: on a busy computer,
 about half an hour for each gigabyte (1.2 GB took 29 minutes to export and 37 to
-restore). They print nothing while they work, so leave them running until they
-print `Exported` or `import: complete`. Stop Chest first; it stays stopped
-while they run.
+restore). Wait for exit status 0 and the final result before copying the archive.
+The JSON log has the archive receipt with table counts, original count, content
+and archive hashes, and exclusions. The separate file checksum is for checking
+the copy on disk. On macOS, use `shasum -a 256` in place of `sha256sum`.
 
-The file holds your private originals and records. Keep it somewhere safe, and
-keep a second copy away from this computer.
+The file holds your private originals and records. Keep the archive, receipt,
+commit and checksum together in private storage, with a second copy away from
+this computer. Verify that copy with `sha256sum -c exports/library.sha256`
+from a directory with the same `exports` layout, or `shasum -a 256 -c` on macOS.
+Use [Move in](/docs/move-in) for importing files from another service.
 
 ## Restore into a fresh Chest
 
-Restore only into a Chest with nothing in it, such as a new copy:
+Clone your adapted source and check out the recorded source commit. For an
+unmodified installation, use the upstream repository at the recorded commit.
+Keep the destination empty. `rer dev` can set up a fresh owner on its own, so
+wait until the import has completed before running setup or dev.
 
 ```sh
-git clone https://github.com/just-every/run-chest.git chest-restored
+git clone YOUR_SOURCE_REPOSITORY chest-restored
 cd chest-restored
+git switch --detach SAVED_SOURCE_COMMIT
 rer install
-rer import --input exports/library.rer --yes
+umask 077
+mkdir -p exports
 ```
 
-Copy the archive into the new copy's `exports` folder first. rer reads the whole
-archive and checks every part before it restores anything, and refuses a damaged
-archive or a Chest that already holds data.
+Copy the archive and checksum into the new checkout's `exports` folder as private
+regular files. Verify the copy before running `rer import`.
+
+```sh
+sha256sum -c exports/library.sha256
+rer import --input exports/library.rer --yes --json > exports/library.import.jsonl
+```
+
+RER reads the whole archive and checks every part before it restores anything.
+It refuses a damaged archive or a Chest that already holds data. For an older
+archive, check for later erasures before using it in a recovery. See
+[Source erasures and recovery](https://github.com/just-every/run-chest/blob/main/ARCHIVE.md#source-erasures-and-recovery).
 
 If a restore stops partway (an error, a closed terminal, a restart), run the same
 `rer import` command again in the same copy: it starts over. If it is refused
@@ -48,9 +76,9 @@ the import again. Your archive is never changed by a restore.
 
 ## After a restore
 
-Restored people come back with their grants, but not their sign-ins. Set up the
-owner again with your name (without `--owner-name` Chest calls you "Owner"),
-start Chest and invite your staff again with the same emails:
+Restored people and grants use the original email addresses. Set up the owner
+with the original address, reapply private setup answers where needed and invite
+staff again at their original addresses so they can sign in afresh.
 
 ```sh
 rer setup --owner-email you@example.com --owner-name "Your Name"
@@ -58,6 +86,15 @@ rer dev
 ```
 
 Old sign-in links and sessions do not open the restored Chest.
+For an archive made before exports disabled sharing URLs, keep the recovery
+copy private and revoke any old sharing links and close file requests before
+reopening access. If you still have the source installation, you can upgrade it
+and make a new export instead.
+
+Before returning to work, finish first-run setup and check Library and Files
+counts, search for a known business field or relationship, and download the
+current and earlier originals. Compare their SHA-256 values with the source.
+Check one saved workflow rule and [a teammate's access](/docs/access#check-a-teammates-access).
 
 ## Start over
 

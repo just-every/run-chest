@@ -9,7 +9,7 @@ import {ensurePortabilitySchema,portabilityPlan} from '@runeditrun/rer/internal/
 import {RerError,refuse,missing} from '@runeditrun/rer/errors';
 import {remoteBindings} from './remote-bindings.mjs';
 import {withStateLock} from '@runeditrun/rer/internal/modules/deploy-kit/owner.mjs';
-import {policy,transient} from './policy.mjs';
+import policy,{transient} from './policy.mjs';
 
 // The provider token authorizes this offline restore. No new web endpoint or
 // session authority is introduced. An exact recorded deployment is required.

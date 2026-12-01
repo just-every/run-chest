@@ -48,8 +48,9 @@ export async function overview(env:Bindings,s:Session,url:URL){
  const collections=await list(env,'collection'),groups=await list(env,'group'),schemas=await list<Schema>(env,'schema')
  const principals=[s.operator.email,...groups.filter(g=>g.payload.members.includes(s.operator.email)).map(g=>g.id)]
  const visible=collections.filter(c=>s.operator.role==='owner'||c.payload.grants.some((g:any)=>principals.includes(g.principal)))
+ const uploadCollections=visible.filter(c=>s.operator.role==='owner'||c.payload.grants.some((g:any)=>g.role==='editor'&&principals.includes(g.principal)))
  const diagnosed=filtered.map(row=>({...row,fieldIssues:fieldIssues(schemas.find(schema=>schema.id===row.payload.schema)!.payload,row.payload.fields)}))
- return {me:{email:s.operator.email,name:s.operator.displayName,role:s.operator.role},documents:diagnosed,count:filtered.length,collections:visible,schemas,people:await list<Person>(env,'person'),groups:s.operator.role==='owner'?groups:[],storage:s.operator.role==='owner'?{logicalBytes:await totalStorage(env)}:null}
+ return {me:{email:s.operator.email,name:s.operator.displayName,role:s.operator.role},documents:diagnosed,count:filtered.length,collections:visible,uploadCollections,schemas,people:await list<Person>(env,'person'),groups:s.operator.role==='owner'?groups:[],storage:s.operator.role==='owner'?{logicalBytes:await totalStorage(env)}:null}
 }
 export async function execute(env:Bindings,request:Request,s:Session,method:string,path:string,input:any):Promise<any>{
  return operation(env,s,method,path,()=>dispatch(env,request,s,method,path,input))

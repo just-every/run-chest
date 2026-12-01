@@ -4,7 +4,7 @@ Chest has three roles. Each one includes reading.
 
 | Role | Can |
 | --- | --- |
-| reader | Find, open, preview and download the record. |
+| reader | Find, open, preview and download the record, and comment on versions. |
 | editor | Also upload, submit replacements and change the filing. |
 | reviewer | Also record decisions on versions assigned to them. |
 

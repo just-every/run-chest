@@ -1,9 +1,9 @@
 import {localPortability} from '@runeditrun/rer/portability';
 import {refuse} from '@runeditrun/rer/errors';
-import {policy,transient} from './policy.mjs';
+import {transient} from './policy.mjs';
 
 export function chestPortability() {
- const local=localPortability({database:'foundation',buckets:{originals:'BLOBS'},policy,transient});
+ const local=localPortability({database:'foundation',buckets:{originals:'BLOBS'},policyModule:new URL('./policy.mjs',import.meta.url),transient});
  return {...local,remote:true,
   async export(context) {
    if(context.target!=='remote'){

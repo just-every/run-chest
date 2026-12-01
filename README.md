@@ -88,7 +88,6 @@ Stop serving before export, import, build or verification:
 rer dev --stop
 rer preview --stop
 rer export --output exports/library.rer
-rer import --input exports/library.rer --yes
 rer verify
 rer build
 rer preview
@@ -97,11 +96,13 @@ rer describe
 rer check --profile first-party
 ```
 
-Import requires an empty destination. Full local archives include originals,
+Follow [Backup and restore](docs/backup-and-restore) to import into an empty
+destination at the recorded source revision. Full local archives include originals,
 all versions, metadata, portable people/groups/roles/grants, responsibilities,
 review decisions, evidence, trash, audit and import custody. Authentication
-sessions, links, development credentials and provider secrets are
-excluded. Run setup after restore to create new local credentials, then invite
+sessions, development credentials and provider secrets are excluded. New exports
+keep sharing and request definitions with their URLs disabled.
+Run setup after restore to create new local credentials, then invite
 staff again using the same portable email identities. Old credentials cannot
 open the restored installation. Keep archives under `exports/`, outside served
 assets; export refuses public directories and builds refuse archived public data.
@@ -111,6 +112,8 @@ If you are adapting Chest for a business, keep the business changes in your
 own commits and rehearse upgrades on a restored copy. See
 [Upgrade an adapted Chest](docs/upgrading.md) and
 [Check a teammate's access](docs/access.md#check-a-teammates-access).
+The [Brightpath Physio example](examples/brightpath-physio/README.md) walks
+through branding, clinic categories, named sharing and staff access.
 
 `rer reset --yes` removes local data and settings; review its inventory and export
 first if data should survive. Setup reruns preserve saved identity, private

@@ -1,0 +1,72 @@
+--- a/src/identity.ts
++++ b/src/identity.ts
+@@ -3,7 +3,7 @@
+
+ export const identity: EditionIdentity = {
+   product: 'Chest', deployment: branding.name,
+-  purpose: '{deployment}’s approved business records, with accountable review and controlled access.',
++  purpose: 'Welcome to {deployment}. Sign in to open approved clinic documents and equipment safety records.',
+   tagline: 'Chest stores, syncs and shares your team’s files, reads every scan, and quietly files what arrives. 100% free, open source alternative to Google Drive, Dropbox and Box.',
+   signInPath: '/signin', runSite: 'https://run-chest.com', installedHome: 'lobby',
+   accentColor: branding.primaryColor, theme: '/rer-theme.css', fonts: '/fonts/fonts.css', mark: '/brand/mark.svg', band: '/brand/band.svg',
+--- a/src/base/lobby.ts
++++ b/src/base/lobby.ts
+@@ -6,7 +6,7 @@
+ // offers Sign in otherwise; before the owner's claim it is Finish setup. It
+ // reveals no account details and works without JavaScript. Visual authority: the 12ui Lobby.
+ // This file is copied unchanged to src/base by both maintained exporters.
+-import { checkIdentity, type EditionIdentity } from './identity'
++import { checkIdentity, deploymentLine, type EditionIdentity } from './identity'
+ import { admitted, baseOwnerClaim, setupState, type ClaimRead, type SetupState } from './setup-state'
+ import { ink } from './theme-frame'
+
+@@ -48,7 +48,7 @@
+ export function lobbyHtml(identity: EditionIdentity, state: SetupState, loginHint?: string, local = false, signedIn = false): string {
+   checkIdentity(identity)
+   const claimed = state === 'claimed', product = escape(identity.product)
+-  const line = claimed ? signedIn ? 'You’re signed in. Continue to your workspace.' : 'The owner is set up. Sign in to continue.' : `This ${product} is waiting for its owner.`
++  const line = claimed ? signedIn ? 'You’re signed in. Continue to your workspace.' : escape(deploymentLine(identity)) : `This ${product} is waiting for its owner.`
+   const action = claimed ? signedIn ? `<a class="btn" href="/app">Open app${ARROW}</a>` : `<a class="btn" href="${escape(identity.signInPath)}${loginHint ? `?login_hint=${encodeURIComponent(loginHint)}` : ''}">Sign in${ARROW}</a>` : `<a class="btn" href="/setup">Finish setup${ARROW}</a>`
+   const ownerHelp = claimed && local && !signedIn ? '<p class="credit">Choose a local persona on the sign-in page, or run <code>rer dev --as owner</code> from the project folder.</p>' : ''
+   const credit = claimed
+@@ -58,7 +58,7 @@
+   const art = identity.band ? `<div class="door-art" aria-hidden="true"><img src="${escape(identity.band)}" alt=""></div>` : ''
+   return `<!doctype html><html lang="en" data-state="${state}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title>`
+     + `${iconHead}${identity.fonts ? `<link rel="stylesheet" href="${escape(identity.fonts)}">` : ''}<link rel="stylesheet" href="${escape(identity.theme)}"><style>${accentStyle(identity)}${STYLE}</style></head>`
+-    + `<body><main class="door">${art}<section class="door-card"><h1><a class="lockup" href="/"><img class="mark" src="${escape(identity.mark)}" alt=""><span class="word" data-rer-name>${product}</span></a></h1>`
++    + `<body><main class="door">${art}<section class="door-card"><h1><a class="lockup" href="/"><img class="mark" src="${escape(identity.mark)}" alt=""><span class="word" data-rer-name>${escape(identity.deployment)}</span></a></h1>`
+     + `<p class="line">${line}</p>${action}${ownerHelp}${credit}</section></main></body></html>`
+ }
+
+--- a/public/rer-theme.css
++++ b/public/rer-theme.css
+@@ -79,10 +79,10 @@
+   /* A control edge needs 3:1 on the white surface: --chest-site-line #e7e8f2 is 1.22:1, so the border is
+      the nearest colour that passes, not a copy. */
+   --rer-border: #94949f;
+-  --rer-focus: #5a2ce8;
++  --rer-focus: #164e63;
+   --rer-link: #0b0b12;
+   --rer-radius: 14px;
+-  --rer-accent: #0b0b12;
++  --rer-accent: #164e63;
+   --rer-accent-text: #ffffff;
+   --rer-logo: url('/brand/mark.svg');
+ }
+--- a/public/fonts/fonts.css
++++ b/public/fonts/fonts.css
+@@ -19,10 +19,10 @@
+   --chest-line-strong: #d3d6e2;
+   --chest-hover: #f5f6fb;
+   --chest-selected: #eeefff;
+-  --chest-action: #5035ff;
+-  --chest-action-hover: #4a2ee6;
+-  --chest-action-soft: #efecff;
+-  --chest-action-ink: #321bff;
++  --chest-action: #164e63;
++  --chest-action-hover: #0e3e50;
++  --chest-action-soft: #ecf7fa;
++  --chest-action-ink: #164e63;
+   --chest-chevron: #4b5064;
+   --chest-ok: #009b59;
+   --chest-ok-soft: #d4f6df;

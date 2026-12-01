@@ -1,6 +1,5 @@
-Keep three things together for each release you operate: the exact commit of your
-adapted source, a private Chest archive, and the setup answers and provider
-settings that you need to recreate the installation. The archive carries
+Keep the exact adapted source commit, a private Chest archive, and your setup
+answers and provider settings for each release you operate. The archive carries
 records and policies saved in Chest. Source edits, including `src/branding.json`
 and changes to installed-page wording, travel through Git. Store secrets in
 your private configuration store.
@@ -12,7 +11,7 @@ your private configuration store.
    Keep the running checkout at that commit until the rehearsal is accepted.
 2. In a separate clone of your adapted source, start a rehearsal branch at the
    commit you recorded. Add Chest as the `upstream` remote if needed, then fetch
-   the release you intend to adopt. This example uses `v0.2.4`:
+   the release you intend to adopt. Substitute your target tag for `v0.2.4`.
 
    ```sh
    git remote add upstream https://github.com/just-every/run-chest.git
@@ -25,7 +24,7 @@ your private configuration store.
    release's source changes and the business's intended settings. If setup has
    modified tracked `src/branding.json`, compare it with your saved answers.
    Preserve released migrations and their checksums. Resolve input files
-   first, then regenerate derived files such as `sources.lock.json` with
+   first and stage new source files, then regenerate `sources.lock.json` with
    `node scripts/edition-authoring/cli.mjs lock` and check them with the same
    CLI's `check` command. For changes to `CONTRACT.md`, run
    `node src/base/contract-docs.mjs write` and `check` before regenerating the

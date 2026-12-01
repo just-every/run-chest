@@ -9,7 +9,7 @@ In the library, press **Upload a document** and fill in the form:
 | Responsible owner | The person accountable for the record. |
 | Reviewer | The person who approves its versions. |
 | Business relationship | None, Supplier, Customer or Project. |
-| Relationship name | The supplier, customer or project, such as *Kestrel Freight*. |
+| Relationship name | The supplier, customer or project, such as *Kestrel Freight*. Use a consistent Project name to categorise records by site or programme. The Library displays and searches it, and the full installation export preserves it. |
 | Next review | Optional date it should be reviewed. |
 | Expiry | Optional date it expires. |
 | Document type | What it is. Choosing a type opens its own fields (text, number, date or Yes/No), each marked *required* or *optional*. |

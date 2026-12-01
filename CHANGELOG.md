@@ -73,7 +73,7 @@ rer run hosted-backup --environment production --env-file chest.env
 
 `rer export` saves only the copy on your computer and refuses a hosted address. [Back up and restore](docs/backup-and-restore.md) and [Host Chest on Cloudflare](docs/hosting.md) show how to restore either into a fresh copy.
 
-**Upgrading from 0.1.0 or from `main`:** back up as above, then in the same checkout `git pull`, `rer install` and `rer dev` (on your computer) or `rer deploy --environment production --env-file chest.env` (hosted). Migrations apply forward only and only add tables; a 0.1.0 copy upgraded this way kept every earlier row and original unchanged in the release check.
+Back up before upgrading from 0.1.0 or from `main`. An unmodified checkout can then run `git pull --ff-only`, `rer install` and `rer dev` (on your computer) or `rer deploy --environment production --env-file chest.env` (hosted). If your checkout has business changes, follow the guide to merge and rehearse the upgrade. Migrations apply forward and only add tables. A 0.1.0 copy upgraded this way kept every earlier row and original in the release check. [Upgrade an adapted Chest](docs/upgrading.md)
 
 ### Migrations
 
