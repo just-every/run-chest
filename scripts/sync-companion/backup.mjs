@@ -26,7 +26,7 @@ function validatePaths(entries) {
     const parts = safeRelative(entry.path);
     for (const part of parts) backupName(part);
     const path = entry.path.normalize('NFC').toLowerCase();
-    if (parts[0].toLowerCase() === '.chest-sync' || paths.has(path)) throw new SyncError('backup_path_collision');
+    if (parts.some(part => part.toLowerCase() === '.chest-sync') || paths.has(path)) throw new SyncError('backup_path_collision');
     paths.add(path);
   }
 }

@@ -97,8 +97,8 @@ defaults to the local folder's name. Use `--name NAME` on every run if you choos
 a different name. Each command runs once. Repeat it to upload new files and
 create versions for edits. Local deletions of previously backed-up items go
 to Chest's **Trash**, where they can be restored. Keep the private `.chest-sync`
-state in the source folder so each run tracks the same items. The local path
-stays on the computer.
+state in the source folder so each run tracks the same items. Companion state,
+including the local path, stays on the computer even inside nested folders.
 
 **Sync devices** shows each backup's last successful run, a link to its folder,
 and an ID for restoring it. On a replacement computer, sign in to the same

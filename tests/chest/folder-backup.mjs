@@ -11,7 +11,7 @@ const sha = bytes => createHash('sha256').update(bytes).digest('hex');
 async function treeHashes(root, dir = '') {
  const entries = [];
  for (const entry of await readdir(join(root, dir), { withFileTypes: true })) {
-  if (!dir && entry.name === '.chest-sync') continue;
+  if (entry.isDirectory() && entry.name === '.chest-sync') continue;
   const path = dir ? `${dir}/${entry.name}` : entry.name;
   if (entry.isDirectory()) entries.push([path, 'folder'], ...await treeHashes(root, path));
   else entries.push([path, sha(await readFile(join(root, path)))]);
@@ -33,6 +33,8 @@ export async function folderBackupFlow() {
   const source = await device(member, 'Source laptop'), target = await device(member, 'Replacement laptop'), other = await device(owner, 'Other account');
   const root = join(h.directory, 'Documents'), destination = join(h.directory, 'restored');
   await mkdir(join(root, 'projects', 'empty'), { recursive: true });
+  await mkdir(join(root, 'projects', '.chest-sync'));
+  await writeFile(join(root, 'projects', '.chest-sync', 'state.json'), JSON.stringify({ root: join(root, 'projects') }));
   await mkdir(join(root, 'obsolete'));
   const first = 'original text', second = 'edited text', deleted = 'recover me';
   const workingFile = join(root, 'projects', 'plan.txt');
@@ -44,7 +46,7 @@ export async function folderBackupFlow() {
   let failAfterUpload = false;
   const fetch = async (url, init) => {
    const { pathname, search } = new URL(url);
-   assert.ok(init.method || !pathname.endsWith('/content'), 'upload-only backup must never hydrate local data');
+   assert.ok((init.method ?? 'GET') !== 'GET' || !pathname.endsWith('/content'), 'upload-only backup must never hydrate local data');
    const response = await h.fetch(pathname + search, init);
    if (failAfterUpload && init.method === 'PUT' && response.ok) {
     failAfterUpload = false;
@@ -82,7 +84,9 @@ export async function folderBackupFlow() {
   const trashedFile = children.find(item => item.name === 'deleted.txt').id;
   const trashedFolder = children.find(item => item.name === 'obsolete').id;
   const projects = children.find(item => item.name === 'projects').id;
-  const plan = (await h.api(`/items/${projects}`, member)).children.find(item => item.name === 'plan.txt').id;
+  const projectItems = (await h.api(`/items/${projects}`, member)).children;
+  assert.ok(!projectItems.some(item => item.name === '.chest-sync'), 'nested companion state stays local');
+  const plan = projectItems.find(item => item.name === 'plan.txt').id;
   await writeFile(workingFile, second);
   await rm(join(root, 'deleted.txt'));
   await rm(join(root, 'obsolete'), { recursive: true });

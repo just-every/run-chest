@@ -85,7 +85,9 @@ export async function openDisk(rootPath, { create = true } = {}) {
     async function walk(relative = '') {
       const location = relative ? await path(relative) : await checkRoot();
       for (const entry of await fs.readdir(location, { withFileTypes: true })) {
-        if (!relative && entry.name === '.chest-sync') continue;
+        // A selected parent can contain another companion root. Its private
+        // queue and source path must stay out of this backup too.
+        if (entry.isDirectory() && entry.name === '.chest-sync') continue;
         const name = relative ? relative + '/' + entry.name : entry.name;
         safeRelative(name);
         if (entry.isDirectory()) {

@@ -397,7 +397,7 @@
       "executable": false
     },
     "docs/sync-repair.md": {
-      "sha256": "47aa5dc4f430e5d43ec089f73af0862326a716a3bb0abd221e8c1fa81a10821a",
+      "sha256": "dbcc20d8cc523de0f704196e94f49eafe259ab395e277bc8da654dbeb7c64017",
       "executable": false
     },
     "docs/trash-and-audit.md": {
@@ -1893,7 +1893,7 @@
       "executable": false
     },
     "scripts/sync-companion/backup.mjs": {
-      "sha256": "14623a0e646783ff8db04b401324c7c6e04dc71cd837e685c15c039853f6395b",
+      "sha256": "80d25f4869d1e4b67153c4f7900cb5533419c1d85f1fead1041893690daba7d7",
       "executable": false
     },
     "scripts/sync-companion/cli.mjs": {
@@ -1901,7 +1901,7 @@
       "executable": false
     },
     "scripts/sync-companion/disk.mjs": {
-      "sha256": "5acbcd9383b616156fd3fc5196369123a0f1af83d97cb6d51175d9ce4bcb1a66",
+      "sha256": "3b7c041536b21f0c829cf2afed3246db826dc26de16cdf42a6e0aebfbb1cf6fc",
       "executable": false
     },
     "scripts/sync-companion/enumeration.mjs": {
@@ -6233,7 +6233,7 @@
       "executable": false
     },
     "tests/chest/folder-backup.mjs": {
-      "sha256": "3e09612cf261cdcdb73476a47c50282d08d66e56c045b4421d3d2c51f76ff03f",
+      "sha256": "3049b222dfdac55fa748dc3c68912a708b4fc1932b02ab5e724f5b2b571ef42e",
       "executable": false
     },
     "tests/chest/governance.mjs": {
