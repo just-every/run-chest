@@ -40,7 +40,8 @@ export async function mergeView(env: Bindings, s: Session, w: Who, item: Row<Ite
   versions.push(...source.payload.versions.map(v => ({ ...v, sourceItem: source.id })))
   merges.push(mergeBrief(s, receipt, ctx, duplicate))
  }
- return { versions: versions.sort((a, b) => b.at.localeCompare(a.at) || a.id.localeCompare(b.id)), mergedInto, merges }
+ // Versions in one publication share an arrival time. Stable sorting keeps their stored order newest first.
+ return { versions: versions.reverse().sort((a, b) => b.at.localeCompare(a.at)), mergedInto, merges }
 }
 // An alias disappears from ordinary listings only for a person who can also open its canonical file. A person
 // with source-only rights retains the original entry and learns nothing about the canonical file's identity.

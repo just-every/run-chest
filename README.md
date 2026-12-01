@@ -70,9 +70,11 @@ active content.
 
 **Move in** brings a folder from your computer, or the `.zip` downloads from
 Google Takeout (Drive), Dropbox and Box, into any space or folder with their
-folder tree, through the same checked, resumable upload as any file; running it
-again skips what arrived. Sharing, shared links, comments and earlier versions
-from those services are not carried over yet. Steps for each service:
+folder tree, through the same checked, resumable upload as any file. Running it
+again skips what arrived. For Dropbox history and sharing, the owner can review
+a local bundle of original revisions, map its recipients to active Chest
+accounts, and import into **My files** with named grants and replacement links
+under Chest's sharing policy. See the download steps and bundle format in
 [docs/move-in.md](docs/move-in.md).
 
 For the Library, [ARCHIVE.md](ARCHIVE.md) describes the supported owner-created archive. Preview

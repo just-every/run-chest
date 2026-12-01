@@ -1,6 +1,7 @@
 import { meterOriginal } from '../administration/egress'
 import { compareVersions, comparisonPreview } from './compare'
 import { previewCommentImport, applyCommentImport } from './comment-import'
+import { previewDropbox, applyDropbox } from './dropbox-movein'
 import { assignedComments } from './comments'
 import { archivePreview } from './archive-preview'
 import { renderedPreview } from './restricted-preview'
@@ -51,7 +52,7 @@ import { begin, cancel, complete, receive, status, unfinished } from './uploads'
 import type { AccessRequest } from './model'
 // /api/chest routes for everyday files. Every route reads the person's current groups and links first; the UI's form
 // posts reach the same functions through execute().
-const roots = new Set(['tasks', 'quota-policy', 'transfers', 'space-policy', 'space-requests', 'link-repairs', 'new-files', 'templates', 'creation-settings', 'link-policy', 'uploads', 'rewind', 'ownership', 'files', 'spaces', 'items', 'trash', 'shared', 'requests', 'notices', 'links', 'public-links', 'file-requests', 'devices', 'policy', 'search', 'signatures'])
+const roots = new Set(['tasks', 'quota-policy', 'transfers', 'space-policy', 'space-requests', 'link-repairs', 'new-files', 'templates', 'creation-settings', 'link-policy', 'uploads', 'move-in', 'rewind', 'ownership', 'files', 'spaces', 'items', 'trash', 'shared', 'requests', 'notices', 'links', 'public-links', 'file-requests', 'devices', 'policy', 'search', 'signatures'])
 export async function filesExecute(env: Bindings, request: Request, s: Session, method: string, parts: string[], input: any, url: URL): Promise<unknown> {
  if(parts[0]==='guest-policy')return method==='GET'?guestPolicy(env):saveGuestPolicy(env,s,input)
  const content=await contentExecute(env,s,method,parts,input);if(content!==undefined)return content
@@ -62,6 +63,10 @@ export async function filesExecute(env: Bindings, request: Request, s: Session, 
  if (!roots.has(parts[0])) return undefined
  if(parts[0]==='link-repairs')return linkRepairsExecute(env,s,method,parts,input)
  const w = await who(env, s), [head, key, sub, version, verb] = parts, get = method === 'GET', post = method === 'POST'
+ if (head === 'move-in' && key === 'dropbox' && post && !version) {
+  if (sub === 'preview') return previewDropbox(env, s, w, input)
+  if (sub === 'apply') return applyDropbox(env, s, w, input)
+ }
  if(head==='signatures')return signaturesExecute(env,request,s,w,method,parts,input,url)
  if(head==='quota-policy'&&!key&&(get||post))return get?quotaPolicyView(env,s):saveQuotaPolicy(env,s,input)
  if (head === 'space-policy' && !key && (get || post)) return get ? spacePolicyView(env, s) : saveSpacePolicy(env, s, input)

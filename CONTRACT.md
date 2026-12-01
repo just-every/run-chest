@@ -2232,6 +2232,8 @@ Proof Chest cannot produce in its own repository. Each row is visible on the /co
 
 The owner-approved page-s1 homepage (the hero, then one supplier's folder from the move-in on Sat, Sep 26 to the renewal, then the closing; `src/site/landing/`) maps every capability claim to the clauses that promise it. The page's one limit ("Not in Chest yet.") states what the contract leaves out and is not a claim.
 
+The table preserves the original claim text as the contract baseline. The current Move in section shows an example local Dropbox history bundle. MIGRATE-003 records the delivered scope and remaining gaps.
+
 | # | Section | Claim | Clauses |
 | --- | --- | --- | --- |
 | 1 | Hero | "Chest stores … your team's files" | SPACE-001, CHEST-03 |
@@ -2417,7 +2419,7 @@ ADMIN-006 runtime source is judged from commit 9d951ccdecac60aea1be5f560119bf2cd
 | `MIGRATE-010` | Vault holds and externally owned files | target | missing |  | No delivered workflow. |
 | `MIGRATE-011` | Drive comments, action items and suggestions | target | missing |  | No delivered workflow. |
 | `MIGRATE-012` | Open review work moves as live state | target | missing |  | Migrated open review work does not exist. |
-| `MIGRATE-003` | Dropbox Business | target | partial | `tests/chest/browser-files.mjs` | Dropbox zip and synced-folder import with the tree exists; a direct connection, team folders, permissions, links, versions and delta do not. A live team run is R-14. |
+| `MIGRATE-003` | Dropbox Business | target | partial | `tests/chest/browser-files.mjs` | Dropbox zip and synced-folder import keep the tree. The owner can preview checked revision hashes and account mappings for a local history bundle, then import revisions, approved file grants and named replacement links. The bundle supports a defined manifest format. Official-schema reconciliation, direct connection, team-folder membership, deleted and missing-file history, comments, delta and live R-14 evidence remain open. |
 | `MIGRATE-004` | Box | target | partial | `tests/chest/browser-files.mjs` | Box zip and Box Drive folder import with the tree exists; a direct connection, collaborations, links, versions, metadata and delta do not. A live Box run is R-15. |
 | `MIGRATE-005` | OneDrive and SharePoint | target | missing |  | No delivered workflow. A live tenant run is R-13. |
 | `MIGRATE-006` | File shares and Nextcloud | target | missing |  | No delivered workflow. |
