@@ -3,7 +3,7 @@ import type { Item } from '../files/model'
 import { attempt } from '../audit/journal'
 import { waitUntil } from 'cloudflare:workers'
 import type { Bindings } from '../../auth.server'
-import { now, type Document, type Schema } from '../model'
+import { insist, now, type Document, type Schema } from '../model'
 import { maybe } from '../files/repo'
 import { isRtf, rtfText, RtfProblem, RTF_PARSER } from './rtf'
 import { heic } from './heic'
@@ -14,7 +14,7 @@ import { readFields, ReaderError, transcribe, type Proposal, type ReaderConfig, 
 import { readerState } from './settings'
 import { reserveScan } from './scan-policy'
 import { tiff, tiffPages, TiffProblem } from './tiff'
-import { SPEECH_BYTES, SPEECH_PARSER, SPEECH_TYPES, speechEndpoint, speechMatch, speechRequest, speechType, type Speech, type SpeechMatch } from './speech'
+import { eraseSpeech, SPEECH_BYTES, SPEECH_PARSER, SPEECH_TYPES, speechEndpoint, speechMatch, speechRequest, speechType, type Speech, type SpeechMatch } from './speech'
 // Reading runs in the background, one small unit at a time: open a file and read its PDF text layer, then read one
 // scanned page or photo with the AI model, then the next. Each unit saves its progress, so a page that is interrupted
 // (a Worker stopped, a provider timeout) is picked up again by the next unit; uploads never wait for any of it.
@@ -27,7 +27,7 @@ export type Page = { n: number; source: 'text' | 'scan' | 'photo'; state: 'done'
 export type ExtractState = 'queued' | 'reading' | 'done' | 'partial' | 'failed' | 'unsupported' | 'needs_key' | 'unavailable'
 // The record's ID is `extract:<SHA-256>`: identical bytes are read once. The payload never repeats the hash, so it
 // never counts as a reference to the original when a file is erased.
-export type Extraction = { mediaType: string; size: number; state: ExtractState; format?: string; speech?: Speech; searchText?: string; parser?: string; errorAt?: number | null; pages: Page[]; text: string; truncatedAt: number | null; model: string | null; problem: string | null; lease: string | null; usage: { input: number; output: number }; createdAt: string; updatedAt: string }
+export type Extraction = { mediaType: string; size: number; state: ExtractState; format?: string; speech?: Speech; speechSubmitted?: boolean; searchText?: string; parser?: string; errorAt?: number | null; pages: Page[]; text: string; truncatedAt: number | null; model: string | null; problem: string | null; lease: string | null; usage: { input: number; output: number }; createdAt: string; updatedAt: string }
 export type ReadingState = 'waiting' | 'reading' | 'done' | 'failed' | 'not_scan' | 'no_fields' | 'needs_key' | 'unavailable'
 export type Decision = { status: 'accepted' | 'corrected' | 'rejected'; value: unknown; by: string; at: string }
 export type Reading = { schema?: string; schemaRevision?: string; unchanged?: number; document: string; version: string; checksum: string; state: ReadingState; proposals: (Proposal & { decision?: Decision })[]; model: string | null; problem: string | null; lease: string | null; attempts: number; usage: { input: number; output: number }; createdAt: string; updatedAt: string }
@@ -98,6 +98,14 @@ async function transcribeRecording(env: Bindings, row: Row<Extraction>, mediaTyp
  if (result.state === 'missing') {
   const blob = await env.BLOBS.get(`sha256/${checksum}`)
   if (!blob || blob.size !== x.size) { await blob?.body.cancel(); return stop('failed', 'The original could not be found in storage.') }
+  // Record runner custody before sending bytes so erasure can require confirmation
+  // even if the Worker stops before saving a transcript.
+  if (!x.speechSubmitted) {
+   x.speechSubmitted = true
+   const submitted = await save(env, row, x)
+   if (!submitted) { await blob.body.cancel(); return }
+   row = submitted
+  }
   result = await speechRequest(env, endpoint, checksum, mediaType, blob)
  }
  switch (result.state) {
@@ -315,6 +323,8 @@ export async function pageImageOf(env: Bindings, checksum: string, n: number): P
 // Erasing an original also erases what was read from it.
 export async function eraseReading(env: Bindings, checksum: string) {
  const x = await extraction(env, checksum)
+ if (x?.payload.speechSubmitted || x?.payload.speech || x?.payload.parser === SPEECH_PARSER && x.payload.state === 'reading')
+  insist(await eraseSpeech(env, checksum), 'transcript_delete_unconfirmed', 503)
  for (const p of x?.payload.pages ?? []) if (p.image) await env.BLOBS.delete(copyKey(checksum, p.n))
  await env.DB.prepare("DELETE FROM chest_records WHERE (id=? AND kind='extract') OR (kind='reading' AND json_extract(payload,'$.checksum')=?) OR (kind='scan-allowance' AND id=?)").bind(extractId(checksum), checksum, `scan-allowance:${checksum}`).run()
 }

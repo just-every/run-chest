@@ -369,7 +369,7 @@
       "executable": false
     },
     "docs/search.md": {
-      "sha256": "5702de0cd3988a0e8e6cf605f8189376c8ff503086cfdd3490950dc60b25469f",
+      "sha256": "f876cb0f4f84090c18073fd504e8373b1b9dadcb1ddf9cd5a63a5839ee09b53c",
       "executable": false
     },
     "docs/security.md": {
@@ -1981,7 +1981,7 @@
       "executable": false
     },
     "services/transcription/server.py": {
-      "sha256": "2c61cad8e78c97f67e8e752415c674ef3c379ab486ae13ed2c0b0d38f42e7a45",
+      "sha256": "e1cfaea8d98c8981804c51ae57ce817aa1c646f1e80d912103de7ed13cdd36e9",
       "executable": false
     },
     "SOURCE.md": {
@@ -3217,7 +3217,7 @@
       "executable": false
     },
     "src/chest/read/jobs.ts": {
-      "sha256": "d36b78581a1f3ba292dba1d3ee20160d435f56838fa2b30705302ab87a046de3",
+      "sha256": "dc1665132d27b0b722973a550745a2aad37c9e1753e7c456292b93b46f03e3fa",
       "executable": false
     },
     "src/chest/read/office.ts": {
@@ -3257,7 +3257,7 @@
       "executable": false
     },
     "src/chest/read/speech.ts": {
-      "sha256": "3a85cf89761cf1f271122d438e12c87ff9d4b249e779b513506962dfeb45410b",
+      "sha256": "262fc056c20c1549a5f3f9e19c194f934c4769499a813c1a48a65fb7ef382a05",
       "executable": false
     },
     "src/chest/read/tiff.ts": {
@@ -6517,7 +6517,7 @@
       "executable": false
     },
     "tests/chest/transcripts.mjs": {
-      "sha256": "bfde8c29e209bcf28f6c1d2777e321a9440d479da4b454e985acaca3918bfe23",
+      "sha256": "76d9d257d162b9f83341694e9a63a86dac548e5006d92d082d849b43032f92a1",
       "executable": false
     },
     "tests/chest/transfer-large-flow.mjs": {

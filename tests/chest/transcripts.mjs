@@ -32,11 +32,6 @@ try {
   'content-type': 'application/x-www-form-urlencoded',
  }, body: new URLSearchParams(data) });
  assert.equal((await form('/setup', owner, { confirm: 'yes' })).status, 303);
- const policy = await h.fetch('/agents/api/policy', { method: 'PUT', headers: { cookie: owner, origin: h.origin, 'content-type': 'application/json' },
-  body: JSON.stringify({ document: { schema: 'rer-agent-policy/1', catalogue: 'rer-agent-classes/1',
-   rules: [{ id: 'all', class: '*', do: 'autonomous' }], spend: { none: true } } }),
- });
- assert.equal(policy.status, 200);
  await h.api('/people', owner, { action: 'invite', email, name: 'Dana Flores' });
  const dana = await h.signIn(email, true);
  const team = await h.api('/spaces', owner, { name: 'Meeting archive' });
@@ -83,10 +78,7 @@ try {
  const upload = async (name, bytes, parent) => h.api('/items', owner, {
   space: team.id, parent, name, base64: bytes.toString('base64'),
  });
- const client = (await h.api('/integrations/clients', owner, {
-  name: 'Recording search', redirects: ['https://client.example.test/callback'], actions: ['search', 'download'],
- })).client;
- async function scopedToken(folder, scope) {
+ async function scopedToken(client, folder, scope) {
   const redirect_uri = 'https://client.example.test/callback', code_verifier = randomBytes(32).toString('base64url');
   const params = new URLSearchParams({
    client_id: client.id, redirect_uri, response_type: 'code', state: randomBytes(32).toString('base64url'),
@@ -131,14 +123,49 @@ try {
  };
 
  const scopedFolder = await h.api('/items', owner, { space: team.id, type: 'folder', name: 'Recordings' });
- const scoped = await scopedToken(scopedFolder, 'search download');
- const searchOnly = await scopedToken(scopedFolder, 'search');
  const english = await upload('Capture 01.bin', await encode('en', 'mp4'), scopedFolder.id);
  const spanish = await upload('Capture 02.bin', await encode('es', 'wav'));
  await settled(english);
  await settled(spanish);
  await check(english, 'en', 'videos');
  await check(spanish, 'es', 'audio');
+
+ // Check both the searchable derivative and the runner's transient receipt.
+ const erased = await upload('Scratch recording.wav', await encode('en', 'wav'));
+ await settled(erased);
+ const erasedChecksum = erased.payload.versions[0].checksum;
+ const runnerResult = () => fetch(local + '/transcriptions/' + erasedChecksum, {
+  headers: { authorization: `Bearer ${token}` },
+ });
+ const cached = await runnerResult();
+ assert.equal(cached.status, 200);
+ await cached.body.cancel();
+ await h.stop();
+ delete h.vars.CHEST_SPEECH_URL;
+ await h.start({ directOutbound: true });
+ await h.api(`/items/${erased.id}/trash`, owner, {});
+ const erasure = await h.api('/erasure', owner, { item: erased.id });
+ assert.equal(erasure.payload.state, 'pending');
+ assert.ok(erasure.payload.originals.pending.includes(erasedChecksum));
+ assert.ok(!(await search(phrases.en, owner)).results.some(hit => hit.id === erased.id));
+ await h.stop();
+ h.vars.CHEST_SPEECH_URL = local;
+ await h.start({ directOutbound: true });
+ const confirmed = await h.api(`/erasure/${erasure.id}/retry`, owner, {});
+ assert.equal(confirmed.payload.state, 'complete');
+ assert.ok(confirmed.payload.originals.removed.includes(erasedChecksum));
+ assert.equal((await runnerResult()).status, 404);
+
+ const policy = await h.fetch('/agents/api/policy', { method: 'PUT', headers: { cookie: owner, origin: h.origin, 'content-type': 'application/json' },
+  body: JSON.stringify({ document: { schema: 'rer-agent-policy/1', catalogue: 'rer-agent-classes/1',
+   rules: [{ id: 'all', class: '*', do: 'autonomous' }], spend: { none: true } } }),
+ });
+ assert.equal(policy.status, 200);
+ const client = (await h.api('/integrations/clients', owner, {
+  name: 'Recording search', redirects: ['https://client.example.test/callback'], actions: ['search', 'download'],
+ })).client;
+ const scoped = await scopedToken(client, scopedFolder, 'search download');
+ const searchOnly = await scopedToken(client, scopedFolder, 'search');
  assert.equal((await scopedSearch(scoped, phrases.en)).items[0].matchedVersion, english.payload.current);
  assert.deepEqual((await scopedSearch(scoped, phrases.es)).items, [], 'the OAuth root excludes the Spanish recording');
  assert.deepEqual((await scopedSearch(searchOnly, phrases.en)).items, [], 'a search-only grant cannot disclose speech');
@@ -190,7 +217,7 @@ try {
   assert.equal((await h.raw(`/api/chest/items/${item.id}/reading/${item.payload.current}`, dana)).status, 403);
   assert.ok((await search(phrases[language], owner, { versions: 'any' })).results.some(hit => hit.id === item.id));
  }
- console.log('SEARCH-004 local English and Spanish transcripts, all five formats, timestamped retained-version results and live revocation passed');
+ console.log('SEARCH-004 local English and Spanish transcripts, exact versions, scoped access, live revocation and erasure passed');
 } finally {
  try { await h?.close(); }
  finally { lines.close(); runner.kill(); await exited; }

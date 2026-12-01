@@ -86,12 +86,17 @@ class Runner:
         self.lock = Lock()
         self.executor = ThreadPoolExecutor(max_workers=1)
         self.active = None
+        self.discard_active = False
         self.receipts = {}
+        self.erased = {}
 
     def prune(self):
         for checksum, (expires, _) in list(self.receipts.items()):
             if expires <= monotonic():
                 del self.receipts[checksum]
+        for checksum, expires in list(self.erased.items()):
+            if expires <= monotonic():
+                del self.erased[checksum]
 
     def run(self, checksum, original, demuxer):
         try:
@@ -100,14 +105,18 @@ class Runner:
             result = {"state": "failed", "checksum": checksum}
         with self.lock:
             self.prune()
-            if len(self.receipts) >= 32:
-                del self.receipts[next(iter(self.receipts))]
-            self.receipts[checksum] = (monotonic() + 600, result)
+            if not self.discard_active:
+                if len(self.receipts) >= 32:
+                    del self.receipts[next(iter(self.receipts))]
+                self.receipts[checksum] = (monotonic() + 600, result)
             self.active = None
+            self.discard_active = False
 
 
 def handler(runner, token):
     class Handler(BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.1"
+
         def setup(self):
             self.request.settimeout(15)
             super().setup()
@@ -121,6 +130,9 @@ def handler(runner, token):
             self.send_header("Content-Type", "application/json")
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Cache-Control", "no-store")
+            # Some responses return before consuming the request body. Close
+            # the connection explicitly so it cannot be reused for another job.
+            self.send_header("Connection", "close")
             self.end_headers()
             self.wfile.write(body)
 
@@ -163,10 +175,14 @@ def handler(runner, token):
                 return
             with runner.lock:
                 runner.prune()
+                erased = checksum in runner.erased
                 busy = runner.active is not None
                 same = runner.active == checksum or checksum in runner.receipts
-                if not busy and not same:
+                if not erased and not busy and not same:
                     runner.active = checksum
+            if erased:
+                self.reply(429)
+                return
             if same or busy:
                 self.reply(202 if same else 429)
                 return
@@ -183,6 +199,21 @@ def handler(runner, token):
                 if not submitted:
                     with runner.lock:
                         runner.active = None
+                        runner.discard_active = False
+
+        def do_DELETE(self):
+            checksum = self.checked()
+            if not checksum:
+                return
+            with runner.lock:
+                runner.prune()
+                runner.receipts.pop(checksum, None)
+                # A Worker may already have started uploading this original.
+                runner.erased[checksum] = monotonic() + 30
+                active = runner.active == checksum
+                if active:
+                    runner.discard_active = True
+            self.reply(202 if active else 204)
 
     return Handler
 

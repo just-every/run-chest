@@ -46,6 +46,19 @@ export function speechEndpoint(env: Bindings): URL | null {
 type Transcript = { state: 'done'; speech: Speech; text: string }
 type RunnerState = Transcript | { state: 'waiting' | 'busy' | 'missing' | 'failed' | 'unavailable' | 'no_audio' | 'unsupported_language' }
 
+export async function eraseSpeech(env: Bindings, checksum: string) {
+ const endpoint = speechEndpoint(env)
+ if (!endpoint) return false
+ try {
+  const response = await fetch(new URL(`/transcriptions/${checksum}`, endpoint), {
+   method: 'DELETE', headers: { authorization: `Bearer ${env.CHEST_SPEECH_TOKEN}` },
+   redirect: 'manual', signal: AbortSignal.timeout(5000),
+  })
+  await response.body?.cancel()
+  return response.status === 204
+ } catch { return false }
+}
+
 export async function speechRequest(env: Bindings, endpoint: URL, checksum: string, mediaType: string, blob?: R2ObjectBody): Promise<RunnerState> {
  try {
   const headers = new Headers({ authorization: `Bearer ${env.CHEST_SPEECH_TOKEN}` })
@@ -61,7 +74,8 @@ export async function speechRequest(env: Bindings, endpoint: URL, checksum: stri
    method: blob ? 'POST' : 'GET', headers, body: upload?.readable, redirect: 'manual', signal,
   })
   if (!response.ok || response.status === 202) {
-   await response.body?.cancel()
+   if (response.headers.get('content-length') === '0') await response.arrayBuffer()
+   else await response.body?.cancel()
    switch (response.status) {
     case 400: return { state: 'failed' }
     case 202: return { state: 'waiting' }

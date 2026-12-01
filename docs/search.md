@@ -74,7 +74,9 @@ if it reaches a duration or text limit. Existing recordings with the listed file
 extensions are checked against their original bytes when the runner is available.
 Indexed transcripts stay with the retained originals and are erased with them.
 The runner holds temporary results in memory for up to ten minutes for Chest
-to collect. Cloudflare-hosted Workers cannot reach this loopback runner.
+to collect. Keep the runner configured and reachable during erasure. Chest
+reports a pending deletion until the runner confirms removal of its copy.
+Cloudflare-hosted Workers cannot reach this loopback runner.
 
 With a built Worker, run the real English/Spanish search and revocation test:
 
