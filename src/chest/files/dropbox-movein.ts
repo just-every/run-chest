@@ -147,7 +147,7 @@ async function destination(env: Bindings, s: Session, w: Who, folders: string[])
   let folder = await find()
   if (!folder) {
    try {
-    folder = await createItem(env, s, w, { space, parent, name: value, type: 'folder' }, 'migration', undefined, { preconditions: [availableName(p, value)] })
+    folder = await createItem(env, s, w, { space, parent, name: value, type: 'folder' }, 'migration', undefined, { restricted: true, preconditions: [availableName(p, value)] })
    } catch (e) {
     folder = await find()
     if (!folder) throw e

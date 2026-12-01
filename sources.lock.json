@@ -341,7 +341,7 @@
       "executable": false
     },
     "docs/move-in.md": {
-      "sha256": "f8f3b6c2d48feb825faf60e7d8389de775f5a69025506e59f76bd31ac9d2734d",
+      "sha256": "6ff269e561b8f821315ddedba449505a9a58015a52923575e0f112b78d2bc006",
       "executable": false
     },
     "docs/office.md": {
@@ -2461,7 +2461,7 @@
       "executable": false
     },
     "src/chest/files/dropbox-movein.ts": {
-      "sha256": "1201cd91f20cdf136d7d53908b7ab7042027e3a7a0b531d169e160e2e8a15aad",
+      "sha256": "536a260d200e033059bdb45863075ab0c28ba7cff0c4f0775ca61d0efab68609",
       "executable": false
     },
     "src/chest/files/exposure.ts": {
@@ -2501,7 +2501,7 @@
       "executable": false
     },
     "src/chest/files/items.ts": {
-      "sha256": "481298ae324d9e7ed2314410a2e52c3049bd8275dcf853173925b4146a797a6d",
+      "sha256": "310c8be04ae9e91109efd2e5a62e808403a4f4a85b832ad5346e796dd0aba086",
       "executable": false
     },
     "src/chest/files/link-comments.ts": {
@@ -6085,7 +6085,7 @@
       "executable": false
     },
     "tests/chest/browser-files.mjs": {
-      "sha256": "722b2a0aaedfb786a5ddd96783d09f9cd6b63c681ececbb7be94bbc34ca41edb",
+      "sha256": "0c1abebb4022f7e9fec6650a82b3e8b9706f6836846394d9f2970289bc4f63e1",
       "executable": false
     },
     "tests/chest/browser-flow.mjs": {

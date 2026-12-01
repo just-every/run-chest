@@ -45,12 +45,12 @@ picker above.
 
 1. Choose the history bundle and click **Review Dropbox bundle**.
 2. Review the inventory with each revision's source ID, time, size and verified
-   SHA-256. Check each source email. Exact matches to active Chest accounts are proposed
-   automatically. Select an account or **Leave access closed** for each person.
+   SHA-256. Check each source email. Chest proposes exact matches to active accounts.
+   Select an account or **Leave access closed** for each person.
    If you change a mapping, review the bundle again.
-3. Choose **Import files and apply reviewed access**. Files start restricted in
-   the owner's **My files**. Chest checks the revision hashes, imports the
-   history, and applies the reviewed grants and links allowed by current policy.
+3. Choose **Import files and apply reviewed access**. Files and new folders
+   start restricted in the owner's **My files**. Chest checks the revision hashes,
+   imports the history, and applies reviewed access allowed by current policy.
 4. Copy the replacement URLs from the results and send them to the named
    recipients. Guest verification uses your Chest installation's outbound mail.
    The report lists access that stayed closed.
@@ -69,8 +69,8 @@ current. ZIP entry paths locate the original bytes for import. Chest keeps the
 source file and revision IDs and modification times in file history. The review
 shows source emails and link IDs alongside the intended grants and replacement
 links. Chest stores the resulting Chest access records. The example below uses
-`Draft terms` followed by a newline as the
-bytes of `originals/v1.txt`.
+`Draft terms` followed by a newline as the bytes of `originals/v1.txt`. Compute
+the SHA-256 from the downloaded bytes with a tool such as `shasum -a 256`.
 
 ```json
 {

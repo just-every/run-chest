@@ -53,7 +53,7 @@ async function dropboxJourney(p,width){
  ])});
  const state=owner.locator('[data-dropbox-state]'), results=owner.locator('[data-dropbox-results]');
  const review=owner.getByRole('button',{name:'Review Dropbox bundle'});
- const apply=owner.getByRole('button',{name:'Import files and apply reviewed access'});
+ const apply=owner.getByRole('button',{name:'Import files and apply reviewed access',includeHidden:true});
  const choose=async archive=>{
   await owner.getByLabel('Dropbox history bundle (.zip)').setInputFiles(archive);
   await review.click();await state.filter({hasText:/^Dropbox bundle ready to review$/}).waitFor();
@@ -135,14 +135,17 @@ async function dropboxJourney(p,width){
   await results.getByText('ben@example.test · replacement link already issued',{exact:false}).waitFor();
   assert.equal((await folders()).length,1);
   assert.deepEqual((await details()).publicLinks,received.publicLinks);
-  const concurrent={format:'chest-dropbox-1',files:[{id:'id:concurrent',path:'Dropbox concurrent/Terms.txt',revisions:[file.revisions[0]]}]};
+  const shared=await json(owner,'/items',{space,type:'folder',name:'Shared before move-in'});
+  await json(owner,`/items/${shared.id}/shares`,{principal:'cy@example.test',role:'viewer'});
+  const concurrent={format:'chest-dropbox-1',files:[{id:'id:concurrent',path:'Shared before move-in/Dropbox concurrent/Terms.txt',revisions:[file.revisions[0]]}]};
   const plan=await json(owner,'/move-in/dropbox/preview',{manifest:concurrent});
   const change={manifest:concurrent,fingerprint:plan.fingerprint,file:'id:concurrent',originals:[b64(originals[0])]};
   const [left,right]=await Promise.all([json(owner,'/move-in/dropbox/apply',change),json(owner,'/move-in/dropbox/apply',change)]);
   assert.equal(left.item,right.item);assert.notEqual(left.alreadyImported,right.alreadyImported);
   assert.notEqual(left.item,imported.id,'identical revision bytes keep distinct source files');
-  const roots=(await json(owner,`/spaces/${space}`)).children.filter(c=>c.name==='Dropbox concurrent');
+  const roots=(await json(owner,`/items/${shared.id}`)).children.filter(c=>c.name==='Dropbox concurrent');
   assert.equal(roots.length,1);assert.equal((await json(owner,`/items/${roots[0].id}`)).children.length,1);
+  assert.deepEqual((await json(p.cy,`/items/${shared.id}`)).children,[],'a shared parent does not reveal new Dropbox folders');
  }
  const guest=await browser.newContext({viewport:{width,height:1000},ignoreHTTPSErrors:true});
  const page=await guest.newPage();
@@ -170,7 +173,7 @@ async function dropboxJourney(p,width){
     assert.ok(blocked.access.some(x=>x.kind==='link'&&x.reason==='sharing_policy_external_disabled'));
     assert.deepEqual((await json(owner,`/items/${blocked.item}`)).grants,[]);
     assert.equal((await call(p.ana,`/items/${imported.id}`)).status(),403);
-    assert.equal((await page.goto(replacement)).status(),403);
+    assert.equal((await page.goto(replacement)).status(),410);
    }finally{await json(owner,'/link-policy',{...policy,allowExternal:true,organizationDomains:['example.test']})}
   }
  }finally{await guest.close();await owner.context().close()}
