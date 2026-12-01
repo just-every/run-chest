@@ -23,8 +23,8 @@ const STYLE = '*,*::before,*::after{box-sizing:border-box}html,body{margin:0;min
   + '.door-card{display:flex;flex-direction:column;align-items:center;text-align:center;max-width:640px}'
   + 'h1{margin:0;font-size:clamp(40px,6vw,68px);font-weight:inherit;line-height:1}'
   + '.lockup{display:inline-flex;align-items:center;gap:.3em;max-width:100%;color:var(--lobby-ink);text-decoration:none}.mark{flex:none;width:1.16em;height:1.16em;display:block}'
-  + '.word{font-family:var(--rer-font-heading,var(--rer-font-body,inherit));font-weight:var(--rer-wordmark-weight,600);letter-spacing:var(--rer-wordmark-tracking,-.02em);line-height:1;text-wrap:balance}'
-  + '.line{margin:30px 0 0;font-size:25px;line-height:1.5;max-width:36ch;text-wrap:balance}'
+  + '.word{font-family:var(--rer-font-heading,var(--rer-font-body,inherit));font-weight:var(--rer-wordmark-weight,600);letter-spacing:var(--rer-wordmark-tracking,-.02em);line-height:1;text-wrap:balance;overflow-wrap:anywhere}'
+  + '.line{margin:30px 0 0;font-size:25px;line-height:1.5;max-width:36ch;text-wrap:balance;overflow-wrap:anywhere}'
   + '.btn{margin-top:36px;display:inline-flex;align-items:center;justify-content:center;gap:14px;min-height:58px;padding:0 32px;border-radius:var(--rer-button-radius,999px);'
   + 'background:linear-gradient(180deg,color-mix(in srgb,var(--lobby-accent) 90%,white),var(--lobby-accent));color:var(--lobby-accent-ink);text-decoration:none;font-size:19px;font-weight:600;letter-spacing:.005em;'
   + 'box-shadow:0 1px 0 rgba(255,255,255,.5) inset,0 14px 28px -16px color-mix(in srgb,var(--lobby-ink) 70%,transparent)}.btn svg{width:19px;height:19px}'
@@ -51,7 +51,7 @@ export function lobbyHtml(identity: LobbyIdentity, state: SetupState, loginHint?
   const claimed = state === 'claimed', product = escape(identity.product)
   const branded = identity.deployment !== identity.product
   const name = escape(identity.deployment)
-  const description = branded ? `<p class="line">${escape(identity.lobbyDescription ?? identity.purpose.replaceAll('{deployment}', () => identity.deployment))}</p>` : ''
+  const description = identity.lobbyDescription ?? (branded ? identity.purpose.replaceAll('{deployment}', () => identity.deployment) : '')
   const line = claimed ? signedIn ? 'You’re signed in. Continue to your workspace.' : 'The owner is set up. Sign in to continue.' : `This ${name} is waiting for its owner.`
   const action = claimed ? signedIn ? `<a class="btn" href="/app">Open app${ARROW}</a>` : `<a class="btn" href="${escape(identity.signInPath)}${loginHint ? `?login_hint=${encodeURIComponent(loginHint)}` : ''}">Sign in${ARROW}</a>` : `<a class="btn" href="/setup">Finish setup${ARROW}</a>`
   const ownerHelp = claimed && local && !signedIn ? '<p class="credit">Choose a local persona on the sign-in page, or run <code>rer dev --as owner</code> from the project folder.</p>' : ''
@@ -63,7 +63,7 @@ export function lobbyHtml(identity: LobbyIdentity, state: SetupState, loginHint?
   return `<!doctype html><html lang="en" data-state="${state}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title>`
     + `${iconHead}${identity.fonts ? `<link rel="stylesheet" href="${escape(identity.fonts)}">` : ''}<link rel="stylesheet" href="${escape(identity.theme)}"><style>${accentStyle(identity)}${STYLE}</style></head>`
     + `<body><main class="door">${art}<section class="door-card"><h1><a class="lockup" href="/"><img class="mark" src="${escape(identity.mark)}" alt=""><span class="word" data-rer-name>${name}</span></a></h1>`
-    + `${description}<p class="${branded ? 'credit' : 'line'}">${line}</p>${action}${ownerHelp}${credit}</section></main></body></html>`
+    + `${description ? `<p class="line">${escape(description)}</p>` : ''}<p class="${description ? 'credit' : 'line'}">${line}</p>${action}${ownerHelp}${credit}</section></main></body></html>`
 }
 
 const loopbackHost = /^(?:localhost|127\.0\.0\.1|\[::1\]|(?:[a-z0-9-]+\.)+localhost)$/

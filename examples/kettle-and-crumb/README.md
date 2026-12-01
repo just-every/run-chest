@@ -40,9 +40,10 @@ also use the installation name and colour. The setup command changes
    `AKL-043` and expect zero records.
 4. When finished with the sharing setup below, run `rer dev --stop` and
    `rer export --output exports/kettle-and-crumb.rer`. The private archive
-   includes the document type and the account code value. To verify through
-   the app, [restore into an empty checkout](../../RUN-LOCALLY.md#install-for-a-real-owner)
-   and search for `AKL-042` again. Use the same owner email on restore.
+   includes the document type, account code, original and saved link policy.
+   Follow the [fresh-checkout restore steps](../../docs/adapt-chest.md#records-and-custom-fields)
+   with this archive, the same owner email and this example's setup answers.
+   Search for `AKL-042` again and check **Links → Link policy**.
 
 ## Keep deliveries scoped to each café
 

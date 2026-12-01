@@ -14,7 +14,7 @@ object with these keys:
 | --- | --- |
 | `APP_NAME` | Installed Lobby, sign-in, first-run setup, workspace and customer link headers |
 | `PRIMARY_COLOR` | Primary actions on installed pages. Supply a six-digit hex colour. |
-| `APP_PURPOSE` | Optional public description under the Lobby wordmark when the installation has its own name |
+| `APP_PURPOSE` | Optional public description under the Lobby wordmark |
 
 Copy your answers template into an owner-only file and pass its path
 relative to the checkout. Chest ignores `.seed/` in Git. Pass owner email
@@ -42,11 +42,14 @@ and enter a value. Expand **Custom fields** in the list, then use the search
 inside **Library** to find that value. The search in the workspace header
 searches Files. Library search and list use the same access grants.
 
-For a portable export of the schema, values, and originals, stop the local
-server and run `rer export --output exports/records.rer`. See
-[local backup and restore](../RUN-LOCALLY.md#install-for-a-real-owner) for the
-import and setup sequence. Restore into a fresh installation and repeat the
-Library search to check the round trip.
+For a portable export of the schema, values, originals and link policy, stop
+the local server and run `rer export --output exports/records.rer`. In a
+fresh checkout, run `rer install`, copy the archive into `exports/`, then
+run `rer import --input exports/records.rer --yes` before running setup.
+Use the same owner email and branding answers during setup. Branding comes
+from those answers. The archive carries the records and policy, with new
+credentials generated during setup. Start `rer dev` and repeat the Library
+search to check the round trip. See [local backup and restore](../RUN-LOCALLY.md#install-for-a-real-owner).
 
 ## Sharing workflow
 

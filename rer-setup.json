@@ -36,7 +36,7 @@
     {
       "name": "APP_PURPOSE",
       "label": "Lobby description",
-      "help": "A short, public description shown under the name of your branded installation.",
+      "help": "A short, public description shown under the installation name on the Lobby.",
       "kind": "text",
       "required": false,
       "group": "application"
