@@ -11,6 +11,10 @@
       "label": "First owner"
     },
     {
+      "id": "editor",
+      "label": "Local Office editor"
+    },
+    {
       "id": "mail",
       "label": "Email"
     }
@@ -41,6 +45,26 @@
       "required": true,
       "prefill": "account-email",
       "group": "owner"
+    },
+    {
+      "name": "CHEST_LOCAL_EDITOR",
+      "label": "Local Office editor",
+      "help": "Install the bundled Collabora Online Development Edition with Docker Compose and host networking. Confirm its terms in Chest after signing in.",
+      "kind": "select",
+      "required": false,
+      "default": "skip",
+      "localDefault": "skip",
+      "options": [
+        {
+          "value": "skip",
+          "label": "Skip local editor installation"
+        },
+        {
+          "value": "collabora",
+          "label": "Install bundled Collabora CODE"
+        }
+      ],
+      "group": "editor"
     },
     {
       "name": "SESSION_SECRET",

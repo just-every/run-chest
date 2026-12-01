@@ -1,4 +1,7 @@
-import { EditorCapacityRefusal } from './administration/editor-capacity'
+import { EditorCapacityRefusal, editorSettings } from './administration/editor-capacity'
+import { confirmBundledEditor } from './administration/editor-ui'
+import { bundledCollabora } from './office/collabora-service'
+import { extensionOf } from './office/create-model'
 import { offboardingView } from './organisation/offboarding'
 import { offboardingCard } from './organisation/offboarding-ui'
 import { domainView } from './organisation/domains'
@@ -88,7 +91,18 @@ async function ui(request:Request,original:Bindings){const url=new URL(request.u
   if(input.path==='/reading/settings/test')return page(testReceipt(result),me,'/app/admin')
   if(input.path==='/archive/preview')return page(mappingPage(input,result),me,'/app/archive')
   if(input.path.startsWith('/archive/')||input.action==='sessions')return page(receiptPage(input,result),me,returnTo)
-  const location=input.path==='/links/open'&&result?.item?`/app/items/${result.item}`:input.path==='/new-files'&&result?.kind==='item'?`/app/items/${result.id}${/\.(docx|xlsx)$/i.test(result.payload.name)?'?edit=1':''}`:result?.kind==='document'?`/app/documents/${result.id}`:result?.kind==='item'&&input.path==='/items'?`/app/items/${result.id}`:returnTo;return new Response(null,{status:303,headers:{...headers,location:location.startsWith('/app')?location:'/app'}})
+  if (input.path === '/new-files' && result?.kind === 'item') {
+   const extension = extensionOf(result.payload.name)
+   const collabora = extension && env.COLLABORA_URL && (await editorSettings(env))?.payload.enabled
+   const mode = collabora ? '?open=collabora' : ['docx','xlsx'].includes(extension ?? '') ? '?edit=1' : ''
+   return new Response(null, { status:303, headers:{...headers,location:`/app/items/${result.id}${mode}`} })
+  }
+  const location=input.path==='/links/open'&&result?.item?`/app/items/${result.item}`:result?.kind==='document'?`/app/documents/${result.id}`:result?.kind==='item'&&input.path==='/items'?`/app/items/${result.id}`:returnTo;return new Response(null,{status:303,headers:{...headers,location:location.startsWith('/app')?location:'/app'}})
+ }
+ if (url.pathname === '/app/setup/editor') {
+  owner(s)
+  if (!bundledCollabora(env) || await editorSettings(env)) return new Response(null, {status:303,headers:{...headers,location:'/app/files'}})
+  return page(confirmBundledEditor(), me, url.pathname)
  }
  if(url.pathname==='/app/erasure'){return page(erasurePage(await erasureView(env,s)),me,url.pathname)}
  const administrative=await administrationPage(env,s,url);if(administrative)return page(administrative,me,url.pathname)

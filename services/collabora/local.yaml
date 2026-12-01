@@ -1,0 +1,16 @@
+services:
+  collabora:
+    container_name: ${CHEST_EDITOR_CONTAINER:?Set the local Chest editor name}
+    network_mode: host
+    ports: !reset []
+    environment:
+      aliasgroup1: ${CHEST_ORIGIN:?Set the exact local Chest origin}
+      extra_params: >-
+        --port=${CHEST_EDITOR_PORT:?Set the local Chest editor port}
+        --o:net.listen=loopback
+        --o:net.proto=IPv4
+        --o:server_name=127.0.0.1:${CHEST_EDITOR_PORT}
+        --o:ssl.enable=false
+        --o:ssl.termination=false
+        --o:storage.ssl.as_scheme=true
+        --o:logging.level=warning

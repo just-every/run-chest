@@ -25,28 +25,32 @@ import { esc } from '../ui-shared'
 import { publicPage } from '../files/ui-public'
 import { policy } from '../ui-shell'
 import { failure } from '../api'
+import { bundledCollabora, collaboraAvailable, collaboraOrigin } from './collabora-service'
+import { extensionOf } from './create-model'
 type Editor={item:string;email:string;tokenHash:string;expires:number;staff?:{session:string;kind:Session['kind']};guest?:{link:string;session:string;admission?:string}}
 type Lock={item:string;lock:string;version:string;expires:number}
 const lockKey=(item:string)=>`wopi-lock:${item}`
 async function engine(env:Bindings,extension:string){
- insist(env.COLLABORA_URL,'collabora_not_configured',503)
- const origin=new URL(env.COLLABORA_URL),app=new URL(env.AUTH_ORIGIN),local=['localhost','127.0.0.1','[::1]'].includes(origin.hostname)&&['localhost','127.0.0.1','[::1]'].includes(app.hostname)
- insist((origin.protocol==='https:'||local&&origin.protocol==='http:')&&!origin.username&&!origin.password&&!origin.search&&!origin.hash,'collabora_requires_https',503)
- const response=await providerFetch(env,'Collabora Online','editor','chest:editor',new Request(new URL('/hosting/discovery',origin).href,{redirect:'manual',signal:AbortSignal.timeout(15000)}))
+ const origin=collaboraOrigin(env)
+ let response: Response
+ try { response=await providerFetch(env,'Collabora Online','editor','chest:editor',new Request(new URL('/hosting/discovery',origin),{redirect:'manual',signal:AbortSignal.timeout(5000)})) }
+ catch { throw new ChestError('collabora_unavailable',503) }
  insist(response.ok,'collabora_unavailable',503);const xml=await response.text();insist(xml.length<=1000000,'invalid_collabora_discovery',503)
  const doc=new DOMParser().parseFromString(xml,'application/xml'),actions=Array.from(doc.getElementsByTagName('action')),action=actions.find(a=>a.getAttribute('ext')===extension&&a.getAttribute('name')==='edit')
  insist(action,'collabora_format_unavailable',415);const target=new URL(action.getAttribute('urlsrc')!.replace(/<[^>]*>/g,''));insist(target.origin===origin.origin,'collabora_origin_mismatch',503);return target
 }
-export async function openCollabora(env:Bindings,s:Session,item:string){
+export async function openCollabora(env:Bindings,s:Session,item:string,autoStart=false){
  const w=await who(env,s),ctx=await context(env,w,item);demand(ctx,'view');demand(ctx,'download');const row=ctx.chain.at(-1)!,current=row.payload.versions.at(-1)
- insist(current&&/\.(docx|xlsx|pptx)$/i.test(current.filename),'collabora_format_unavailable',415)
+ const extension=current&&extensionOf(current.filename)
+ insist(current&&extension,'collabora_format_unavailable',415)
  await requireEditorEnabled(env)
- const target=await engine(env,current.filename.split('.').at(-1)!.toLowerCase()),token=randomToken('chest_editor_'),guest=(s as any).guestWho as typeof w|undefined
+ const target=await engine(env,extension),token=randomToken('chest_editor_'),guest=(s as any).guestWho as typeof w|undefined
  const payload:Editor={item,email:s.operator.email,tokenHash:await tokenHash(token),expires:Math.min(s.expiresAt,Date.now()+30*60000),...(guest?{guest:{admission:(s as any).guestAdmission,link:guest.guest!.fences.find(r=>r.kind==='public-link')!.id,session:guest.guest!.fences.find(r=>r.kind==='guest-session')!.id}}:{staff:{session:s.id,kind:s.kind}})}
  const session=fresh('editor-session',payload)
  await admitEditor(env,s,item,session,ctx.fences,current.id)
  target.searchParams.set('WOPISrc',`${env.AUTH_ORIGIN}/wopi/files/${item}`)
- return publicPage('Open in Collabora Online',`<section data-collabora data-origin="${esc(target.origin)}" data-restore="${esc(row.payload.versions.findLast(v=>v.arrival==='restore')?.id??'')}" data-state="/wopi/files/${esc(item)}/state"><p>${esc(row.payload.name)} · ${esc(s.operator.email)}</p><p role="status" aria-live="polite" data-collabora-status>Open the editor to begin. Restores are checked while this page is open.</p><form method="post" target="chest-collabora" action="${esc(target.href)}"><input type="hidden" name="access_token" value="${esc(token)}"><input type="hidden" name="access_token_ttl" value="${payload.expires}"><button class="action">Continue to Collabora</button></form><iframe class="office-frame" name="chest-collabora" title="Collabora Online editor" hidden></iframe>${allowed(ctx,'contribute')&&/\.docx$/i.test(current.filename)?'<details><summary>Review suggestions</summary><button type="button" class="action" data-review-decision="accept" disabled>Accept suggestion</button> <button type="button" class="action" data-review-decision="reject" disabled>Reject suggestion</button></details>':''}</section><script src="/chest-collabora.js" defer></script>`,200,{'content-security-policy':policy.replace("form-action 'self'",`form-action 'self' ${target.origin}`).replace("frame-src 'self'",`frame-src 'self' ${target.origin}`),'referrer-policy':'no-referrer'})
+ const back=autoStart&&!guest?`<p><a href="/app/items/${esc(item)}">Back to file</a></p>`:''
+ return publicPage('Open in Collabora Online',`<section data-collabora${autoStart?' data-auto-start':''} data-origin="${esc(target.origin)}" data-restore="${esc(row.payload.versions.findLast(v=>v.arrival==='restore')?.id??'')}" data-state="/wopi/files/${esc(item)}/state"><p>${esc(row.payload.name)} · ${esc(s.operator.email)}</p>${back}<p role="status" aria-live="polite" data-collabora-status>Open the editor to begin. Restores are checked while this page is open.</p><form method="post" target="chest-collabora" action="${esc(target.href)}"><input type="hidden" name="access_token" value="${esc(token)}"><input type="hidden" name="access_token_ttl" value="${payload.expires}"><button class="action">Continue to Collabora</button></form><iframe class="office-frame" name="chest-collabora" title="Collabora Online editor" hidden></iframe>${allowed(ctx,'contribute')&&extension==='docx'?'<details><summary>Review suggestions</summary><button type="button" class="action" data-review-decision="accept" disabled>Accept suggestion</button> <button type="button" class="action" data-review-decision="reject" disabled>Reject suggestion</button></details>':''}</section><script src="/chest-collabora.js" defer></script>`,200,{'content-security-policy':policy.replace("form-action 'self'",`form-action 'self' ${target.origin}`).replace("frame-src 'self'",`frame-src 'self' ${target.origin}`),'referrer-policy':'no-referrer'})
 }
 async function editorAuthority(env:Bindings,request:Request,item:string){
  const url=new URL(request.url),token=url.searchParams.get('access_token')??request.headers.get('authorization')?.replace(/^Bearer /,'')??''
@@ -80,9 +84,10 @@ export async function wopiResponse(request:Request,env:Bindings):Promise<Respons
    return Response.json({recorded:true},{headers:{'cache-control':'no-store'}})
   }
   if(request.method==='POST'&&parts[3]==='state'){await commit(env,a.s,[{row:a.row,previous:a.row,remove:true}],{fences:a.ctx.fences,audits:[{action:'office.collabora.close',object:item,detail:{session:a.row.id}}]});return Response.json({closed:true},{headers:{'cache-control':'no-store'}})}
-  if(request.method==='GET'&&parts[3]==='state')return Response.json({version:current.id,restore:file.payload.versions.findLast(v=>v.arrival==='restore')?.id??''},{headers:{'cache-control':'no-store'}})
+  if(request.method==='GET'&&parts[3]==='state')return Response.json({version:current.id,restore:file.payload.versions.findLast(v=>v.arrival==='restore')?.id??'',...(bundledCollabora(env)?{editorAvailable:await collaboraAvailable(env)}:{})},{headers:{'cache-control':'no-store'}})
   const lock=await maybe<Lock>(env,'wopi-lock',lockKey(item)),active=lock&&lock.payload.expires>Date.now()?lock:null,provided=request.headers.get('X-WOPI-Lock')??'',override=request.headers.get('X-WOPI-Override')??''
-  const commenter=allowed(a.ctx,'comment')&&!allowed(a.ctx,'contribute'),readonly=!allowed(a.ctx,'comment'),document=/\.docx$/i.test(current.filename)
+  const writeRight=/\.(odt|ods|odp)$/i.test(current.filename)?'contribute':'comment'
+  const readonly=!allowed(a.ctx,writeRight),commenter=!readonly&&!allowed(a.ctx,'contribute'),document=/\.docx$/i.test(current.filename)
   let editorSize=current.size
   if(request.method==='GET'&&!parts[3]&&commenter&&document){
    await assertContent(env,current.checksum)
@@ -98,7 +103,7 @@ export async function wopiResponse(request:Request,env:Bindings):Promise<Respons
   }
   if(request.method==='POST'&&!parts[3]){
    if(override==='GET_LOCK')return new Response(null,{status:200,headers:{'X-WOPI-Lock':active?.payload.lock??'','cache-control':'no-store'}})
-   demand(a.ctx,'comment')
+   demand(a.ctx,writeRight)
    insist(['LOCK','REFRESH_LOCK','UNLOCK'].includes(override),'wopi_operation_unsupported',501);insist(provided.length>0&&provided.length<=1024,'invalid_wopi_lock')
    if(active&&active.payload.lock!==provided&&!(override==='LOCK'&&request.headers.get('X-WOPI-OldLock')===active.payload.lock))return conflict(active.payload.lock)
    if(!active&&override!=='LOCK')return conflict('')
@@ -108,7 +113,7 @@ export async function wopiResponse(request:Request,env:Bindings):Promise<Respons
    await commit(env,a.s,[{row:override==='UNLOCK'?lock!:updated,previous:lock??undefined,...(override==='UNLOCK'?{remove:true}:{})}],{fences:a.ctx.fences});return new Response(null,{status:200})
   }
   if(request.method==='POST'&&parts[3]==='contents'){
-   demand(a.ctx,'comment')
+   demand(a.ctx,writeRight)
    if(!active||active.payload.lock!==provided||active.payload.version!==current.id)return conflict(active?.payload.lock??'')
    insist(Number(request.headers.get('content-length')??0)<=SMALL,'office_file_too_large',413)
    let content:Uint8Array=new Uint8Array(await request.arrayBuffer());insist(content.length>0&&content.length<=SMALL,'office_file_too_large',413)

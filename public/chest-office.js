@@ -52,3 +52,10 @@ for (const panel of document.querySelectorAll('[data-office-item]')) {
   fetch(endpoint + '/presence', {method:'POST', keepalive:true, headers:{'content-type':'application/json'}, body:JSON.stringify({mode:panel.dataset.officeMode, leave:true})}).catch(() => {});
  });
 }
+const defaultEditorForm = document.querySelector('form.office-open-default');
+if (defaultEditorForm) {
+ const url = new URL(location.href);
+ url.searchParams.delete('open');
+ history.replaceState(null, '', url);
+ defaultEditorForm.requestSubmit();
+}
