@@ -10,14 +10,16 @@ import {chromium} from '@playwright/test';
 import {observedHost} from './observed-host.mjs';
 import {docx} from './office-fixtures.mjs';
 import {liveCollaboraReviewJourney} from './wopi-flow.mjs';
+import {liveCollaboraPresenceJourney} from './collabora-presence-flow.mjs';
 import {restrictionFlow} from './restriction-flow.mjs';
 const editorPort=Number(process.env.CHEST_COLLABORA_PORT??29984);assert.ok(Number.isInteger(editorPort)&&editorPort>1024&&editorPort<65536,'valid dedicated editor port');
+const presenceOnly=process.argv.includes('--presence-only');
 const image='collabora/code@sha256:bb8f3c9c5c9016045f25fccb5f0649be94469ebc7c7cc379f3576e470cccf33d',container=`sx-chest-c-next4-collabora-${crypto.randomUUID()}`,editor=`http://127.0.0.1:${editorPort}`,directory=await mkdtemp(join(tmpdir(),'chest-collabora-'));
 const dockerEnv={...process.env};for(const k of ['DOCKER_HOST','DOCKER_CONTEXT','DOCKER_TLS','DOCKER_TLS_VERIFY','DOCKER_CERT_PATH'])delete dockerEnv[k];
 const docker=(args)=>execFileSync('docker',['--host=unix:///var/run/docker.sock',...args],{env:dockerEnv,encoding:'utf8',stdio:['ignore','pipe','pipe']});
 const openssl=args=>execFileSync('openssl',args,{cwd:directory,stdio:'ignore'});
 const http=(url,options={},body)=>new Promise((resolve,reject)=>{const request=httpRequest(url,options,r=>{const chunks=[];r.on('data',b=>chunks.push(b));r.on('end',()=>resolve({status:r.statusCode,headers:r.headers,body:Buffer.concat(chunks)}))}).on('error',reject);request.end(body)});
-let h,browser,started=false,conversion=0;const stages=[],diagnostics=[];const redact=s=>String(s).replace(/chest_editor_[A-Za-z0-9_-]{43}/g,'[redacted]').replace(/(access_token(?:=|%3D))[^&\s<>\"']+/gi,'$1[redacted]').replace(/(cookie|authorization)\s*[:=][^\r\n]*/gi,'$1: [redacted]');
+let h,browser,started=false,conversion=0;const stages=[],diagnostics=[];const redact=s=>String(s).replace(/chest_(?:editor|pub|guest_session|unlock)_[A-Za-z0-9_-]{43}/g,'[redacted]').replace(/(access_token(?:=|%3D))[^&\s<>\"']+/gi,'$1[redacted]').replace(/(cookie|authorization)\s*[:=][^\r\n]*/gi,'$1: [redacted]');
 const stage=m=>{stages.push(m);console.log('COLLABORA_LIVE '+m)};
 try{
  await mkdir('test-results',{recursive:true});openssl(['req','-x509','-newkey','rsa:2048','-nodes','-keyout','ca.key','-out','ca.pem','-days','1','-subj','/CN=Chest synthetic test CA','-addext','basicConstraints=critical,CA:TRUE']);
@@ -30,7 +32,9 @@ try{
  await h.raw('/auth/bootstrap',null,{token:h.vars.SETUP_TOKEN,displayName:'Alex Morgan'});const owner=await h.signIn(h.vars.OWNER_EMAIL),space=(await h.api('/files',owner)).personal;await h.fetch('/setup',{method:'POST',headers:{cookie:owner,origin:h.origin,'content-type':'application/x-www-form-urlencoded'},body:'confirm=yes'});
  await h.api('/administration/editor',owner,{edition:'CODE',enabled:true,documents:20,connections:20,annualUsd:0,quote:'Synthetic test service declared capacity',confirm:true,codeAcknowledged:true});
  const post=(path,data,cookie)=>h.fetch(path,{method:'POST',headers:{origin:h.origin,'content-type':'application/x-www-form-urlencoded',...(cookie?{cookie}:{})},body:new URLSearchParams(data).toString()});
- browser=await chromium.launch({headless:true,args:['--use-mock-keychain','--password-store=basic']});
+ browser=await chromium.launch({headless:true,executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH,args:['--use-mock-keychain','--password-store=basic']});
+ await liveCollaboraPresenceJourney(h,owner,browser,{stage});
+ if(!presenceOnly){
  for(const width of [1440,390]){
   const file=await h.api('/items',owner,{space,name:`Shared agreement ${width}.docx`,base64:Buffer.from(docx()).toString('base64')}),link=await h.api(`/items/${file.id}/links`,owner,{audience:'guests',guests:['guest@outside.test'],role:'editor',expires:new Date(Date.now()+3*86400000).toISOString().slice(0,10)}),base=new URL(link.url).pathname;
   const response=await post(base+'/verify',{email:'guest@outside.test'}),challenge=(await response.text()).match(/name="challenge" value="([^"]+)"/)[1],pin=h.mails.at(-1).text.match(/PIN is (\d{6})/)[1],verified=await post(base+'/pin',{email:'guest@outside.test',challenge,pin}),guestCookie=verified.headers.getSetCookie()[0].split(';')[0];assert.equal(verified.status,303);
@@ -52,6 +56,7 @@ try{
  }
  await liveCollaboraReviewJourney(h,owner,browser,{stage,diagnostics,redact});
  await restrictionFlow({browserProof:true,collaboraUrl:editor});stage('real Collabora rendered restriction journey passed');
+ }
  const head=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim();console.log('COLLABORA_LIVE_RESULT '+JSON.stringify({head,image,widths:[1440,390],run:'sx-chest-c-next4-collabora-live',stages}));
-}catch(error){if(browser){let i=0;for(const c of browser.contexts())for(const p of c.pages()){try{await p.screenshot({path:`test-results/collabora-failure-${i++}.png`,fullPage:true});diagnostics.push(redact((await p.locator('body').innerText()).slice(0,3000)))}catch{}}}if(started){try{await writeFile('test-results/collabora-diagnostics.txt',redact((()=>{const r=spawnSync('docker',['--host=unix:///var/run/docker.sock','logs','--tail','300',container],{env:dockerEnv,encoding:'utf8'});return r.stdout+r.stderr})())+'\nBrowser errors: '+redact(JSON.stringify(diagnostics)))}catch{}}console.error(String(error.stack??error).replace(/(access_token=)[^&\s"']+/gi,'$1[redacted]'));process.exitCode=1}
+}catch(error){if(browser){let i=0;for(const c of browser.contexts())for(const p of c.pages()){try{await p.screenshot({path:`test-results/collabora-failure-${i++}.png`,fullPage:true});diagnostics.push(redact((await p.locator('body').innerText()).slice(0,3000)))}catch{}}}if(started){try{await writeFile('test-results/collabora-diagnostics.txt',redact((()=>{const r=spawnSync('docker',['--host=unix:///var/run/docker.sock','logs','--tail','300',container],{env:dockerEnv,encoding:'utf8'});return r.stdout+r.stderr})())+'\nBrowser errors: '+redact(JSON.stringify(diagnostics)))}catch{}}console.error(redact(error.stack??error));process.exitCode=1}
 finally{await browser?.close();if(started){try{docker(['stop','--time','10',container])}finally{docker(['rm',container])}}await h?.close();await rm(directory,{recursive:true,force:true})}

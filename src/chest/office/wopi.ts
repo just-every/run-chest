@@ -3,11 +3,8 @@ import { admitEditor, requireEditorEnabled } from '../administration/editor-capa
 import { DOMParser } from '@xmldom/xmldom'
 import type { Bindings } from '../../auth.server'
 import type { Session } from '../../modules/operator-auth/index.mjs'
-import { assertDomainSession } from '../organisation/domains'
-import { requireMfa } from '../security/session'
-import { ChestError, insist, now, type Row } from '../model'
-import { get, sessionPredicate, snapshot } from '../store'
-import { commit, fresh, maybe, next, where, withCommitAttachment } from '../files/repo'
+import { ChestError, insist } from '../model'
+import { commit, fresh, maybe, next, where } from '../files/repo'
 import { allowed, context, demand, who } from '../files/access'
 import { admit, bytes } from '../files/items'
 import { versionPublication } from '../files/governance'
@@ -15,17 +12,14 @@ import { protect } from '../upload-protection/guard'
 import { assertContent } from '../content-security/scan'
 import { preserveWopiParts, validateWopiReview } from './wopi-review'
 import { trackedSource } from './wopi-source'
-import { guestIdentityForSession, type GuestSession } from '../files/guest-links'
-import { guestAuthorityForIdentity } from '../files/guest-mutations'
-import { resolveLinkRecord } from '../files/public-links'
 import { randomToken, tokenHash, tokenShape } from '../files/capability'
-import type { PublicLink, Item } from '../files/model'
 import { digest, SMALL } from '../blobs'
 import { esc } from '../ui-shared'
 import { publicPage } from '../files/ui-public'
 import { policy } from '../ui-shell'
 import { failure } from '../api'
-type Editor={item:string;email:string;tokenHash:string;expires:number;staff?:{session:string;kind:Session['kind']};guest?:{link:string;session:string;admission?:string}}
+import { editorAccess, type EditorSession } from './editor-access'
+import { presence } from './presence'
 type Lock={item:string;lock:string;version:string;expires:number}
 const lockKey=(item:string)=>`wopi-lock:${item}`
 async function engine(env:Bindings,extension:string){
@@ -42,30 +36,17 @@ export async function openCollabora(env:Bindings,s:Session,item:string){
  insist(current&&/\.(docx|xlsx|pptx)$/i.test(current.filename),'collabora_format_unavailable',415)
  await requireEditorEnabled(env)
  const target=await engine(env,current.filename.split('.').at(-1)!.toLowerCase()),token=randomToken('chest_editor_'),guest=(s as any).guestWho as typeof w|undefined
- const payload:Editor={item,email:s.operator.email,tokenHash:await tokenHash(token),expires:Math.min(s.expiresAt,Date.now()+30*60000),...(guest?{guest:{admission:(s as any).guestAdmission,link:guest.guest!.fences.find(r=>r.kind==='public-link')!.id,session:guest.guest!.fences.find(r=>r.kind==='guest-session')!.id}}:{staff:{session:s.id,kind:s.kind}})}
+ const payload:EditorSession={item,email:s.operator.email,tokenHash:await tokenHash(token),expires:Math.min(s.expiresAt,Date.now()+30*60000),...(guest?{guest:{admission:(s as any).guestAdmission,link:guest.guest!.fences.find(r=>r.kind==='public-link')!.id,session:guest.guest!.fences.find(r=>r.kind==='guest-session')!.id}}:{staff:{session:s.id,kind:s.kind}})}
  const session=fresh('editor-session',payload)
  await admitEditor(env,s,item,session,ctx.fences,current.id)
  target.searchParams.set('WOPISrc',`${env.AUTH_ORIGIN}/wopi/files/${item}`)
- return publicPage('Open in Collabora Online',`<section data-collabora data-origin="${esc(target.origin)}" data-restore="${esc(row.payload.versions.findLast(v=>v.arrival==='restore')?.id??'')}" data-state="/wopi/files/${esc(item)}/state"><p>${esc(row.payload.name)} · ${esc(s.operator.email)}</p><p role="status" aria-live="polite" data-collabora-status>Open the editor to begin. Restores are checked while this page is open.</p><form method="post" target="chest-collabora" action="${esc(target.href)}"><input type="hidden" name="access_token" value="${esc(token)}"><input type="hidden" name="access_token_ttl" value="${payload.expires}"><button class="action">Continue to Collabora</button></form><iframe class="office-frame" name="chest-collabora" title="Collabora Online editor" hidden></iframe>${allowed(ctx,'contribute')&&/\.docx$/i.test(current.filename)?'<details><summary>Review suggestions</summary><button type="button" class="action" data-review-decision="accept" disabled>Accept suggestion</button> <button type="button" class="action" data-review-decision="reject" disabled>Reject suggestion</button></details>':''}</section><script src="/chest-collabora.js" defer></script>`,200,{'content-security-policy':policy.replace("form-action 'self'",`form-action 'self' ${target.origin}`).replace("frame-src 'self'",`frame-src 'self' ${target.origin}`),'referrer-policy':'no-referrer'})
+ return publicPage('Open in Collabora Online',`<section data-collabora data-origin="${esc(target.origin)}" data-restore="${esc(row.payload.versions.findLast(v=>v.arrival==='restore')?.id??'')}" data-state="/wopi/files/${esc(item)}/state"><p>${esc(row.payload.name)} · ${esc(s.operator.email)}</p><p role="status" aria-live="polite" data-collabora-status>Open the editor to begin. Restores are checked while this page is open.</p><form method="post" target="chest-collabora" action="${esc(target.href)}"><input type="hidden" name="access_token" value="${esc(token)}"><input type="hidden" name="access_token_ttl" value="${payload.expires}"><button class="action">Continue to Collabora</button></form><p class="quiet office-presence" role="status" data-collabora-presence hidden>Checking who is editing…</p><iframe class="office-frame" name="chest-collabora" title="Collabora Online editor" hidden></iframe>${allowed(ctx,'contribute')&&/\.docx$/i.test(current.filename)?'<details><summary>Review suggestions</summary><button type="button" class="action" data-review-decision="accept" disabled>Accept suggestion</button> <button type="button" class="action" data-review-decision="reject" disabled>Reject suggestion</button></details>':''}</section><script src="/chest-collabora.js" defer></script>`,200,{'content-security-policy':policy.replace("form-action 'self'",`form-action 'self' ${target.origin}`).replace("frame-src 'self'",`frame-src 'self' ${target.origin}`),'referrer-policy':'no-referrer'})
 }
 async function editorAuthority(env:Bindings,request:Request,item:string){
  const url=new URL(request.url),token=url.searchParams.get('access_token')??request.headers.get('authorization')?.replace(/^Bearer /,'')??''
  insist(tokenShape('chest_editor_').test(token),'editor_token_required',401)
- const [row]=await where<Editor>(env,'editor-session','$.tokenHash',await tokenHash(token));insist(row&&row.payload.item===item&&row.payload.expires>Date.now(),'editor_session_expired',401)
- let s:Session
- if(row.payload.guest){
-  const link=await maybe<PublicLink>(env,'public-link',row.payload.guest.link);insist(link,'guest_grant_revoked',403);const r=await resolveLinkRecord(env,link);insist(!('refused' in r),'guest_grant_revoked',403)
-  const guest=await maybe<GuestSession>(env,'guest-session',row.payload.guest.session),identity=await guestIdentityForSession(env,r,guest??undefined);insist(identity,'guest_pin_required',403)
-  const admission=row.payload.guest.admission?await maybe(env,'member-link-session',row.payload.guest.admission):null
-  s=(await guestAuthorityForIdentity(env,r,identity,admission)).s
- }else{
-  const auth=await env.DB.prepare("SELECT a.id AS session,a.operator_id,a.created_at,a.expires_at,a.kind,o.id,o.email,o.display_name,o.role,o.version,o.status FROM oa_sessions a JOIN oa_operators o ON o.id=a.operator_id WHERE a.id=? AND a.revoked_at IS NULL AND a.expires_at>? AND o.status='active' AND o.version=a.operator_version").bind(row.payload.staff!.session,Date.now()).first<any>();insist(auth&&auth.email===row.payload.email,'editor_identity_revoked',401)
-  s={id:auth.session,operatorId:auth.id,kind:auth.kind,createdAt:auth.created_at,expiresAt:auth.expires_at,operator:{id:auth.id,email:auth.email,displayName:auth.display_name,role:auth.role,status:auth.status,version:auth.version}} as Session
-  await assertDomainSession(env,s);await requireMfa(env,s)
- }
- const current=sessionPredicate(s),saved=snapshot(row);(s as any).predicate={sql:`(${current.sql}) AND (${saved.sql}) AND (julianday('now')-2440587.5)*86400000<?`,params:[...current.params,...saved.params,row.payload.expires]}
- const w=await who(env,s),ctx=await context(env,w,item);demand(ctx,'view');demand(ctx,'download')
- return {s,w,ctx,row}
+ const [row]=await where<EditorSession>(env,'editor-session','$.tokenHash',await tokenHash(token));insist(row,'editor_session_expired',401)
+ return editorAccess(env,row,item)
 }
 const conflict=(lock:string)=>new Response(null,{status:409,headers:{'X-WOPI-Lock':lock,'X-WOPI-LockFailureReason':'The current lock or file version changed','cache-control':'no-store'}})
 export async function wopiResponse(request:Request,env:Bindings):Promise<Response|null>{
@@ -73,14 +54,21 @@ export async function wopiResponse(request:Request,env:Bindings):Promise<Respons
  const item=parts[2]
  try{
   const a=await editorAuthority(env,request,item),file=a.ctx.chain.at(-1)!,current=file.payload.versions.at(-1);insist(current,'version_not_found',404)
+  const state={version:current.id,restore:file.payload.versions.findLast(v=>v.arrival==='restore')?.id??''}
   if(request.method==='POST'&&parts[3]==='state'&&request.headers.get('content-type')?.includes('application/json')){
-   const input=await request.json() as any;insist(input.event==='provider-refused'&&typeof input.kind==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(input.kind),'invalid_editor_outcome')
+   const input=await request.json() as any
+   if(input?.event==='presence'){
+    insist(request.headers.get('origin')===env.AUTH_ORIGIN&&request.headers.get('sec-fetch-site')!=='cross-site','invalid_origin',403)
+    const {people}=await presence(env,a.s,item,{mode:allowed(a.ctx,'contribute')?'editing':'viewing'},a)
+    return Response.json({...state,editors:people.filter(person=>person.mode==='editing').map(person=>person.name)},{headers:{'cache-control':'no-store'}})
+   }
+   insist(input?.event==='provider-refused'&&typeof input.kind==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(input.kind),'invalid_editor_outcome')
    const key='editor-outcome:'+a.row.id+':'+input.kind,prior=await maybe(env,'editor-outcome',key)
    if(!prior)await commit(env,a.s,[{row:fresh('editor-outcome',{session:a.row.id,kind:input.kind},key)}],{fences:[...a.ctx.fences,a.row],audits:[{action:'office.provider.refused',object:item,detail:{session:a.row.id,source:'Browser-reported provider outcome',code:input.kind==='limitreached'?'editor_capacity_reached':input.kind,limit:'provider',currentUse:null,maximum:null}}]})
    return Response.json({recorded:true},{headers:{'cache-control':'no-store'}})
   }
   if(request.method==='POST'&&parts[3]==='state'){await commit(env,a.s,[{row:a.row,previous:a.row,remove:true}],{fences:a.ctx.fences,audits:[{action:'office.collabora.close',object:item,detail:{session:a.row.id}}]});return Response.json({closed:true},{headers:{'cache-control':'no-store'}})}
-  if(request.method==='GET'&&parts[3]==='state')return Response.json({version:current.id,restore:file.payload.versions.findLast(v=>v.arrival==='restore')?.id??''},{headers:{'cache-control':'no-store'}})
+  if(request.method==='GET'&&parts[3]==='state')return Response.json(state,{headers:{'cache-control':'no-store'}})
   const lock=await maybe<Lock>(env,'wopi-lock',lockKey(item)),active=lock&&lock.payload.expires>Date.now()?lock:null,provided=request.headers.get('X-WOPI-Lock')??'',override=request.headers.get('X-WOPI-Override')??''
   const commenter=allowed(a.ctx,'comment')&&!allowed(a.ctx,'contribute'),readonly=!allowed(a.ctx,'comment'),document=/\.docx$/i.test(current.filename)
   let editorSize=current.size

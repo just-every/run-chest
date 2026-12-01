@@ -1,6 +1,7 @@
 // Collabora performs its own save, close and reload handshake. Chest never discards the frame on a timer.
 for (const host of document.querySelectorAll('[data-collabora]')) {
  const form = host.querySelector('form'), frame = host.querySelector('iframe'), status = host.querySelector('[data-collabora-status]');
+ const roster = host.querySelector('[data-collabora-presence]');
  const origin = host.dataset.origin, token = form.elements.access_token.value;
  let loaded = false, started = false, stopped = false, checking = false, pending = false, notified = host.dataset.restore;
  const send = (MessageId, Values = {}) => frame.contentWindow.postMessage(JSON.stringify({MessageId, SendTime: Date.now(), Values}), origin);
@@ -26,6 +27,7 @@ for (const host of document.querySelectorAll('[data-collabora]')) {
    if (message.Values?.Status === 'Frame_Ready') send('Host_PostmessageReady');
    if (message.Values?.Status === 'Document_Loaded') {
     loaded = true; pending = false;
+    roster.hidden = false;
     for (const button of host.querySelectorAll('[data-review-decision]')) button.disabled = false;
     status.textContent = 'Editor connected. Restores are checked automatically.';
     check();
@@ -39,22 +41,29 @@ for (const host of document.querySelectorAll('[data-collabora]')) {
   }
  });
  async function check() {
-  if (!started || !loaded || stopped || checking || pending) return;
+  if (!started || !loaded || stopped || checking) return;
   checking = true;
   try {
-   const response = await fetch(host.dataset.state, {headers: {authorization: 'Bearer ' + token}, cache: 'no-store'});
+   const response = await fetch(host.dataset.state, {method: 'POST', headers: {authorization: 'Bearer ' + token, 'content-type': 'application/json'}, body: JSON.stringify({event: 'presence'}), cache: 'no-store'});
+   if (stopped) return;
    if (!response.ok) {
+    roster.textContent = 'Co-author presence is unavailable.';
     status.textContent = 'Cannot check restores. Your access may have ended; keep any unsaved work in the editor.';
     return;
    }
    const state = await response.json();
    if (stopped) return;
-   if (state.restore !== notified) {
+   const names = state.editors.length ? `Also editing: ${state.editors.join(', ')}` : 'No other editors are here.';
+   if (roster.textContent !== names) roster.textContent = names;
+   if (!pending && state.restore !== notified) {
     notified = state.restore; pending = true;
     status.textContent = 'A version was restored. Collabora is reconciling the change. If it reports unsaved work, keep that work before reopening the editor.';
     send('Host_VersionRestore', {Status: 'Pre_Restore'});
    }
-  } catch { status.textContent = 'Restore checks are offline. Keep any unsaved work in the editor.'; }
+  } catch {
+   roster.textContent = 'Co-author presence is unavailable.';
+   status.textContent = 'Restore checks are offline. Keep any unsaved work in the editor.';
+  }
   finally { checking = false; }
  }
  const timer = setInterval(check, 12000);
