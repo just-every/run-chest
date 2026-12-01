@@ -7,7 +7,7 @@ import { fontDocumentResponse } from './base/font-response'
 import { createOperatorAuth, createAuthHandler, createSignInHandler, AuthError, devGate, devNotFound, type AuthConfig } from './modules/operator-auth/index.mjs'
 import { operatorMail } from './mail.server.mjs'
 import { createOwnerClaimHandler, OwnerClaimError } from './modules/owner-claim/index.mjs'
-import branding from './branding.json'
+import { branding, brandTheme } from './branding'
 import { companyResponse } from './chest/organisation/routes'
 import { checkInvitationScope } from './chest/administration/invitations'
 import { administrativeAuthResponse } from './chest/administration/legacy-auth'
@@ -17,7 +17,7 @@ import { requireMfa } from './chest/security/session'
 import { namingInviter } from './chest/invitation-mail'
 
 // The edition's declared theme (public/rer-theme.css), as Base frames link it.
-const theme = { href: '/rer-theme.css', productName: branding.name, accentColor: branding.primaryColor }
+const theme = { href: brandTheme, productName: branding.name, accentColor: branding.primaryColor }
 
 export interface Bindings {
  RER_BUSINESS_TRUST?: string

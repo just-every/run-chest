@@ -23,9 +23,17 @@ try{
   await h.api('/collections',member,{name:'Unauthorized'},403);
   await h.api(`/collections/${collection.id}/grants`,owner,{grants:[{principal:'reviewer@example.test',role:'reviewer'},{principal:'reviewer@example.test',role:'editor'}]});
   const typed=await h.api('/schemas',owner,{name:'Typed evidence',fields:[{name:'reference',type:'text',required:true},{name:'amount',type:'number',required:true},{name:'effective',type:'date',required:true},{name:'covered',type:'boolean',required:true}]});
-  const sample={title:'Typed evidence',collection:collection.id,schema:typed.id,fields:{reference:'Keep original',amount:250,effective:'2028-02-29',covered:false},owner:h.vars.OWNER_EMAIL,reviewer:'reviewer@example.test',filename:'typed.txt',base64:bytes('typed original')};
+  const sample={title:'Typed evidence',collection:collection.id,schema:typed.id,fields:{reference:'Keep <original> & receipt',amount:250,effective:'2028-02-29',covered:false},owner:h.vars.OWNER_EMAIL,reviewer:'reviewer@example.test',filename:'typed.txt',base64:bytes('typed original')};
   for(const fields of [{...sample.fields,effective:'2027-02-29'},{...sample.fields,covered:'false'},{...sample.fields,covered:undefined}])await h.api('/documents',owner,{...sample,fields},400);
   const record=await h.api('/documents',owner,sample);assert.deepEqual(record.payload.fields,sample.fields);
+  const query='/app/library?q='+encodeURIComponent(sample.fields.reference);
+  const match=await h.raw(query,member);
+  assert.equal(match.status,200);
+  const list=await match.text();
+  assert.match(list, /<details class="rec-fields" open><summary>Custom fields<\/summary>/);
+  assert.match(list, /<dt>reference<\/dt><dd>Keep &lt;original&gt; &amp; receipt<\/dd>/);
+  assert.match(list, /<dt>covered<\/dt><dd>No<\/dd>/);
+  assert.doesNotMatch(await (await h.raw(query,stranger)).text(), /class="rec-fields"/);
   await h.api(`/schemas/${typed.id}`,member,{...typed.payload,name:'Unauthorized'},403);
   for(const fields of [[{name:'x',type:'text',required:true},{name:'x',type:'date',required:false}],[{name:'x',type:'unsupported',required:true}]])await h.api(`/schemas/${typed.id}`,owner,{name:'Invalid',fields},400);
   assert.deepEqual((await h.api('/library',owner)).schemas.find(r=>r.id===typed.id),typed);

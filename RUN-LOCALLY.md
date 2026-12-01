@@ -56,7 +56,7 @@ development:
 
 ```sh
 rer install
-rer setup --owner-email you@example.com
+rer setup --owner-email you@example.com --non-interactive
 rer dev
 ```
 
@@ -114,8 +114,9 @@ below their own floor, described next.
 
 Missing non-interactive setup answers exit 3 and name the manifest fields.
 Read `rer-setup.json` and pass a private, mode-0600 JSON object keyed by those
-names using `rer setup --answers PATH --non-interactive`,
-for example `{"OWNER_EMAIL":"owner@example.com"}`. Secret values stay in
+names using `rer setup --answers .seed/answers.json --non-interactive`.
+Use a relative path inside the checkout.
+For example, the file can contain `{"OWNER_EMAIL":"owner@example.com"}`. Secret values stay in
 private inputs and never go in command arguments. A setup rerun with the saved
 owner and origin preserves existing owner/data and exact private settings.
 Conflicting saved identity or origin reports an actionable recovery path.
@@ -138,7 +139,7 @@ after the application health check. With dev identity it then prints
 checkout's dev key in its fragment: opening it signs the browser in through a
 real dev session, and the key is removed from the address bar and kept only as a
 host-only cookie. Treat that line as a credential and open it only on this
-computer. The product name reads **Chest Dev**. `rer dev --as PERSONA` starts as
+computer. The wordmark adds **Dev** to the installation name. `rer dev --as PERSONA` starts as
 one of the seed's personas (`admin` or `member`, real operators at
 `admin@dev.localhost` and so on) or `signed-out`. No email is sent.
 
@@ -305,6 +306,42 @@ editor settings. If you move Chest to a different direct address, rerun setup
 there to update the editor's WOPI allowlist. Use **Administration → Costs** to
 check reachability or confirm the bundled editor later. The file page still
 offers its retained originals for download during an outage.
+
+## Troubleshoot local setup
+
+### When runtime downloads fail
+
+The shell installer puts the launcher in `$HOME/.local/bin`. Add that directory
+to this shell's PATH before using `rer`. The checkout pins Node 22.20.0 and
+pnpm 10.12.4 in `package.json`. On a machine with npm registry access, use
+these pins if the launcher's direct runtime downloads fail:
+
+```sh
+chest_toolchain="$(mktemp -d)"
+npm install --prefix "$chest_toolchain" --no-save node@22.20.0 pnpm@10.12.4
+export PATH="$chest_toolchain/node_modules/.bin:$HOME/.local/bin:$PATH"
+node --version
+pnpm --version
+rer install
+```
+
+Run the remaining commands in the same shell, or add that temporary toolchain
+to PATH again in each new shell.
+
+### Setup completes its work but exits with a cleanup error
+
+Run containers with an init process that reaps orphaned children, for example
+`docker run --init`. In a container that was already started without an init,
+run setup under a Linux subreaper such as `tini -s -- rer setup ...`.
+Without one, the temporary Worker can exit and remain as a zombie. RER 0.2.134
+reports `Your application is running locally failed (Error)` even after claiming
+the owner. Retry setup under the subreaper with the same answers. Setup
+preserves the existing database.
+
+The same container issue can make `rer dev --stop` report a syntax error after
+the listener has closed. Check `/health` at the `RER_READY` address to confirm
+the app has stopped. For the next run, start the container with an init or run
+both the launch and stop from a shell supervised by the same subreaper.
 
 ## The front door (opt-in)
 

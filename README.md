@@ -10,14 +10,27 @@ To start it again later, run `cd run-chest && rer dev`. To be the owner under yo
 
 ```sh
 rer install
-rer setup --owner-email you@example.com
+rer setup --owner-email you@example.com --non-interactive
 rer dev
 ```
+
+If you installed `rer` with the shell installer and it is missing from this
+shell, run `export PATH="$HOME/.local/bin:$PATH"`. If the Node or pnpm download
+fails, use the [pinned toolchain fallback](RUN-LOCALLY.md#when-runtime-downloads-fail).
 
 Chest is a private, owner-operated file system for a business's files: a free,
 open source alternative to Google Drive, Dropbox and Box that you run yourself.
 Phase one needs no provider account. Local D1 and R2 persist under
 `.wrangler/state`; local runs send no email.
+
+## Adapt Chest for your business
+
+Use the [adoption guide](docs/adapt-chest.md) to brand your installation,
+define a record type with custom fields, and change sharing policy. The
+[Kettle & Crumb example](examples/kettle-and-crumb/README.md) walks through
+all three on a fresh checkout.
+
+## Explore Chest
 
 The project site is live at https://run-chest.com, and https://run-chest.com/run
 shows how to run Chest. A local `rer dev` serves the same page at `/run` on the
@@ -110,9 +123,10 @@ rer check --profile first-party
 
 Import requires an empty destination. Full local archives include originals,
 all versions, metadata, portable people/groups/roles/grants, responsibilities,
-review decisions, evidence, trash, audit and import custody. Authentication
-sessions, links, development credentials and provider secrets are
-excluded. Run setup after restore to create new local credentials, then invite
+review decisions, evidence, trash, audit and import custody. Sharing links and
+file requests are retained as inactive history. Authentication sessions,
+sharing link and file request credentials, development credentials and provider
+secrets are excluded. Run setup after restore to create new local credentials, then invite
 staff again using the same portable email identities. Old credentials cannot
 open the restored installation. Keep archives under `exports/`, outside served
 assets; export refuses public directories and builds refuse archived public data.

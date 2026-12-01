@@ -10,13 +10,20 @@ CONTRACT.md change, run `node src/base/contract-docs.mjs write`, then
 generated, so never edit them by hand. Rulings live in RULINGS.md and history
 in CHANGELOG.md. Regenerate the edition lock last with
 `node scripts/edition-authoring/cli.mjs lock`, then run its `check` command.
+After editing `rer-setup.json`, update `setup.sha256` in `rer-project.json`
+to the file's SHA-256 and run `rer check --profile first-party`.
 
 ```sh
 curl -fsSL https://runeditrun.com/install.sh | sh
+export PATH="$HOME/.local/bin:$PATH"
 rer install
-rer setup --owner-email you@example.com
+rer setup --owner-email you@example.com --non-interactive
 rer dev
 ```
+
+See [local runtime troubleshooting](RUN-LOCALLY.md#when-runtime-downloads-fail)
+if `rer install` cannot fetch the pinned Node or pnpm. For company adaptations,
+start with the [adoption guide](docs/adapt-chest.md).
 
 Read [README.md](README.md), [CONTRACT.md](CONTRACT.md), [ACCEPTANCE.md](ACCEPTANCE.md)
 and [RUN-LOCALLY.md](RUN-LOCALLY.md). Chest owns its source and product policy.
@@ -51,7 +58,8 @@ fresh clone with `CHEST_TEST_CHECKOUT=1`; never use that switch on owner data.
 No donor tests are copied. Keep tests small, public-door based and adversarial.
 Do not introduce mock application code or AI stubs. Phase two is unimplemented.
 
-Before heavy work check `sysctl -n vm.loadavg`; above 36 do light work and recheck.
+Before heavy work check the one-minute load with `sysctl -n vm.loadavg`
+(macOS) or `uptime` (Linux). Above 36 do light work and recheck.
 Use `nice -n 15`, at most two workers and one heavy job at a time across agents.
 Stop all owned servers and browsers. Do not read or print global secret files.
 No automatic public release, repository visibility change or provider deployment.
