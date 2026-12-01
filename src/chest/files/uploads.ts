@@ -30,14 +30,14 @@ export async function verifyDropboxOriginals(w: Who, filename: string, revisions
 
 // Admit every verified original before publishing a file. Source revisions never become Chest approvals.
 export async function prepareDropboxFile(env: Bindings, s: Session, w: Who, p: Ctx, filename: string, sourceId: string, originals: Awaited<ReturnType<typeof verifyDropboxOriginals>>) {
- const parent = folderOf(p), space = p.space.id, at = originals[0].inspected.at
+ const parent = folderOf(p), space = p.space.id, at = now()
  unique(await siblings(env, space, parent), filename)
  let payload: Item = { space, parent, type: 'file', name: filename, createdBy: w.email, createdAt: at, updatedAt: at, restricted: true, noDownload: false, grants: [], trash: null, versions: [], current: null }
  for (const { revision, bytes, inspected } of originals) {
   await protect(env, s, { space, parent, name: filename }, bytes)
   await retain(env, bytes, inspected)
   const source: DropboxSource = { provider: 'Dropbox', file: sourceId, revision: revision.id, modifiedAt: revision.modifiedAt }
-  const { id, checksum, size, mediaType, preview, text, parser, at, actor } = inspected
+  const { id, checksum, size, mediaType, preview, text, parser, actor } = inspected
   const version: FileVersion = { id, filename, checksum, size, mediaType, preview, text, parser, at, actor, arrival: 'migration', name: '', source }
   payload = await versionPublication(env, p, payload, version)
  }

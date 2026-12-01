@@ -112,6 +112,7 @@ async function dropboxJourney(p,width){
  assert.deepEqual(received.grants.map(g=>[g.principal,g.role,g.expires]),[['ana@example.test','commenter',expires]]);
  assert.deepEqual(received.publicLinks.map(l=>[l.audience,l.guests,l.expires]),[['guests',['ben@example.test'],expires]]);
  assert.equal(received.item.current,received.versions[0].id);
+ assert.deepEqual(received.versions.map(v=>v.source.revision),['rev-1','rev-0']);
  for(const [index,revision] of file.revisions.entries()){
   const v=received.versions.find(v=>v.source?.revision===revision.id);
   assert.equal(v.source.file,file.id);assert.equal(v.source.modifiedAt,modified[index]);assert.equal(v.checksum,revision.sha256);
@@ -224,6 +225,7 @@ async function accessJourney(p,width,space){
 }
 async function journey(width){
  const p=Object.fromEntries(await Promise.all(people.map(async n=>[n,await as(n,width)]))),xlsx=n=>Buffer.concat([Buffer.from([0x50,0x4b,3,4]),Buffer.from(`budget ${width} revision ${n}`)]);
+ await dropboxJourney(p,width);
  // Mo creates a team space and its members in the browser; Ana builds a nested tree with an ordinary file.
  await go(p.mo,'/app/files');await p.mo.getByLabel('New team space name').fill(`Projects ${width}`);await press(p.mo,'Create team space');
  await p.mo.getByRole('main').getByRole('link',{name:`Projects ${width}`}).click();const space=id(p.mo);await go(p.mo,`/app/spaces/${space}?manage`);
@@ -244,7 +246,6 @@ async function journey(width){
  assert.ok(inDrive.some(c=>c.name===`Budget ${width}.txt`&&c.type==='file')&&inDrive.some(c=>c.name===`Clients ${width}`&&c.type==='folder'));const harbor=(await json(p.mo,`/items/${(await json(p.mo,`/items/${inDrive.find(c=>c.name===`Clients ${width}`).id}`)).children[0].id}`)).children;
  assert.equal(sha(await (await call(p.mo,`/items/${harbor[0].id}/bytes/${(await json(p.mo,`/items/${harbor[0].id}`)).item.current}?download=true`)).body()),sha('Master services '+width));
  assert.match(await moveIn(),/^0 file\(s\) and 0 folder\(s\) added · 2 already there · 0 not added$/);
- await dropboxJourney(p,width);
  await go(p.ana,`/app/spaces/${space}`);await open(p.ana,'New folder');await p.ana.getByLabel('Folder name').fill('Client');await press(p.ana,'Create folder');const client=id(p.ana);
  await open(p.ana,'New folder');await p.ana.getByLabel('Folder name').fill('Contracts');await press(p.ana,'Create folder');const contracts=id(p.ana);
  await uploadResumeJourney(h,p.ana,width,space,contracts);await go(p.ana,`/app/items/${contracts}`);

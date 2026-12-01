@@ -2721,7 +2721,7 @@
       "executable": false
     },
     "src/chest/files/uploads.ts": {
-      "sha256": "0e7369983d9783547cfb5525d4e8211e685aa22f4c5ede2518337f8991fdab3a",
+      "sha256": "cd11528ae9a5535ee358c1d8477b90f7fbae987e331ec58bd880333e155e5443",
       "executable": false
     },
     "src/chest/files/views.ts": {
@@ -2801,7 +2801,7 @@
       "executable": false
     },
     "src/chest/filing/duplicate-view.ts": {
-      "sha256": "b2950b838bbdfdeef39143ac56eb5a9244f2dca28244050f9de39805f13961d4",
+      "sha256": "e0bcf302d3ec56cfae350b7540e123247ddfa8a0665682d4a7bee2a99af77e9a",
       "executable": false
     },
     "src/chest/filing/duplicates.ts": {
@@ -6085,7 +6085,7 @@
       "executable": false
     },
     "tests/chest/browser-files.mjs": {
-      "sha256": "0c1abebb4022f7e9fec6650a82b3e8b9706f6836846394d9f2970289bc4f63e1",
+      "sha256": "423ba6a0b3e7099563243e8ab3c999003de6b9b4f8f8d6f661f9ad7565070f27",
       "executable": false
     },
     "tests/chest/browser-flow.mjs": {
