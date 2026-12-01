@@ -68,9 +68,10 @@ function changedReview(text){const parts=unzipSync(docx());parts['word/document.
 
 async function wordCommentsJourney(h,owner,space,colleague,editor,call){
  const parts=unzipSync(docx()),ns='http://schemas.openxmlformats.org/wordprocessingml/2006/main';
- const wordComment=(id,author,text,date='2026-10-10T10:00:00Z')=>`<w:comment w:id="${id}" w:author="${author}" w:date="${date}"><w:p><w:r><w:t>${text}</w:t></w:r></w:p></w:comment>`;
+ const paragraphId=id=>String(id+1).padEnd(8,'0');
+ const wordComment=(id,author,text,date='2026-10-10T10:00:00Z')=>`<w:comment w:id="${id}" w:author="${author}" w:date="${date}"><w:p w14:paraId="${paragraphId(id)}"><w:r><w:t>${text}</w:t></w:r></w:p></w:comment>`;
  const uploaded=wordComment(0,'review-editor@example.test','Already in the uploaded document');
- const withComments=comments=>strToU8(`<w:comments xmlns:w="${ns}">${comments}</w:comments>`);
+ const withComments=comments=>strToU8(`<w:comments xmlns:w="${ns}" xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml">${comments}</w:comments>`);
  parts['word/comments.xml']=withComments(uploaded);
  parts['word/_rels/document.xml.rels']=strToU8('<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/comments" Target="comments.xml"/></Relationships>');
  parts['[Content_Types].xml']=strToU8(strFromU8(parts['[Content_Types].xml']).replace('</Types>','<Override PartName="/word/comments.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.comments+xml"/></Types>'));
@@ -109,7 +110,7 @@ async function wordCommentsJourney(h,owner,space,colleague,editor,call){
  view=await h.api(path,colleague);assert.notEqual(view.item.current,version);assert.deepEqual(view.comments,[thread]);
 
  // CODE numbers comments by document order. Adding one earlier changes both old IDs.
- const renameId=(xml,from,to)=>xml.replaceAll(`w:id="${from}"`,`w:id="${to}"`);
+ const renameId=(xml,from,to)=>xml.replaceAll(`w:id="${from}"`,`w:id="${to}"`).replaceAll(`w14:paraId="${paragraphId(from)}"`,`w14:paraId="${paragraphId(to)}"`);
  const existing=strFromU8(parts['word/comments.xml']);
  const shifted=renameId(renameId(strFromU8(parts['word/document.xml']),1,2),0,1);
  parts['word/document.xml']=strToU8(shifted.replace('<w:body>',`<w:body><w:p>${mark(0,'Parties to the agreement')}</w:p>`));

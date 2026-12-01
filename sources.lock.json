@@ -3009,7 +3009,7 @@
       "executable": false
     },
     "src/chest/office/review-package.ts": {
-      "sha256": "fd6b3e44ecc8c8f142fdd3760502355a1196c1b603940bbe68be407ba0a3febd",
+      "sha256": "7cb0cfd612c89cd005d23ce4965f753127195147a32ad5ac23a14599efe7258a",
       "executable": false
     },
     "src/chest/office/service.ts": {
@@ -6513,7 +6513,7 @@
       "executable": false
     },
     "tests/chest/wopi-flow.mjs": {
-      "sha256": "e9751c9b3640fc9f52c1d5d0917d3ecb297c75ee2634c48d753daa900732e5b0",
+      "sha256": "590a00047f6f609174e546cd855bcd0db369e88adbc787a9155227e3c6b62d86",
       "executable": false
     },
     "THIRD-PARTY-LICENSES.md": {
