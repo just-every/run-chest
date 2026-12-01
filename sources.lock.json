@@ -213,7 +213,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "861ea5e28e2e948b8dcd871970eaa9239eb25dfe88fb0acf67cbdc2a31288595",
+      "sha256": "87f212a93891d67a95c778ae442c72c9462277e51c94b9c6f5f6b1f2959ed561",
       "executable": false
     },
     "CLAUDE.md": {
@@ -377,7 +377,7 @@
       "executable": false
     },
     "docs/server.md": {
-      "sha256": "c815d13752d868f0e4464915d7d6da8d7bed8a2c214d7c94007d53a0fcf8aae8",
+      "sha256": "a8cec76f90c2258f74299d4d722049a0097937561aebfd4c9bf7ab248336dba4",
       "executable": false
     },
     "docs/set-up.md": {
@@ -581,7 +581,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "68aa158019e5c1796b8bfc16343243bb537bbe6ea8b9a83bcaec162e646e0baf",
+      "sha256": "acdd131058fd89687cb12a6d052cde7f22d4fae32140cc40904912b0099fb905",
       "executable": false
     },
     "packaging.json": {
@@ -977,7 +977,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "50530c1160fe416c772b94369ade9b773ed6366f43b72db677f8659df6f8192c",
+      "sha256": "e857e2a2b3c827213c322d354464628ab577e74f053fc96e14a1e3b5ba9f6e2b",
       "executable": false
     },
     "rer-project.json": {
@@ -1825,7 +1825,7 @@
       "executable": false
     },
     "scripts/installer/deploy.mjs": {
-      "sha256": "8a1970d16f99e43fc539a872937f8471a841050046ac1b219b715a22c5bce765",
+      "sha256": "baebce0680eee7d693541f40e7d4f8cb4dd588634e58016bd952ac8b5d2fdb14",
       "executable": false
     },
     "scripts/installer/local.mjs": {
@@ -1885,7 +1885,7 @@
       "executable": false
     },
     "scripts/server/settings.mjs": {
-      "sha256": "3e0760b1b7b4f0ec7e441a9562688f0b4a4324e53b83a0bc41f4b508095a4102",
+      "sha256": "fcc269004e10f6354dbffa75bb1311371c5c99f09ebfd4cc8dc99f2400914f31",
       "executable": false
     },
     "scripts/sync-companion/api.mjs": {
@@ -1953,7 +1953,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "c2f89b8d8697a54e2652dabe2fcdb53dad2f00ab5d4a12ef9349b658ff8001da",
+      "sha256": "9dab99858755b50bcd5571a074115642c2763915359d82525468925a640b43de",
       "executable": false
     },
     "services/collabora/compose.yaml": {
@@ -6033,7 +6033,7 @@
       "executable": false
     },
     "tests/chest/browser-accessibility.mjs": {
-      "sha256": "ef5310cf3acad90bdca8943d7d6b0ed4d2c1eaf4aedb83d5d0c2bf98f2807010",
+      "sha256": "671fc5313fff94f347a5e7f1d995e415f8eb1c035695608864602663f9c1ff66",
       "executable": false
     },
     "tests/chest/browser-agent-filing.mjs": {
