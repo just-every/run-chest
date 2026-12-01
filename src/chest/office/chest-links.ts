@@ -6,22 +6,25 @@ import { live, type Item } from '../files/model'
 import { search } from '../files/search'
 import { fileTypes } from '../files/search-filters'
 import { namedSharePolicy, share } from '../files/shares'
+import { SharingConfirmation } from '../files/sharing-policy'
 import { ChestError, insist, type Row } from '../model'
 import { problemWords } from '../ui-problems'
 
 type Reader = { email: string; display_name: string }
 const activeReaders = "SELECT email, display_name FROM oa_operators WHERE status='active'"
+const readersPerPage = 5
 const canOpen = (ctx: Ctx) => !ctx.state.trash && allowed(ctx, 'view')
 const targetRow = (target: Ctx) => target.fences.find(r => r.id === target.chain.at(-1)!.id)! as Row<Item>
 
-async function grantRefusal(env: Bindings, author: Who, target: Ctx, email: string) {
+async function viewerGrant(env: Bindings, author: Who, target: Ctx, email: string) {
  try {
   await checkViewerGrant(env, target, email)
   await namedSharePolicy(env, author, target, [email], {})
-  return null
+  return {}
  } catch (error) {
+  if (error instanceof SharingConfirmation) return { warning: problemWords(error.code) }
   if (!(error instanceof ChestError)) throw error
-  return { code: error.code, message: problemWords(error.code) }
+  return { refusal: { code: error.code, message: problemWords(error.code) } }
  }
 }
 
@@ -61,7 +64,7 @@ export async function chestLinks(env: Bindings, session: Session, author: Who, d
   const access = await context(env, reader, file.id)
   if (canOpen(access)) return { granted: true }
   await checkViewerGrant(env, target, person.email)
-  await share(env, session, author, file.id, { principal: person.email, role: 'viewer' }, {
+  await share(env, session, author, file.id, { principal: person.email, role: 'viewer', confirmExternal: input.confirmExternal === true }, {
    target,
    fences: [...document.fences, ...source.fences, ...access.fences],
    preconditions: [{ sql: "INSERT INTO chest_assert(ok) SELECT CASE WHEN EXISTS(SELECT 1 FROM oa_operators WHERE email=? AND status='active') THEN 1 ELSE 0 END", params: [person.email] }],
@@ -69,13 +72,15 @@ export async function chestLinks(env: Bindings, session: Session, author: Who, d
   return { granted: true }
  }
 
- // Named staff who can open the stable source page are the audience we can check.
- const people = await env.DB.prepare(activeReaders + ' AND email<>? ORDER BY email').bind(author.email).all<Reader>()
+ // Keep permission checks within the Worker query budget even for a company-wide document.
+ const offset = input.offset ?? 0
+ insist(Number.isSafeInteger(offset) && offset >= 0, 'invalid_input')
+ const people = await env.DB.prepare(activeReaders + ' AND email<>? ORDER BY email LIMIT ? OFFSET ?').bind(author.email, readersPerPage + 1, offset).all<Reader>()
  const readers = []
- for (const person of people.results) {
+ for (const person of people.results.slice(0, readersPerPage)) {
   const reader = await whoFor(env, person.email)
   if (!canOpen(await context(env, reader, sourceId)) || canOpen(await context(env, reader, file.id))) continue
-  readers.push({ email: person.email, name: person.display_name, refusal: await grantRefusal(env, author, target, person.email) })
+  readers.push({ email: person.email, name: person.display_name, ...await viewerGrant(env, author, target, person.email) })
  }
- return { ...link, readers }
+ return { ...link, readers, nextOffset: people.results.length > readersPerPage ? offset + readersPerPage : null }
 }

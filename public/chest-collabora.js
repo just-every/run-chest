@@ -93,22 +93,39 @@ function chestLinkPicker(panel, token, send, editable) {
   element.textContent = content;
   return element;
  };
- async function request(input, message, receive) {
+ async function fetchAction(input, signal) {
+  const response = await fetch(panel.dataset.endpoint, {
+   method: 'POST',
+   headers: {authorization: 'Bearer ' + token, 'content-type': 'application/json'},
+   body: JSON.stringify(input), signal,
+  });
+  const data = await response.json();
+  return response.ok ? {data} : {error: data.message || 'Chest could not finish that action. Check your access and try again.'};
+ }
+ async function inspect(input, signal) {
+  const result = await fetchAction(input, signal);
+  if (result.error) return result;
+  const readers = new Map();
+  let page = result.data;
+  for (;;) {
+   for (const reader of page.readers) readers.set(reader.email, reader);
+   if (page.nextOffset === null) return {data: {...result.data, readers: [...readers.values()]}};
+   const next = await fetchAction({...input, offset: page.nextOffset}, signal);
+   if (next.error) return next;
+   page = next.data;
+  }
+ }
+ async function request(input, message, receive, load = fetchAction) {
   if (!editable() || activeRequest) return;
   const controller = new AbortController();
   activeRequest = controller;
   status.textContent = message;
   dialog.setAttribute('aria-busy', 'true');
   try {
-   const response = await fetch(panel.dataset.endpoint, {
-    method: 'POST',
-    headers: {authorization: 'Bearer ' + token, 'content-type': 'application/json'},
-    body: JSON.stringify(input), signal: controller.signal,
-   });
-   const data = await response.json();
+   const {data, error} = await load(input, controller.signal);
    if (controller.signal.aborted || !dialog.open) return;
-   if (!response.ok) {
-    status.textContent = data.message || 'Chest could not finish that action. Check your access and try again.';
+   if (error) {
+    status.textContent = error;
     return;
    }
    if (!editable()) {
@@ -152,14 +169,16 @@ function chestLinkPicker(panel, token, send, editable) {
      row.append(text('p', reader.name ? `${reader.name} (${reader.email})` : reader.email));
      if (reader.refusal) row.append(text('p', reader.refusal.message));
      else {
-      const grant = button('Grant viewer access', () => {
-       request({action: 'grant', file: file.id, email: reader.email}, 'Checking sharing policy…', () => {
+      if (reader.warning) row.append(text('p', reader.warning));
+      const label = reader.warning ? 'Confirm external viewer grant' : 'Grant viewer access';
+      const grant = button(label, () => {
+       request({action: 'grant', file: file.id, email: reader.email, confirmExternal: Boolean(reader.warning)}, 'Checking sharing policy…', () => {
         grant.replaceWith(text('p', 'Viewer access granted.'));
         status.textContent = `Viewer access granted to ${reader.name || reader.email}.`;
         if (--missing === 0) insert.textContent = 'Insert link';
        });
       });
-      grant.setAttribute('aria-label', `Grant viewer access to ${reader.name || reader.email}`);
+      grant.setAttribute('aria-label', `${label} to ${reader.name || reader.email}`);
       row.append(grant);
      }
      list.append(row);
@@ -170,7 +189,7 @@ function chestLinkPicker(panel, token, send, editable) {
    selection.hidden = false;
    results.replaceChildren();
    heading.focus();
-  });
+  }, inspect);
  }
  form.addEventListener('submit', event => {
   event.preventDefault();

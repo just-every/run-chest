@@ -10,11 +10,16 @@ export async function liveCollaboraChestLinksJourney(h, owner, browser, {stage})
   await h.api('/people', owner, {action: 'invite', email, name});
   staff[key] = {name, email, cookie: await h.signIn(email, true)};
  }
+ const external = {name: 'External Reader', email: 'zz-external@partner.test'};
+ await h.api('/people', owner, {action: 'invite', email: external.email, name: external.name});
+ external.cookie = await h.signIn(external.email, true);
+ await h.api('/people', owner, {action: 'invite', email: 'another-colleague@example.test', name: 'Unrelated colleague'});
+ await h.signIn('another-colleague@example.test', true);
  const space = (await h.api('/files', owner)).personal;
  const create = (name, bytes, parent) => h.api('/items', owner, {
   space, name, ...(bytes ? {base64: Buffer.from(bytes).toString('base64')} : {type: 'folder'}), ...(parent ? {parent} : {}),
  });
- const share = (id, person, role) => h.api(`/items/${id}/shares`, owner, {principal: person.email, role});
+  const share = (id, person, role) => h.api(`/items/${id}/shares`, owner, {principal: person.email, role, confirmExternal: person === external});
  for (const width of [1440, 390]) {
   const source = await create(`Renewal memo ${width}.docx`, docx());
   const folder = await create(`Restricted agreements ${width}`);
@@ -22,10 +27,10 @@ export async function liveCollaboraChestLinksJourney(h, owner, browser, {stage})
   const visible = await create(`Approved contract ${width}.txt`, 'Approved renewal', folder.id);
   const secret = await create(`Hidden contract ${width}.txt`, 'Confidential draft', folder.id);
   const noShare = await create(`Reference contract ${width}.txt`, 'Reference copy', folder.id);
-  const setSharing = allowEditors => h.api('/link-policy', owner, {
+  const setSharing = (allowEditors, warnExternal = false) => h.api('/link-policy', owner, {
    scope: 'organisation', allowPublic: true, allowOrganisation: true, allowDiscovery: true,
    defaultAudience: 'organisation', defaultRole: 'viewer', organizationDomains: ['example.test'],
-   allowExternal: true, allowNonMembers: true, allowEditors, warnExternal: false, trustedDomains: null,
+   allowExternal: true, allowNonMembers: true, allowEditors, warnExternal, trustedDomains: null,
   });
   for (const person of [staff.allowed, staff.blocked]) await share(source.id, person, 'viewer');
   await share(source.id, staff.author, 'editor');
@@ -150,9 +155,28 @@ export async function liveCollaboraChestLinksJourney(h, owner, browser, {stage})
    await picker.getByRole('button', {name: 'Grant viewer access to Reader B'}).click();
    await expect(picker.getByText('Viewer access granted.', {exact: true})).toBeVisible();
    assert.equal((await h.api(`/items/${visible.id}`, staff.blocked.cookie)).role, 'viewer');
+   await picker.getByRole('button', {name: 'Cancel', exact: true}).click();
+   await setSharing(true, true);
+   await share(source.id, external, 'viewer');
+   const firstPage = await post(reopened.token, staff.author, {action: 'inspect', file: visible.id});
+   assert.equal(firstPage.status, 200);
+   const readers = await firstPage.json();
+   assert.ok(readers.nextOffset > 0);
+   assert.deepEqual(readers.readers, []);
+   await reopened.page.getByRole('button', {name: 'Insert Chest link', exact: true}).click();
+   await select(picker, visible.payload.name);
+   await expect(picker.getByText('Sharing policy requires confirmation before sharing outside the organization.')).toBeVisible();
+   await expect(picker.getByText('Unrelated colleague', {exact: false})).toHaveCount(0);
+   const externalGrant = {action: 'grant', file: visible.id, email: external.email};
+   assert.equal((await post(reopened.token, staff.author, externalGrant)).status, 409);
+   assert.equal((await h.fetch(`/api/chest/items/${visible.id}`, {headers: {cookie: external.cookie}})).status, 403);
+   await picker.getByRole('button', {name: 'Confirm external viewer grant to External Reader'}).click();
+   await expect(picker.getByText('Viewer access granted.', {exact: true})).toBeVisible();
+   assert.equal((await h.api(`/items/${visible.id}`, external.cookie)).role, 'viewer');
+   await setSharing(true);
    await h.api(`/items/${source.id}/unshare`, owner, {principal: staff.author.email});
    assert.equal((await post(reopened.token, staff.author, {action: 'search', q: 'contract'})).status, 403);
-   stage(width + ' reopened the document, verified both readers and accepted a separate viewer grant');
+   stage(width + ' reopened the document, verified both readers and accepted internal and confirmed external viewer grants');
   } catch (error) {
    for (const [index, ctx] of sessions.entries()) {
     for (const page of ctx.pages()) await page.screenshot({path: `test-results/${width}-chest-link-${index}.png`, fullPage: true}).catch(() => {});

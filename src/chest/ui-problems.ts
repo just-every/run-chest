@@ -57,7 +57,7 @@ const words: Record<string, string> = {
  sharing_policy_external_disabled: 'Sharing policy disables sharing with people outside the organization domains.',
  sharing_policy_domain_not_trusted: 'Sharing policy does not trust this person’s email domain.',
  sharing_policy_non_members_disabled: 'Sharing policy allows only space members to receive access.',
- sharing_policy_external_confirmation_required: 'Sharing policy requires external sharing confirmation on the file page.',
+ sharing_policy_external_confirmation_required: 'Sharing policy requires confirmation before sharing outside the organization.',
  editor_sharing_off: 'In this space only managers share. Ask a manager to share it.',
  download_restricted: 'Downloads are turned off for your role here.',
  trash_refused: 'Your role here does not allow moving this to trash.',
