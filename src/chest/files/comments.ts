@@ -4,7 +4,8 @@ import { ChestError, insist, now, text, type Row } from '../model'
 import { assertContent } from '../content-security/scan'
 import { commit, fresh, maybe, next, where } from './repo'
 import { allowed, context, demand, whoFor, type Ctx, type Who } from './access'
-import { deliver, notice } from './notify'
+import { commentNotices, deliver } from './notify'
+import { commentFollowers, saveCommentSubscription } from './comment-preferences'
 import { personLine } from '../names'
 import { digest } from '../blobs'
 import type { ImportedSource } from './comment-import'
@@ -59,47 +60,56 @@ function versionOf(ctx: Ctx, input: any) {
  insist(typeof version === 'string' && item.versions.some(v => v.id === version), 'version_not_found', 404)
  return version
 }
-async function publish(env: Bindings, s: Session, ctx: Ctx, row: Row<Comment>, previous: Row<Comment> | undefined, action: string, emails: Map<string, { ctx: Ctx; type: string }>, message: string) {
- const notes = [...emails].filter(([email]) => email !== s.operator.email).map(([email, info]) => notice(email, info.type, row.payload.item, s.operator.email, message))
- await commit(env, s, [{ row, ...(previous ? { previous } : {}) }, ...notes.map(row => ({ row }))], {
-  fences: [...ctx.fences, ...[...emails.values()].flatMap(r => r.ctx.fences)],
-  preconditions: [...emails.keys()].map(activeGuard),
+type Recipients = Map<string, { ctx: Ctx; type: string; direct: boolean; requiresFollow?: boolean }>
+async function addFollowers(env: Bindings, ctx: Ctx, version: string | null, recipients: Recipients, type: string) {
+ const item = ctx.chain.at(-1)!, owner = ctx.space.payload.kind === 'personal' ? ctx.space.payload.owner : item.payload.createdBy
+ for (const email of new Set([owner, ...await commentFollowers(env, item.id)])) {
+  if (recipients.has(email)) continue
+  const access = await recipient(env, item.id, version, email, false)
+  if (access) recipients.set(email, { ctx: access, type, direct: false, requiresFollow: email !== owner })
+ }
+}
+async function publish(env: Bindings, s: Session, ctx: Ctx, row: Row<Comment>, previous: Row<Comment> | undefined, action: string, recipients: Recipients, message: (type: string) => string) {
+ const notes = await commentNotices(env, s.operator.email, row.payload.item, row.id, recipients, message)
+ await commit(env, s, [{ row, ...(previous ? { previous } : {}) }, ...notes.rows.map(row => ({ row }))], {
+  fences: [...ctx.fences, ...[...recipients.values()].flatMap(r => r.ctx.fences)],
+  preconditions: [...[...recipients.keys()].map(activeGuard), ...notes.preconditions],
   audits: [{ action, object: row.payload.item, detail: { comment: row.id, version: row.payload.version, ...(row.payload.anchor ? { anchor: row.payload.anchor } : {}) } }],
  })
- const delivered = await deliver(env, s, notes)
+ const delivered = await deliver(env, s, notes.rows)
  return { ...row, email: delivered[0]?.payload.email ?? null }
 }
 export async function comment(env: Bindings, s: Session, w: Who, key: string, input: any) {
  const ctx = await context(env, w, key), item = ctx.chain.at(-1)!; demand(ctx, 'comment')
  const version = versionOf(ctx, input), mentions = mentionsOf(input)
  const assignee = typeof input.assignee === 'string' ? input.assignee.trim().toLowerCase() : ''
- const recipients = new Map<string, { ctx: Ctx; type: string }>()
- for (const email of new Set([...mentions, ...(assignee ? [assignee] : [])])) recipients.set(email, { ctx: (await recipient(env, key, version, email, true))!, type: assignee === email ? 'comment.assignment' : 'comment.mention' })
- const owner = ctx.space.payload.kind === 'personal' ? ctx.space.payload.owner : item.payload.createdBy
- if (!recipients.has(owner)) { const ownerCtx = await recipient(env, key, version, owner, false); if (ownerCtx) recipients.set(owner, { ctx: ownerCtx, type: 'comment' }) }
+ const recipients: Recipients = new Map()
+ for (const email of new Set([...mentions, ...(assignee ? [assignee] : [])])) recipients.set(email, { ctx: (await recipient(env, key, version, email, true))!, type: assignee === email ? 'comment.assignment' : 'comment.mention', direct: true })
+ await addFollowers(env, ctx, version, recipients, 'comment')
  const anchor = await anchorOf(env, ctx, version, input)
  const row = fresh<Comment>('comment', { item: key, version, author: s.operator.email, message: text(input.message, 'comment', 4000), at: now(), mentions, ...(assignee ? { assignee } : {}), ...(anchor ? { anchor } : {}) })
  const label = personLine(s.operator.displayName, s.operator.email)
- // Keep recipient-specific wording while every recipient is checked before publication.
- const notes = [...recipients].filter(([email]) => email !== s.operator.email).map(([email, info]) => notice(email, info.type, key, s.operator.email, `${label} ${info.type === 'comment.assignment' ? 'assigned a comment to you' : info.type === 'comment.mention' ? 'mentioned you' : 'commented'} on "${item.payload.name}":\n\n${row.payload.message}`))
- await commit(env, s, [{ row }, ...notes.map(row => ({ row }))], {
-  fences: [...ctx.fences, ...[...recipients.values()].flatMap(r => r.ctx.fences)], preconditions: [...recipients.keys()].map(activeGuard),
-  audits: [{ action: 'comment.add', object: key, detail: { comment: row.id, version, ...(anchor ? { anchor } : {}) } }],
- })
- const delivered = await deliver(env, s, notes)
- return { ...row, email: delivered[0]?.payload.email ?? null }
+ return publish(env, s, ctx, row, undefined, 'comment.add', recipients, type => `${label} ${type === 'comment.assignment' ? 'assigned a comment to you' : type === 'comment.mention' ? 'mentioned you' : 'commented'} on "${item.payload.name}":\n\n${row.payload.message}`)
+}
+async function threadOn(env: Bindings, ctx: Ctx, key: string, id: string) {
+ const row = await maybe<Comment>(env, 'comment', id); insist(row?.payload.item === key, 'comment_not_found', 404)
+ versionOf(ctx, { version: row.payload.version })
+ return row
 }
 async function thread(env: Bindings, w: Who, key: string, id: string) {
  const ctx = await context(env, w, key); demand(ctx, 'comment')
- const row = await maybe<Comment>(env, 'comment', id); insist(row?.payload.item === key, 'comment_not_found', 404)
- versionOf(ctx, { version: row.payload.version })
- return { ctx, row }
+ return { ctx, row: await threadOn(env, ctx, key, id) }
 }
-async function participants(env: Bindings, key: string, row: Row<Comment>, explicit: string[] = [], version = row.payload.version) {
- const people = new Map<string, { ctx: Ctx; type: string }>()
+export async function setCommentSubscription(env: Bindings, s: Session, w: Who, key: string, id: string | null, action: unknown) {
+ const ctx = await context(env, w, key); demand(ctx, 'view')
+ const row = id ? await threadOn(env, ctx, key, id) : null
+ return saveCommentSubscription(env, s, key, row, action, ctx.fences)
+}
+async function participants(env: Bindings, key: string, row: Row<Comment>, explicit: string[] = [], version = row.payload.version, reply = false) {
+ const people: Recipients = new Map()
  for (const email of new Set([row.payload.author, ...(row.payload.mentions ?? []), ...(row.payload.assignee ? [row.payload.assignee] : []), ...(row.payload.taskCustodians ?? []), ...(row.payload.replies?.map(r => r.author) ?? []), ...explicit])) {
   const ctx = await recipient(env, key, version, email, explicit.includes(email))
-  if (ctx) people.set(email, { ctx, type: explicit.includes(email) ? 'comment.mention' : 'comment.reply' })
+  if (ctx) people.set(email, { ctx, type: explicit.includes(email) ? 'comment.mention' : 'comment.reply', direct: reply || explicit.includes(email) })
  }
  return people
 }
@@ -108,28 +118,36 @@ export async function replyComment(env: Bindings, s: Session, w: Who, key: strin
  insist(!row.payload.resolved, 'comment_resolved', 409)
  insist(input.version === undefined || input.version === row.payload.version, 'comment_version_mismatch', 409)
  insist(input.anchor === undefined && input.anchorType === undefined, 'comment_anchor_immutable')
- const mentions = mentionsOf(input), recipients = await participants(env, key, row, mentions)
+ const mentions = mentionsOf(input), recipients = await participants(env, key, row, mentions, row.payload.version, true)
+ await addFollowers(env, ctx, row.payload.version, recipients, 'comment.reply')
  const reply: Reply = { id: crypto.randomUUID(), author: s.operator.email, message: text(input.message, 'reply', 4000), at: now(), mentions }
  const updated = next(row, { ...row.payload, replies: [...(row.payload.replies ?? []), reply] })
- return publish(env, s, ctx, updated, row, 'comment.reply', recipients, `${personLine(s.operator.displayName, s.operator.email)} replied on "${ctx.chain.at(-1)!.payload.name}":\n\n${reply.message}`)
+ return publish(env, s, ctx, updated, row, 'comment.reply', recipients, () => `${personLine(s.operator.displayName, s.operator.email)} replied on "${ctx.chain.at(-1)!.payload.name}":\n\n${reply.message}`)
 }
 export async function resolveComment(env: Bindings, s: Session, w: Who, key: string, id: string, input: any) {
  const { ctx, row } = await thread(env, w, key, id)
  insist(input.decision === 'resolve' || input.decision === 'reopen', 'invalid_comment_decision')
  const resolved = input.decision === 'resolve'; insist(Boolean(row.payload.resolved) !== resolved, 'comment_state_unchanged', 409)
  const updated = next(row, { ...row.payload, resolved: resolved ? { by: s.operator.email, at: now() } : null })
- return publish(env, s, ctx, updated, row, resolved ? 'comment.resolve' : 'comment.reopen', await participants(env, key, row), `${personLine(s.operator.displayName, s.operator.email)} ${resolved ? 'resolved' : 'reopened'} a comment on "${ctx.chain.at(-1)!.payload.name}".`)
+ return publish(env, s, ctx, updated, row, resolved ? 'comment.resolve' : 'comment.reopen', await participants(env, key, row), () => `${personLine(s.operator.displayName, s.operator.email)} ${resolved ? 'resolved' : 'reopened'} a comment on "${ctx.chain.at(-1)!.payload.name}".`)
 }
 export const comments = (env: Bindings, key: string) => where<Comment>(env, 'comment', '$.item', key)
 
-export async function assignedComments(env: Bindings, w: Who) {
+export async function commentTasks(env: Bindings, w: Who) {
  const { decode } = await import('../store')
- const rows = (await env.DB.prepare("SELECT * FROM chest_records WHERE kind='comment' AND (json_extract(payload,'$.assignee')=? OR EXISTS(SELECT 1 FROM json_each(payload,'$.taskCustodians') WHERE value=?)) ORDER BY id").bind(w.email, w.email).all()).results.map(decode<Comment>), result = []
+ const rows = (await env.DB.prepare(`SELECT * FROM chest_records WHERE kind='comment' AND (
+  json_extract(payload,'$.assignee')=? OR EXISTS(SELECT 1 FROM json_each(payload,'$.taskCustodians') WHERE value=?)
+  OR (json_extract(payload,'$.imported') IS NULL AND EXISTS(SELECT 1 FROM json_each(payload,'$.mentions') WHERE value=?))
+  OR EXISTS(SELECT 1 FROM json_each(payload,'$.replies') r, json_each(r.value,'$.mentions') m WHERE json_extract(r.value,'$.imported') IS NULL AND m.value=?)
+ ) ORDER BY id`).bind(w.email, w.email, w.email, w.email).all()).results.map(decode<Comment>), result = []
  for (const row of rows) {
   if (row.payload.resolved) continue
   const ctx = await context(env, w, row.payload.item)
   if (ctx.state.trash || !allowed(ctx, 'view') || row.payload.version && !ctx.chain.at(-1)!.payload.versions.some(v => v.id === row.payload.version)) continue
-  result.push({ id: row.id, item: row.payload.item, name: ctx.chain.at(-1)!.payload.name, message: row.payload.message, at: row.payload.at })
+  const assigned = row.payload.assignee === w.email || row.payload.taskCustodians?.includes(w.email)
+  const mentioned = !row.payload.imported && row.payload.mentions?.includes(w.email)
+  const reply = !assigned && !mentioned ? row.payload.replies?.find(r => !r.imported && r.mentions?.includes(w.email)) : undefined
+  result.push({ id: row.id, item: row.payload.item, name: ctx.chain.at(-1)!.payload.name, message: reply?.message ?? row.payload.message, at: reply?.at ?? row.payload.at, kind: assigned ? 'assignment' : 'mention' })
  }
  return result.sort((a, b) => a.at.localeCompare(b.at) || a.id.localeCompare(b.id))
 }
@@ -167,8 +185,7 @@ export async function carryComment(env: Bindings, s: Session, w: Who, key: strin
  const fingerprint = await digest(new TextEncoder().encode(JSON.stringify([key, id, version, anchor, input.expectedCurrent])))
  const receipt = `comment:carry:${await digest(new TextEncoder().encode(JSON.stringify([s.operator.email, input.key])))}`
  const recipients = await participants(env, key, source, [...new Set([...(source.payload.mentions ?? []), ...(source.payload.assignee ? [source.payload.assignee] : [])])], version)
- const owner = ctx.space.payload.kind === 'personal' ? ctx.space.payload.owner : item.payload.createdBy
- if (!recipients.has(owner)) { const ownerCtx = await recipient(env, key, version, owner, false); if (ownerCtx) recipients.set(owner, { ctx: ownerCtx, type: 'comment.carry' }) }
+ await addFollowers(env, ctx, version, recipients, 'comment.carry')
  const replay = (winner: Row<Comment>) => {
   insist((winner.payload as Comment & { carryFingerprint?: string }).carryFingerprint === fingerprint, 'caller_key_conflict', 409)
   return winner
@@ -181,16 +198,16 @@ export async function carryComment(env: Bindings, s: Session, w: Who, key: strin
   carriedFrom: { thread: source.id, version: source.payload.version, anchor: source.payload.anchor, by: s.operator.email, at }, carryFingerprint: fingerprint,
  }, receipt)
  const message = `${personLine(s.operator.displayName, s.operator.email)} carried a PDF thread forward on "${item.payload.name}":\n\n${row.payload.message}`
- const notes = [...recipients].filter(([email]) => email !== s.operator.email).map(([email]) => notice(email, 'comment.carry', key, s.operator.email, message))
+ const notes = await commentNotices(env, s.operator.email, key, source.id, [...recipients].map(([email, info]) => [email, { ...info, type: 'comment.carry' }]), () => message)
  try {
-  await commit(env, s, [{ row }, ...notes.map(row => ({ row }))], {
-   fences: [...ctx.fences, source, ...[...recipients.values()].flatMap(r => r.ctx.fences)], preconditions: [...recipients.keys()].map(activeGuard),
+  await commit(env, s, [{ row }, ...notes.rows.map(row => ({ row }))], {
+   fences: [...ctx.fences, source, ...[...recipients.values()].flatMap(r => r.ctx.fences)], preconditions: [...[...recipients.keys()].map(activeGuard), ...notes.preconditions],
    audits: [{ action: 'comment.carry', object: key, detail: { comment: row.id, version, anchor, sourceThread: source.id, sourceVersion: source.payload.version, sourceAnchor: source.payload.anchor } }],
   })
  } catch (error) {
   const winner = await maybe<Comment>(env, 'comment', receipt); if (winner) return replay(winner)
   throw error
  }
- await deliver(env, s, notes)
+ await deliver(env, s, notes.rows)
  return row
 }

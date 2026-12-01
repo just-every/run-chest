@@ -7,10 +7,25 @@ import { now, type Person, type Row } from '../model'
 import { commit, fresh, maybe, next } from './repo'
 import type { Notice } from './model'
 import { personName } from '../names'
+import { commentChannels } from './comment-preferences'
 // In-app notices are records; each is also emailed through the installation's mail provider. The notice keeps the
 // provider's real outcome: accepted, suppressed (local runs), not configured, or the failure code.
 export const notice = (to: string, type: string, item: string | null, from: string, message: string, request?: string) => fresh<Notice>('notice', { to, type, item, from, message, at: now(), read: false, email: 'queued', ...(request ? { request } : {}) })
 // `from` is the sender's name, or their address before they set one.
+export async function commentNotices(env: Bindings, from: string, item: string, thread: string, recipients: Iterable<[string, { type: string; direct: boolean; requiresFollow?: boolean }]>, message: (type: string) => string) {
+ const rows: Row<Notice>[] = [], preconditions: { sql: string; params: unknown[] }[] = []
+ for (const [to, { type, direct, requiresFollow }] of recipients) {
+  if (to === from) continue
+  const channels = await commentChannels(env, to, item, thread, direct, requiresFollow)
+  preconditions.push(...channels.preconditions)
+  if (!channels.inApp && !channels.email) continue
+  const row = notice(to, type, item, from, message(type))
+  if (!channels.inApp) row.payload.inApp = false
+  if (!channels.email) row.payload.email = 'suppressed:preference'
+  rows.push(row)
+ }
+ return { rows, preconditions }
+}
 function compose(env: Bindings, n: Notice, from: string) {
  const base = env.AUTH_ORIGIN, open = n.item ? `${base}/app/items/${n.item}` : `${base}/app/files`
  if (n.type === 'security.activity') return {subject:'Chest mass activity alert',text:`${n.message}\n\nReview: ${base}/app/upload-protection`}
@@ -30,6 +45,7 @@ function compose(env: Bindings, n: Notice, from: string) {
 export async function deliver(env: Bindings, actor: Session | null, rows: Row<Notice>[]) {
  const sender = operatorMail(env), updated: { row: Row<Notice>; previous: Row<Notice> }[] = []
  for (const row of rows) {
+  if (row.payload.email === 'suppressed:preference') continue
   let outcome = 'not_configured'
   if (env.MAIL_PROVIDER === 'none') outcome = 'failed:mail_off'
   else if (sender && env.MAIL_FROM) {

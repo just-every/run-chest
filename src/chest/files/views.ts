@@ -7,6 +7,7 @@ import { allowed, context, demand, descend, everything, start, type Ctx, type En
 import { children } from './items'
 import { pending } from './shares'
 import { comments, pdfThreads } from './comments'
+import { commentSubscription } from './comment-preferences'
 import { rewinds } from './rewind'
 import { unfinished } from './uploads'
 import { linksOn } from './public-links'
@@ -51,6 +52,7 @@ export async function itemView(env: Bindings, s: Session, w: Who, key: string) {
  for (const node of ctx.chain.slice(0, -1)) { state = descend(state, node, w, ctx.links); if (state.role) path.push({ id: node.id, name: node.payload.name }) }
  const sharer = allowed(ctx, 'share'), prefs = await prefsOf(env, w), currentVersion = item.payload.versions.find(v => v.id === item.payload.current)
  const lineage=await mergeView(env,s,w,item)
+ const subscription = await commentSubscription(env, w.email, key)
  const threads = (await comments(env, key)).filter(c => c.payload.version === null || lineage.versions.some(v => v.sourceItem === key && v.id === c.payload.version)).map(c => ({ id: c.id, ...c.payload })).sort((a, b) => a.at.localeCompare(b.at) || a.id.localeCompare(b.id))
  await recordAccess(env, s, item, 'item.read')
  return {
@@ -64,7 +66,7 @@ export async function itemView(env: Bindings, s: Session, w: Who, key: string) {
   fileRequests: sharer && item.payload.type === 'folder' ? await requestsOn(env, key) : [],
   requests: sharer ? (await pending(env, w, key)).map(r => ({ id: r.id, requester: r.payload.requester, role: r.payload.role, message: r.payload.message, at: r.payload.at })) : [],
   activity: (await history(env,s,new URLSearchParams({object:key,limit:'100'}))).rows.map(r=>({...r,detail:JSON.parse(r.detail)})),
-  comments: threads, unresolvedPdf: pdfThreads(threads, item.payload.versions),
+  comments: threads, commentSubscription: { muted: subscription.muted, following: subscription.following, owned: (ctx.space.payload.kind === 'personal' ? ctx.space.payload.owner : item.payload.createdBy) === w.email, threads: threads.filter(c => subscription.threads.includes(c.id)).map(c => c.id) }, unresolvedPdf: pdfThreads(threads, item.payload.versions),
   starred: prefs.starred.includes(key), shortcut: prefs.shortcuts.includes(key),
   uploads: allowed(ctx, 'contribute') ? await unfinished(env, w, item.payload.type === 'folder' ? { parent: key } : { item: key }) : [],
   rewinds: item.payload.type === 'folder' && allowed(ctx, 'contribute') ? await rewinds(env, `folder:${key}`) : [],

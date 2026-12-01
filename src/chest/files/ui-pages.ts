@@ -11,6 +11,7 @@ import { detailsPanel } from './ui-panel'
 import { fileTile, icons } from '../../ui/icons'
 import { storagePanel } from '../quota/ui'
 import { spaceCreationPanel, spaceSettingsCard } from './ui-space-policy'
+import { commentModes, type CommentPreferences } from './comment-preferences'
 // Files pages: the files home, a space, Shared with me, trash, notices, access requests and sync devices.
 const inline = { className: 'form form-inline', buttonClass: 'btn btn-outline' }
 const head = (title: string, lede = '') => `<div class="page-head"><h1>${esc(title)}</h1>${lede ? `<p class="lede">${lede}</p>` : ''}</div>`
@@ -66,9 +67,15 @@ export function trashPage(rows: any[]) {
  const item = (t: any) => `<li class="row-tabbed"><div class="row-card person"><div class="person-facts"><strong>${esc(t.name ?? `Item in ${t.space.name}`)}</strong><span class="mono">${esc(t.type)} · ${esc(t.space.name)} · trashed by ${esc(t.trashedBy)} ${stamp(t.trashedAt)}</span></div><div class="row-actions">${form(`/items/${t.id}/restore`, '', 'Restore', '/app/files/trash', inline)}${t.erasable ? form(`/items/${t.id}/erase`, '', 'Erase permanently', '/app/files/trash', inline) : ''}</div></div></li>`
  return head('Trash', 'Items you trashed, and every trashed item in spaces you manage. Trash keeps originals and history until a manager erases them.') + `${selectionControls(rows)}${rows.length ? `<ul class="rows rows-wide">${rows.map(item).join('')}</ul>` : '<div class="empty-state empty-grid"><span class="empty-icon">' + icons.trash + '</span><p class="empty-title">Trash is empty.</p><p class="quiet">Anything you move to trash stays here, with its versions, until a manager erases it.</p></div>'}`
 }
-export function noticesPage(rows: any[], tasks: any[] = []) {
- const assigned = `<section id="tasks" aria-label="Assigned comments"><h2 class="section-title">Assigned comments</h2>${tasks.length ? `<ol class="events">${tasks.map(t => `<li data-task="${esc(t.id)}"><a class="link" href="/app/items/${esc(t.item)}?comment=${esc(t.id)}#comment-${esc(t.id)}">${esc(t.name)}</a><p>${esc(t.message)}</p><p class="mono">Assigned since ${stamp(t.at)}</p></li>`).join('')}</ol>` : '<p>No open assigned comments.</p>'}</section>`
- return head('Notices') + assigned + `<div class="lib-tools">${form('/notices/read', '', 'Mark all read', '/app/notices', inline)}</div>${rows.length ? `<ol class="events">${rows.map(n => `<li><span>${n.payload.read ? '<strong>New</strong> · ' : ''}${esc(noticeWords(n.payload.type))} · ${stamp(n.payload.at)}</span><p>${esc(n.payload.message)}</p>${n.canUndo?form('/filing/moves/'+n.payload.undo+'/undo','','Undo','/app/notices',inline):''}${n.payload.request ? `<a class="link" href="/app/${n.payload.type.startsWith('ownership') ? 'ownership' : 'requests'}/${n.payload.request}">Open request</a>` : n.payload.item ? `<a class="link" href="/app/items/${n.payload.item}">Open</a>` : ''}</li>`).join('')}</ol>` : '<p class="quiet">No notices.</p>'}`
+export function noticesPage(rows: any[], tasks: any[], preferences: CommentPreferences) {
+ const labels = { all: 'All comments on files I own or follow', direct: 'Only mentions, assignments and replies', none: 'None' }
+ const modes = commentModes.map(id => ({ id, label: labels[id] }))
+ const settings = '<section class="card" aria-label="Comment notifications"><h2>Comment notifications</h2>'
+  + form('/notices/comment-preferences', select('In-app comment notifications', 'inApp', modes, preferences.inApp)
+   + select('Email comment notifications', 'email', modes, preferences.email), 'Save comment preferences', '/app/notices')
+  + '</section>'
+ const commentTasks = `<section id="tasks" aria-label="Comment tasks"><h2 class="section-title">Comment tasks</h2>${tasks.length ? `<ol class="events">${tasks.map(t => `<li data-task="${esc(t.id)}"><a class="link" href="/app/items/${esc(t.item)}?comment=${esc(t.id)}#comment-${esc(t.id)}">${esc(t.name)}</a><p>${esc(t.message)}</p><p class="mono">${t.kind === 'mention' ? 'Mentioned' : 'Assigned'} · ${stamp(t.at)}</p></li>`).join('')}</ol>` : '<p>No open comment tasks.</p>'}</section>`
+ return head('Notices') + settings + commentTasks + `<div class="lib-tools">${form('/notices/read', '', 'Mark all read', '/app/notices', inline)}</div>${rows.length ? `<ol class="events">${rows.map(n => `<li><span>${n.payload.read ? '<strong>New</strong> · ' : ''}${esc(noticeWords(n.payload.type))} · ${stamp(n.payload.at)}</span><p>${esc(n.payload.message)}</p>${n.canUndo?form('/filing/moves/'+n.payload.undo+'/undo','','Undo','/app/notices',inline):''}${n.payload.request ? `<a class="link" href="/app/${n.payload.type.startsWith('ownership') ? 'ownership' : 'requests'}/${n.payload.request}">Open request</a>` : n.payload.item ? `<a class="link" href="/app/items/${n.payload.item}">Open</a>` : ''}</li>`).join('')}</ol>` : '<p class="quiet">No notices.</p>'}`
 }
 export function requestsPage(d: any) {
  const decide = d.decide.map((r: any) => `<li><span>${esc(r.requester)} asks for ${esc(r.role)} access to ${r.itemName ? `<a class="link" href="/app/items/${esc(r.item)}">${esc(r.itemName)}</a>` : 'an item that is gone'} · ${stamp(r.at)}</span> <a class="link" href="/app/requests/${r.id}">Decide</a></li>`).join('')
