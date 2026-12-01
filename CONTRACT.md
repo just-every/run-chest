@@ -322,7 +322,7 @@ The CHEST-10 reviewer duty combines with any role from commenter up and adds no 
 **Acceptance.** In the browser at 1440 and 390:
 1. 200 files across two subfolders, 5 of them under no-download, download as one archive whose tree, names and hashes match the manifest, with the 5 listed as excluded.
 2. A bulk move and bulk share where 3 items are refused by role or policy reports 197 successes and 3 refusals.
-3. A server restart mid-job completes the job once, with no duplicate moves or audit entries.
+3. After a server restart mid-move, scheduled runs finish permitted items once, with a refusal for any unprocessed file whose access was revoked. The stored receipt shows the per-item outcomes and no move or audit entry is duplicated.
 
 #### BULK-002 — Archives for guests and request recipients
 
@@ -2329,7 +2329,7 @@ ADMIN-006 runtime source is judged from commit 9d951ccdecac60aea1be5f560119bf2cd
 | `VERSION-001` | Version history and restore by editors | target | done | `tests/chest/files.mjs`; `tests/chest/browser-files.mjs`; `tests/chest/office-restore-flow.mjs`; `tests/chest/wopi-flow.mjs`; `tests/chest/signatures.mjs` |  |
 | `TRANSFER-001` | Resumable uploads in the browser and API | target | partial | `tests/chest/files.mjs`; `tests/chest/browser-files.mjs`; `tests/chest/upload-resume-flow.mjs` | Case-collision and path-length errors are not named in the evidence; the old gap listed only name-taken, too-large and no-access refusals. |
 | `TRANSFER-002` | Whole folders and large originals | target | missing |  | Whole-folder upload, files above 4 GB and the 5 TB limit do not exist. The 5 TB upload itself is register row R-3. |
-| `BULK-001` | Multi-select actions and ZIP downloads in the browser | target | partial | `tests/chest/bulk.mjs`; `tests/chest/browser-bulk.mjs`; `docs/bulk.md` | After a restart a job finishes only on explicit continuation (the old gap's "autonomous server-side execution"); unbounded trees remain. |
+| `BULK-001` | Multi-select actions and ZIP downloads in the browser | target | partial | `tests/chest/bulk.mjs`; `tests/chest/browser-bulk.mjs`; `docs/bulk.md` | The Worker finishes new staff bulk moves after restart and records current-access refusals. Other actions use browser continuation. Unbounded trees remain. |
 | `BULK-002` | Archives for guests and request recipients | target | missing |  | Guest and request-recipient archive grants and the 6 GB guest run do not exist. |
 | `SYNC-001` | Sync protocol for clients | target | partial | `tests/chest/files.mjs`; `tests/chest/scale-sync.mjs` | Fresh-judge candidate: the old gap says this protocol exists; only the native clients (SYNC-008) were missing. |
 | `SYNC-008` | macOS and Windows clients | target | missing |  | No native client exists. |

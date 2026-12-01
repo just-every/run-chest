@@ -4,6 +4,7 @@ import { wopiResponse } from './chest/office/wopi'
 import { integrationsResponse } from './chest/integrations/http'
 import { sweepIntegrations } from './chest/integrations/webhooks'
 import { sweepBackups } from './chest/backups/service'
+import { sweepBulkMoves } from './chest/bulk/jobs'
 import { collectionSweep } from './chest/collection'
 import { withDemo } from './modules/demo/index.mjs'
 import start from '@tanstack/react-start/server-entry'
@@ -39,7 +40,13 @@ function documentResponse(response: Response): Response {
 }
 
 export default withDemo(withOutboundPolicy({
-  async scheduled(_controller, original) { await Promise.all([sweepIntegrations(runtimeBindings(original)),sweepBackups(runtimeBindings(original)),collectionSweep(runtimeBindings(original)),sweepLinkRepairs(runtimeBindings(original)),sweepAgents(runtimeBindings(original)),sweepSignatures(runtimeBindings(original))]) },
+  async scheduled(_controller, original) {
+    const env = runtimeBindings(original)
+    await Promise.all([
+      sweepIntegrations(env), sweepBackups(env), collectionSweep(env), sweepLinkRepairs(env),
+      sweepAgents(env), sweepSignatures(env), sweepBulkMoves(env),
+    ])
+  },
   async email(message, env) { await receiveIntake(runtimeBindings(env), message) },
   async fetch(request, original, execution) {
     const asset = await staticAssetResponse(request, original)

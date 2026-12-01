@@ -26,7 +26,30 @@ try{
   const download=p.waitForEvent('download');await p.getByRole('link',{name:'Download selection ZIP',exact:true}).click();const path=await(await download).path(),zip=unzipSync(new Uint8Array(await readFile(path))),manifest=JSON.parse(strFromU8(zip['chest-manifest.json']));assert.equal(manifest.included.length,3);assert.equal(manifest.excluded.length,0);for(const f of manifest.included)assert.ok(zip[f.path]);
   await p.goto(h.origin+'/app/bulk?'+files.map(f=>'items='+encodeURIComponent(f.id)).join('&'));await p.getByLabel('Action',{exact:true}).selectOption('trash');await press(p,'Start selected action');await settled(p);await shot(p,width,'trash-receipt');assert.match(await p.locator('[role=status]').innerText(),/3 succeeded/);
   await p.goto(h.origin+'/app/files/trash');await shot(p,width,'trash-list');await p.goto(h.origin+'/app/bulk?'+files.map(f=>'items='+encodeURIComponent(f.id)).join('&'));await p.getByLabel('Action',{exact:true}).selectOption('restore');await press(p,'Start selected action');await settled(p);await shot(p,width,'restore-receipt');assert.match(await p.locator('[role=status]').innerText(),/3 succeeded/);
-  await p.reload();await shot(p,width,'stored-receipt');await p.goto(h.origin+'/app/bulk');await shot(p,width,'stored-jobs');assert.ok(await p.getByRole('link',{name:/restore · Completed/}).count());await context.close();
+  await p.reload();await shot(p,width,'stored-receipt');await p.goto(h.origin+'/app/bulk');await shot(p,width,'stored-jobs');assert.ok(await p.getByRole('link',{name:/restore · Completed/}).count());
+
+  const destination=await h.api('/items',cookie,{space,type:'folder',name:`Background move ${width}`});
+  await p.route('**/api/chest/bulk/*/run',route=>route.abort()); // Disconnect the tab's automatic continuation.
+  await p.goto(h.origin+'/app/bulk?'+files.map(f=>'items='+encodeURIComponent(f.id)).join('&'));
+  await p.getByLabel('Action',{exact:true}).selectOption('move');
+  await p.getByText('Destination for move or copy',{exact:true}).click();
+  await p.locator('select[name=space]').selectOption(space);
+  await p.locator('select[name=parent]').selectOption(destination.id);
+  await press(p,'Start selected action');
+  await p.getByText(/You can close this tab/).waitFor();
+  await p.getByText('The move is queued. Check Your jobs for the latest receipt.').waitFor();
+  const receiptPath=new URL(p.url()).pathname;
+  await p.close();
+  await h.scheduled();
+
+  const returned=await context.newPage();
+  await returned.goto(h.origin+'/app/bulk');
+  await returned.getByRole('link',{name:'move · Completed',exact:true}).and(returned.locator(`a[href="${receiptPath}"]`)).click();
+  await settled(returned);
+  assert.match(await returned.locator('[role=status]').innerText(),/3 succeeded · 0 refused/);
+  assert.equal(await returned.getByRole('link',{name:'Open result',exact:true}).count(),3);
+  await shot(returned,width,'background-move-receipt');
+  await context.close();
  }
- console.log('BULK-001 browser selection, streamed ZIP and stored trash/restore receipts at 1440 and 390 passed');
+ console.log('BULK-001 browser selection, streamed ZIP, trash/restore and background move receipts at 1440 and 390 passed');
 }finally{await browser?.close();await h.close()}

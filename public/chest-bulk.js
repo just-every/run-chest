@@ -21,5 +21,9 @@
    job.querySelector('[role=status]').textContent=`Working · ${result.done} of ${result.total} checked · ${result.refused} refused`;
   }
  };
- run().catch(error=>{job.querySelector('[role=status]').textContent=error.message||'The connection ended. Resume the stored job to continue.'});
+ run().catch(error=>{
+  job.querySelector('[role=status]').textContent=job.dataset.bulkBackground==='true'
+   ? 'The move is queued. Check Your jobs for the latest receipt.'
+   : error.message||'The connection ended. Resume the stored job to continue.';
+ });
 })();
