@@ -43,3 +43,22 @@ from PowerShell after use with `Remove-Item Env:CHEST_DEVICE_TOKEN`.
 To preview the names and sizes without mounting, use `list` with the same
 `--origin` and `--folder` options. Use a literal loopback origin and
 `--allow-http` for local HTTP testing.
+
+## Run the local Windows journey
+
+From a disposable checkout on Windows 11, install the locked Chest dependencies
+and build the Worker and the native helper. Run the test from an interactive
+Windows session with Explorer available.
+
+```powershell
+pnpm install --frozen-lockfile
+pnpm run build
+dotnet build scripts/sync-companion/windows/ChestExplorer.csproj --configuration Release
+node tests/chest/windows-explorer.mjs --native
+```
+
+The test creates a temporary Chest, enrolls a device, and counts the bytes from
+the real sync endpoint. It checks the Explorer listing and NTFS residency before
+and after opening a file, then checks the shell’s **Free up space** action. If
+Windows does not expose the localized action to Shell automation, run with
+`--native --manual-free` and choose it in Explorer when prompted.

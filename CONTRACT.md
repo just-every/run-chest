@@ -2304,8 +2304,8 @@ ADMIN-006 runtime source is judged from commit 9d951ccdecac60aea1be5f560119bf2cd
 | Clauses | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
 | Published | 11 | 2 | 0 | 13 |
-| Target and push further | 30 | 49 | 78 | 157 |
-| All | 41 | 51 | 78 | 170 |
+| Target and push further | 30 | 50 | 77 | 157 |
+| All | 41 | 52 | 77 | 170 |
 
 | Clause | Title | Kind | Status | Evidence | Gap |
 | --- | --- | --- | --- | --- | --- |
@@ -2331,10 +2331,10 @@ ADMIN-006 runtime source is judged from commit 9d951ccdecac60aea1be5f560119bf2cd
 | `TRANSFER-002` | Whole folders and large originals | target | missing |  | Whole-folder upload, files above 4 GB and the 5 TB limit do not exist. The 5 TB upload itself is register row R-3. |
 | `BULK-001` | Multi-select actions and ZIP downloads in the browser | target | partial | `tests/chest/bulk.mjs`; `tests/chest/browser-bulk.mjs`; `docs/bulk.md` | After a restart a job finishes only on explicit continuation (the old gap's "autonomous server-side execution"); unbounded trees remain. |
 | `BULK-002` | Archives for guests and request recipients | target | missing |  | Guest and request-recipient archive grants and the 6 GB guest run do not exist. |
-| `SYNC-001` | Sync protocol for clients | target | partial | `tests/chest/files.mjs`; `tests/chest/scale-sync.mjs` | Fresh-judge candidate: the old gap says this protocol exists; only the native clients (SYNC-008) were missing. |
-| `SYNC-008` | macOS and Windows clients | target | missing |  | No native client exists. |
-| `SYNC-009` | Supported platforms and managed install | target | missing |  | No client exists. Notarization and Authenticode receipts are R-4; Jamf and Intune runs are R-5. |
-| `SYNC-010` | Windows 10 22H2 | target | missing |  | No client exists. |
+| `SYNC-001` | Sync protocol for clients | target | partial | `tests/chest/files.mjs`; `tests/chest/scale-sync.mjs` | The device protocol is exercised by the current flows. The desktop journeys remain tracked under SYNC-008. |
+| `SYNC-008` | macOS and Windows clients | target | partial | `scripts/sync-companion/windows/cli.mjs`; `scripts/sync-companion/windows/Program.cs`; `tests/chest/windows-explorer.mjs`; `docs/windows-explorer.md` | Windows 11 has a read-only Explorer companion for one folder with on-demand originals and Free up space. The native Windows journey and 10 GB scale are unverified. Signed packaging, macOS, writeback, live version updates, mirror and cache controls and unsent-work journeys remain. |
+| `SYNC-009` | Supported platforms and managed install | target | missing |  | The supported platform matrix and managed installers remain unverified. Notarization and Authenticode receipts are R-4; Jamf and Intune runs are R-5. |
+| `SYNC-010` | Windows 10 22H2 | target | missing |  | The Explorer companion targets Windows 11. The Windows 10 journey is unimplemented. |
 | `SYNC-002` | Offline edits and lossless conflicts | target | partial | `tests/chest/files.mjs` | The server side keeps the remote version current and files the client bytes as a named conflict; the client offline queue, mode switch and private recovery copy do not exist. |
 | `SYNC-003` | Sync status and device control | target | partial | `tests/chest/files.mjs` | The device list, last contact, revoke and deactivation exist; client states and wipe do not. |
 | `SYNC-011` | Storage-limit refusals in the client | target | missing |  | No native client exists. |
@@ -2393,7 +2393,7 @@ ADMIN-006 runtime source is judged from commit 9d951ccdecac60aea1be5f560119bf2cd
 | `ADMIN-006` | Admin rewind without content access | target | done | `tests/chest/administration.mjs` — ADMIN-006 recovery journey: selected departed-account and team-space recovery through browser controls after restart; every restored path and current and retained-original hash, genuine conflict copies, metadata-only membership and sharing effects, revoked-link and departed-session denial, content and search denial, and immediate refusal of fresh and stored previews and apply after scope removal. |  |
 | `ADMIN-004` | Enforced multi-factor sign-in | target | done | `tests/chest/security.mjs`; `tests/chest/administration.mjs` |  |
 | `QUOTA-001` | Storage limits for users and spaces | target | done | `tests/chest/quota.mjs`; `tests/chest/browser-quota.mjs`; `tests/chest/space-policy.mjs`; `tests/chest/new-files.mjs` |  |
-| `SECURITY-001` | Encryption and secret custody | target | partial | `tests/chest/reading.mjs`; `tests/chest/files.mjs`; `tests/chest/upgrade.mjs`; `tests/chest/restore.mjs` | Transport and owner-storage encryption proof, installation-wide rotation and recovery, runtime-log canaries and the stale-grant race across every mutation door remain, and so does device-cache encryption on the desktop and mobile clients (SYNC-008, MOBILE-002), which do not exist yet. |
+| `SECURITY-001` | Encryption and secret custody | target | partial | `tests/chest/reading.mjs`; `tests/chest/files.mjs`; `tests/chest/upgrade.mjs`; `tests/chest/restore.mjs` | Transport and owner-storage encryption proof, installation-wide rotation and recovery, runtime-log canaries and the stale-grant race across every mutation door remain, and so does device-cache encryption on desktop and mobile (SYNC-008, MOBILE-002). |
 | `SECURITY-002` | Malware scanning and classification | target | done | `tests/chest/content-security-flow.mjs`; `tests/chest/integrations.mjs`; `tests/chest/wopi-flow.mjs`; `docs/content-security.md` |  |
 | `SECURITY-004` | Mass-activity alerts | target | done | `tests/chest/content-security-flow.mjs` |  |
 | `SECURITY-003` | Server-side ransomware protection | target | partial | `tests/chest/browser-upload-protection.mjs`; `docs/upload-protection.md` | Mass rename detection, complete ordinary-version quarantine history and large-original release remain. |

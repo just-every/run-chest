@@ -189,7 +189,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "4f09481e2352b762d1eec9a814479a65aa490111e78fe8d2aee4294fc3bd7cbc",
+      "sha256": "35342e0a8759e8c5b55ea67c1a73512562bdf8b1e83e1feb29799290ecd23e9d",
       "executable": false
     },
     "agent-surface.json": {
@@ -213,7 +213,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "1fb978a8a432bcd4bc3b977b5469e1b45746766f901a7e5389b10976af451c47",
+      "sha256": "af698eb8e785234f21364e0eb78d7af5536309db1cfa87f4b48bf63dca1ec2cb",
       "executable": false
     },
     "CLAUDE.md": {
@@ -221,7 +221,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "a8d4004bdaa0e3fb51bc036d2fe120752147684c45fd4c95db6de99a932a3ade",
+      "sha256": "412a06607d7118ac785ee1065aee6c6a0e7c90ac16b15a0cb5a5ba06132a7143",
       "executable": false
     },
     "DEMO.md": {
@@ -273,7 +273,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "bfbefb45e629837480a711be5a437bfbe75b3f350c7251d643c500e2a0d724de",
+      "sha256": "34d9bc89b1c1a10bc1d1a65de073d076d378a6d57d4efd4eb671fe2ebb7034fa",
       "executable": false
     },
     "docs/collections.md": {
@@ -333,7 +333,7 @@
       "executable": false
     },
     "docs/introduction.md": {
-      "sha256": "dde0e833e12605c1179469300c54c89b1773a0c9e15b9397c0eac35048aff543",
+      "sha256": "84201c6b3f14eeaf2fd0680d3ddc14e2c840283afe5d3e1c869ee14be11f27db",
       "executable": false
     },
     "docs/licenses/pdfjs.txt": {
@@ -417,7 +417,7 @@
       "executable": false
     },
     "docs/windows-explorer.md": {
-      "sha256": "aa9b3649263080ee0613288c4ff5552d50df677fc117e21c8de5be8ccd03d51c",
+      "sha256": "146137e2e4fc095405a206ad67fbe049a752dea34b0d0dc4e4977d48c4b5fce8",
       "executable": false
     },
     "edition.json": {
@@ -6237,7 +6237,7 @@
       "executable": false
     },
     "tests/chest/files.mjs": {
-      "sha256": "f4e9f291fc086c68583f682ddddc1351dfea6fc0cb92ee7f9b5c1fef0b196b00",
+      "sha256": "cc0909c254b1350fcfbd64229437c7467e04c65f4d4dad56cf03819a671499a7",
       "executable": false
     },
     "tests/chest/filing.mjs": {
@@ -6377,7 +6377,7 @@
       "executable": false
     },
     "tests/chest/organization-link-controls-flow.mjs": {
-      "sha256": "4a68f7e409cda8d5a488c3e2881d6c68ae12bec1988e8862491e203d07e9b4d1",
+      "sha256": "1a4bba552a68dc208692869e2bf59f0975f48ea23ed5e62c8655593466169f19",
       "executable": false
     },
     "tests/chest/owner-cloud-restore.mjs": {
@@ -6538,6 +6538,10 @@
     },
     "tests/chest/upload-resume-flow.mjs": {
       "sha256": "19f90113b2424698f3a254a754aa8dba6204dfc4aef345f65913ee6620f9a4f2",
+      "executable": false
+    },
+    "tests/chest/windows-explorer.mjs": {
+      "sha256": "5e7fb011c3eac9c5ae5ccec7b70eb99185b5ef8c54b30434bd080deb0607c1ca",
       "executable": false
     },
     "tests/chest/wopi-flow.mjs": {
