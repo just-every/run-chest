@@ -36,7 +36,11 @@ chmod 600 server.env
 
 Use your domain and a sender verified with your provider. For Resend, use
 `MAIL_PROVIDER=resend` and `RESEND_API_KEY`. `MAIL_API_KEY` also accepts the
-chosen provider's key. The same settings can come from the process environment.
+chosen provider's key. For RER managed mail, use `MAIL_PROVIDER=rer` with the
+`MAIL_FROM`, `MAIL_RELAY_URL` and `MAIL_API_KEY` your Business's `mail.sender`
+gives. Cloudflare Email Sending (`MAIL_PROVIDER=cloudflare`) also needs
+`MAIL_ACCOUNT_ID`. With `CHEST_OUTBOUND_HOSTS`, list the provider's or relay's
+host. The same settings can come from the process environment.
 Do not add development or demo settings. Keep the file out of Git, build output
 and public assets. Runtime credentials are excluded from `rer export`.
 
