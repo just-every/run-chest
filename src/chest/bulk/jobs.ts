@@ -11,12 +11,9 @@ import type { Item } from '../files/model'
 import { commit, fresh, maybe, next, spaceItems, where, withCommitAttachment } from '../files/repo'
 import { actions, receiptKey, type BulkEntry, type BulkJob, type BulkReceipt } from './model'
 
-const belongsTo = (job: BulkJob, s: Session) =>
- job.by === s.operator.email && (!job.background || job.background.operator === s.operator.id)
-
 export async function ownedJob(env: Bindings, s: Session, key: string) {
  const job = await get<BulkJob>(env, 'bulk-job', key)
- insist(belongsTo(job.payload, s), 'not_found', 404); return job
+ insist(job.payload.by === s.operator.email, 'not_found', 404); return job
 }
 export function selection(input: any): string[] {
  let values = input.items ?? input.selection
@@ -49,9 +46,12 @@ export async function createJob(env: Bindings, s: Session, input: any) {
  for (const key of ['space','parent','principal','role','expires','message','zone','confirmExternal','confirmNonMember']) if (input[key] !== undefined && input[key] !== '') args[key] = input[key]
  // The destination is explicit: a missing parent means the selected space's root.
  if (input.action === 'move' || input.action === 'copy') { insist(typeof input.space === 'string' && input.space, 'invalid_space'); args.parent = input.parent || null }
- const background = input.action === 'move' && !sessionAgent(s) ? { operator: s.operator.id, version: s.operator.version } : undefined
- const job = fresh<BulkJob>('bulk-job', { by: s.operator.email, at: now(), action: input.action, input: args, entries, state: 'active', background })
- await commit(env, s, [{ row: job }], { audits: [{ action: 'bulk.create', object: job.id, detail: { action: input.action, items: entries.length } }] })
+ const job = fresh<BulkJob>('bulk-job', { by: s.operator.email, at: now(), action: input.action, input: args, entries, state: 'active' })
+ const statements = input.action === 'move' && !sessionAgent(s) ? [{
+  sql: 'INSERT INTO chest_bulk_move_authority (job_id,operator_id,operator_version) VALUES (?,?,?)',
+  params: [job.id, s.operator.id, s.operator.version],
+ }] : []
+ await commit(env, s, [{ row: job }], { statements, audits: [{ action: 'bulk.create', object: job.id, detail: { action: input.action, items: entries.length } }] })
  return viewJob(env, s, job)
 }
 export const receipts = (env: Bindings, key: string) => where<BulkReceipt>(env, 'bulk-result', '$.job', key)
@@ -64,7 +64,8 @@ export async function viewJob(env: Bindings, s: Session, job: Row<BulkJob>, cata
  })
  const done = entries.filter(e => e.outcome !== 'pending').length, refused = entries.filter(e => e.outcome === 'refused').length
  const state = job.payload.state === 'cancelled' ? 'cancelled' : done < entries.length ? 'pending' : refused ? 'partial' : job.payload.action === 'download' ? 'ready' : 'complete'
- const background = job.payload.background?.version === s.operator.version && job.payload.background?.operator === s.operator.id
+ const background = job.payload.action === 'move' && state === 'pending' &&
+  !!await env.DB.prepare('SELECT 1 FROM chest_bulk_move_authority WHERE job_id=? AND operator_id=? AND operator_version=?').bind(job.id, s.operator.id, s.operator.version).first()
  return { id: job.id, action: job.payload.action, at: job.payload.at, state, background, total: entries.length, done, refused, succeeded: done - refused, entries }
 }
 export async function runJob(env: Bindings, s: Session, key: string, input: any = {}) {
@@ -130,11 +131,12 @@ async function advanceJob(env: Bindings, s: Session, job: Row<BulkJob>, count: n
 export async function sweepBulkMoves(env: Bindings) {
  // Only new staff moves carry durable authority. Skip cancelled jobs, finished jobs and invalidated accounts.
  const { results } = await env.DB.prepare(`
-  SELECT job.*, operator.role AS operator_role
-  FROM chest_records job
-  JOIN oa_operators operator ON operator.id = json_extract(job.payload, '$.background.operator')
+  SELECT job.*, operator.id AS operator_id, operator.role AS operator_role, operator.version AS operator_version
+  FROM chest_bulk_move_authority authority
+  JOIN chest_records job ON job.id = authority.job_id
+  JOIN oa_operators operator ON operator.id = authority.operator_id
    AND operator.email = json_extract(job.payload, '$.by')
-   AND operator.version = json_extract(job.payload, '$.background.version')
+   AND operator.version = authority.operator_version
    AND operator.status = 'active'
   WHERE job.kind = 'bulk-job'
    AND json_extract(job.payload, '$.action') = 'move'
@@ -146,20 +148,22 @@ export async function sweepBulkMoves(env: Bindings) {
    )
   ORDER BY json_extract(job.payload, '$.at'), job.id
   LIMIT 5
- `).all<{operator_role: Operator['role']}>()
+ `).all<{operator_id: string; operator_role: Operator['role']; operator_version: number}>()
  let remaining = 20
  for (const row of results) {
-  const job = decode<BulkJob>(row), { by, background } = job.payload
-  const { operator, version } = background!
+  const job = decode<BulkJob>(row), { by } = job.payload
   // Like other standing jobs, this actor has no browser credential. The job revision and active operator
   // version are checked inside the same transaction as the move and its receipt.
   const actor = {
    id: `bulk-move:${job.id}`,
    kind: 'scheduled bulk move',
-   operator: { id: operator, email: by, role: row.operator_role },
+   operator: { id: row.operator_id, email: by, role: row.operator_role },
    predicate: {
-    sql: "EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND email=? AND version=? AND status='active')",
-    params: [operator, by, version],
+    sql: `EXISTS(
+     SELECT 1 FROM chest_bulk_move_authority a JOIN oa_operators o ON o.id=a.operator_id AND o.version=a.operator_version
+     WHERE a.job_id=? AND o.id=? AND o.email=? AND o.version=? AND o.status='active'
+    )`,
+    params: [job.id, row.operator_id, by, row.operator_version],
    },
   } as unknown as Session
   remaining -= await advanceJob(env, actor, job, remaining, () => whoFor(env, by))
@@ -172,6 +176,6 @@ export async function cancelJob(env: Bindings, s: Session, key: string) {
  return viewJob(env, s, await ownedJob(env, s, key))
 }
 export async function jobs(env: Bindings, s: Session) {
- const catalog=await everything(env,await who(env,s)), rows=(await list<BulkJob>(env,'bulk-job')).filter(j=>belongsTo(j.payload,s)).sort((a,b)=>b.payload.at.localeCompare(a.payload.at)).slice(0,50)
+ const catalog=await everything(env,await who(env,s)), rows=(await list<BulkJob>(env,'bulk-job')).filter(j=>j.payload.by===s.operator.email).sort((a,b)=>b.payload.at.localeCompare(a.payload.at)).slice(0,50)
  return Promise.all(rows.map(j=>viewJob(env,s,j,catalog)))
 }

@@ -4,7 +4,7 @@ Select files and folders in a browser listing or search, then choose **Actions f
 
 Chest stores a private job for the initiating person. Its page lists successes, refusals and pending items separately. You can close the tab after starting a move. The Worker checks for pending moves every 15 minutes and processes them in batches, including after a restart. Return to **Your jobs** to see the receipt or continue immediately. Other actions and moves queued before background processing was available can resume from the job page. Cancellation stops remaining work and keeps completed changes.
 
-Scheduled moves use the initiating staff account's current file access. A change to the account's role or active status ends its scheduled authorization. An active account can sign in and resume its job using its current access.
+Scheduled moves use the initiating staff account's current file access. A change to the account's role or active status ends its scheduled authorization. Backup recovery preserves the job and its receipts, and the initiating staff member can sign in and resume the recovered job.
 
 Every item uses current rights and sharing policy when processed. Grant removal, a role downgrade, a destination refusal or policy change can produce a partial result. Items the person can no longer see are unnamed. The existing move/copy/share/trash/restore implementations enforce their normal rules and retain their usual audit events. Each mutation and its deterministic job receipt commit in one database transaction. Competing continuations cannot duplicate a copy or move, and a connection failure after commit is reconciled from the receipt. An uncertain failure stays pending rather than being called a refusal or success.
 

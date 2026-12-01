@@ -269,7 +269,7 @@
       "executable": false
     },
     "docs/bulk.md": {
-      "sha256": "0b1aed983e2a88255603f0144f2129e8c4128b71dd77022ca59f6cc735724685",
+      "sha256": "90e4d78be9e4c53841824a07e96c41158b51d9cd94c1edfc291b923cf6a9fb63",
       "executable": false
     },
     "docs/CLAIMS.md": {
@@ -425,7 +425,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "258d5cc2e55c79f129c2277422ee64b0d8f8d910dff1703204e18d45f878629e",
+      "sha256": "3782c96b740367b42668989c4a7ad0ddd2249702cabfa653e94b018b4cffead6",
       "executable": false
     },
     "migrations/core/0001_owner.sql": {
@@ -566,6 +566,10 @@
     },
     "migrations/core/0035_agent_replay_custody.sql": {
       "sha256": "05c475cfb42504c4254a773817b3b204936722b2112ce2e3ac884c2d4827a453",
+      "executable": false
+    },
+    "migrations/core/0036_bulk_move_authority.sql": {
+      "sha256": "ed87bf83287b171e9d51dab7624ed8667daf18e42147a1a95741f7e0fa0efb42",
       "executable": false
     },
     "ONBOARDING.md": {
@@ -1025,7 +1029,7 @@
       "executable": false
     },
     "scripts/backup/database.mjs": {
-      "sha256": "ae08d0c65ee402c6404f80213e6b9a60aa473bfb67102a82a618d1aa2c344f0d",
+      "sha256": "0d8e792534efc3f49e848b869102f84bf78d4d3335a742e74b9189c377064407",
       "executable": false
     },
     "scripts/backup/hosted.mjs": {
@@ -1797,7 +1801,7 @@
       "executable": false
     },
     "scripts/hosted-restore.mjs": {
-      "sha256": "00cf170692455caba4571fc4918baa52428cb7bac5bd2812e710ae6fbcd2889f",
+      "sha256": "44a1abdb8633a52fbd5c61aed1adf2037878c420144c2c65c25c1eeaedaade07",
       "executable": false
     },
     "scripts/hosted/account.mjs": {
@@ -1853,7 +1857,7 @@
       "executable": false
     },
     "scripts/portability/policy.mjs": {
-      "sha256": "07728fa6981d994ed6c57a838b3afcec4cf3e24fb2dc9aa1650713bcad4dc3e6",
+      "sha256": "831e5e7b98fa59158c8eb8dc37ee3647978ecdaf0725488378cd85f126c35213",
       "executable": false
     },
     "scripts/portability/remote-bindings.mjs": {
@@ -2325,11 +2329,11 @@
       "executable": false
     },
     "src/chest/bulk/jobs.ts": {
-      "sha256": "880e63674d0bf01966b6f9f4482c3e1f89919c06c4fa4c3309d44fd1cbce023b",
+      "sha256": "c73a22f87913a72aaf0b8dd3b8a6b1b213d01bf6963de223455fdbe99a25a324",
       "executable": false
     },
     "src/chest/bulk/model.ts": {
-      "sha256": "84b41da30b30aea3be5c2fe50776e11feae0966f6a0691706aa9412b2a26b055",
+      "sha256": "8302b55c525b389520b34ab97ab48f5cec595edb20e0b9852ca6a26e3f539253",
       "executable": false
     },
     "src/chest/bulk/ui.ts": {
@@ -6021,7 +6025,7 @@
       "executable": false
     },
     "tests/chest/backup-archive.mjs": {
-      "sha256": "7398721312f1733bc00d6b754e88c8279ecb45b7392337584800049332761887",
+      "sha256": "a3b5cc851bae99ee9ddfc6e6504bfea477364b4da5360d13e40e845d25945b0a",
       "executable": false
     },
     "tests/chest/backup-sandbox.mjs": {

@@ -9,6 +9,7 @@ const portableAuth = new Set(['oa_operators', 'oa_invitation_cancellations', 'oa
 export const excludedTable = name =>
   /^(agent_door_|bs_)/.test(name) ||
   name.startsWith('oa_') && !portableAuth.has(name) || name.startsWith('oc_') ||
+  name === 'chest_bulk_move_authority' ||
   name.startsWith('rer_dependency_') || name.startsWith('rer_portability_') && !['rer_portability_state', 'rer_portability_journal', 'rer_portability_epochs'].includes(name) ||
   name.startsWith('ik_door_') && !['ik_door_namespaces'].includes(name) ||
   /^(chest_(mfa_(?!policy)|sso_|saml_|scim_tokens$|scim_resources$|device_credentials$|integration_secrets$|reader$|signing_key$)|rer_mail_)/.test(name);
