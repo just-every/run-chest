@@ -55,7 +55,7 @@ try {
  const reply = async (id, message, mention = '') => {
   await open(author);
   const thread = author.locator(`[data-comment="${id}"]`);
-  await thread.getByText('Reply', {exact: true}).click();
+  await thread.locator('summary').filter({hasText: /^Reply$/}).click();
   await thread.getByLabel('Reply', {exact: true}).fill(message);
   if (mention) await thread.getByLabel('Mention in reply (email addresses, comma separated)').fill(mention);
   await press(author, thread, 'Post reply');

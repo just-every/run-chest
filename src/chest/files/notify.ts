@@ -8,10 +8,8 @@ import { commit, fresh, maybe, next } from './repo'
 import type { Notice } from './model'
 import { personName } from '../names'
 import { commentChannels } from './comment-preferences'
-// In-app notices are records; each is also emailed through the installation's mail provider. The notice keeps the
-// provider's real outcome: accepted, suppressed (local runs), not configured, or the failure code.
+// Notices record the mail outcome, including suppression when that channel is disabled.
 export const notice = (to: string, type: string, item: string | null, from: string, message: string, request?: string) => fresh<Notice>('notice', { to, type, item, from, message, at: now(), read: false, email: 'queued', ...(request ? { request } : {}) })
-// `from` is the sender's name, or their address before they set one.
 export async function commentNotices(env: Bindings, from: string, item: string, thread: string, recipients: Iterable<[string, { type: string; direct: boolean; requiresFollow?: boolean }]>, message: (type: string) => string) {
  const rows: Row<Notice>[] = [], preconditions: { sql: string; params: unknown[] }[] = []
  for (const [to, { type, direct, requiresFollow }] of recipients) {
@@ -26,6 +24,7 @@ export async function commentNotices(env: Bindings, from: string, item: string, 
  }
  return { rows, preconditions }
 }
+// `from` is the sender's name, or their address before they set one.
 function compose(env: Bindings, n: Notice, from: string) {
  const base = env.AUTH_ORIGIN, open = n.item ? `${base}/app/items/${n.item}` : `${base}/app/files`
  if (n.type === 'security.activity') return {subject:'Chest mass activity alert',text:`${n.message}\n\nReview: ${base}/app/upload-protection`}

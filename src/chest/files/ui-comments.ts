@@ -57,7 +57,7 @@ function original(d: any, c: any) {
 function thread(d: any, c: any, returnTo: string) {
  const path = `/items/${d.id}/comments/${c.id}`
  const muted = d.commentSubscription.threads.includes(c.id)
- const mute = form(`${path}/subscription`, hidden('action', muted ? 'unmute' : 'mute'), muted ? 'Unmute thread' : 'Mute thread', `${returnTo}#comment-${c.id}`, inline)
+ const mute = form(`${path}/subscription`, hidden('action', muted ? 'unmute' : 'mute'), muted ? 'Unmute thread' : 'Mute thread', `${returnTo}?comment=${c.id}#comment-${c.id}`, inline)
  const replies = (c.replies ?? []).map((r: any) => `<li><span class="mono">${esc(r.author)} · ${stamp(r.at)}</span><p>${esc(r.message)}</p>${r.mentions?.length ? `<p>Mentioned: ${r.mentions.map(esc).join(', ')}</p>` : ''}</li>`).join('')
  const provenance = c.imported ? `<p class="mono">Migrated from ${esc(c.imported.provider)} · Source file ${esc(c.imported.file)} · Source thread ${esc(c.imported.id)} · Source state: ${esc(c.imported.state ?? 'recorded')}</p>${c.imported.anchorMissing ? `<p>Anchor not found</p><blockquote>${esc(c.imported.quotedText)}</blockquote>` : ''}${c.assignmentGap ? `<p>${esc(c.assignmentGap)}</p>` : ''}` : ''
  const state = c.resolved ? `<p class="quiet">${c.resolved.source ? 'Resolved in source · State recorded' : `Resolved by ${esc(c.resolved.by)}`} · ${stamp(c.resolved.at)}</p>` : ''
