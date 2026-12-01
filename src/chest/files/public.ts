@@ -1,8 +1,7 @@
 import { renderRestrictedVersion } from './restricted-preview'
 import { meterOriginal } from '../administration/egress'
 import { openCollabora } from '../office/wopi'
-import { guestAuthority } from './guest-mutations'
-import { guestTools, guestPage, guestChange, guestVersion } from './guest-mutations'
+import { guestAuthority, guestTools, guestPage, guestChange, guestVersion, guestUpload } from './guest-mutations'
 import { activity } from '../content-security/activity'
 import { transferPublic } from '../transfers/public'
 import { runtimeBindings, type Bindings } from '../../auth.server'
@@ -29,9 +28,15 @@ export async function publicResponse(request: Request, original: Bindings): Prom
  const url = new URL(request.url), [door, secret, sub, key, extra] = url.pathname.split('/').filter(Boolean)
  if ((door !== 'l' && door !== 'r') || !secret || extra !== undefined) return null
  const env = runtimeBindings(original)
+ const guestUploads=door==='l'&&sub==='uploads'
  try {
   if (request.method === 'POST') insist(request.headers.get('origin') === env.AUTH_ORIGIN && request.headers.get('sec-fetch-site') !== 'cross-site', 'invalid_origin', 403)
   else insist(request.method === 'GET' || request.method === 'HEAD', 'method_not_allowed', 405)
+  if(guestUploads){
+   const r=await resolveLink(env,secret)
+   if('refused' in r)throw new ChestError(r.refused,refusedLink(r.refused).status)
+   return await guestUpload(env,request,r,key)
+  }
   if (door === 'l') { const transfer=await transferPublic(env,request,secret,sub,key);if(transfer)return transfer }
   if(door==='l'&&sub==='sign-out'&&request.method==='POST'){
    const r=await resolveLink(env,secret);if('refused' in r)return refusedLink(r.refused)
@@ -59,7 +64,7 @@ export async function publicResponse(request: Request, original: Bindings): Prom
   if (door === 'l' && sub === 'f' && key && request.method === 'GET') return await download(env, request, secret, key)
   if (door === 'r') return await requestResponse(env, request, secret, sub, key)
   return refusedLink('not_found')
- } catch (e) { const r = failure(e), body = await r.json() as { error: string }; return publicPage('Not accepted', `<p>Chest did not accept that request.</p><p class="mono">${body.error}</p>`, r.status) }
+ } catch (e) { const r = failure(e); if(guestUploads)return r; const body = await r.json() as { error: string }; return publicPage('Not accepted', `<p>Chest did not accept that request.</p><p class="mono">${body.error}</p>`, r.status) }
 }
 async function locked(env: Bindings, request: Request, r: Resolved) { return !!r.link.payload.password && !await unlocked(env, request, r.link.id, r.link.payload.password.hash) }
 async function open(env: Bindings, request: Request, secret: string) {

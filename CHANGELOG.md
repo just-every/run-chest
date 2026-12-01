@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Verified guests can resume large uploads from their shared folder after a lost connection or reload. Chest checks the same invitation and verified email at each step, attributes the published original to the guest, and blocks completion if the invitation is revoked.
+
 ## 0.2.3 — 2026-11-30
 
 Release carries the site bundle.

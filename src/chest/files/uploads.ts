@@ -13,18 +13,31 @@ import { day, name, type FileVersion, type Item } from './model'
 // the open session and sends only the missing parts. Completion verifies every byte before the file appears.
 export const PART = 8 * 1024 * 1024, MAX = 4 * 1024 ** 3
 type Target = { space: string; parent: string | null; item: string | null }
-export type Upload = Target & { filing?: Item['filing']; owner: string; name: string; size: number; lastModified: number; checksum: string | null; partSize: number; key: string; multipart: string; state: 'open' | 'complete'; result?: { item: string; version: string }; createdAt: string; expiresAt: string }
+export type Upload = Target & { filing?: Item['filing']; owner: string; guestLink?: string; name: string; size: number; lastModified: number; checksum: string | null; partSize: number; key: string; multipart: string; state: 'open' | 'complete'; result?: { item: string; version: string }; createdAt: string; expiresAt: string }
 type Part = { upload: string; n: number; etag: string; size: number }
 const count = (u: Upload) => Math.ceil(u.size / u.partSize)
 const expected = (u: Upload, n: number) => n < count(u) ? u.partSize : u.size - (count(u) - 1) * u.partSize
 const parts = (env: Bindings, key: string) => where<Part>(env, 'upload-part', '$.upload', key)
+// Guest reservations belong to one invitation and verified email, including after re-verification.
+const owns = (w: Who, u: Upload) => u.owner === w.email && u.guestLink === w.guest?.link
+export async function readUploadBody(request: Request, max: number, code: string) {
+ insist(request.body && Number(request.headers.get('content-length') ?? 0) <= max, code)
+ const reader = request.body.getReader(), bytes = new Uint8Array(max)
+ let size = 0
+ for (;;) {
+  const { done, value } = await reader.read()
+  if (done) return bytes.subarray(0, size)
+  if (size + value.length > max) { await reader.cancel(); throw new ChestError(code) }
+  bytes.set(value, size); size += value.length
+ }
+}
 // The person may still add to the place (or replace the file) on every request, not only when the session opened.
 async function allowedTarget(env: Bindings, w: Who, t: { space?: unknown; parent?: unknown; item?: unknown }): Promise<Target> {
  if (typeof t.item === 'string' && t.item) { const ctx = await context(env, w, t.item), item = ctx.chain.at(-1)!; demand(ctx, 'contribute'); insist(item.payload.type === 'file', 'not_a_file'); return { space: ctx.space.id, parent: item.payload.parent, item: item.id } }
  const p = await place(env, w, t.space, t.parent); return { space: p.space.id, parent: folderOf(p), item: null }
 }
 async function mine(env: Bindings, w: Who, key: string) {
- const row = await maybe<Upload>(env, 'upload', key); if (!row || row.payload.owner !== w.email) throw new ChestError('not_found', 404)
+ const row = await maybe<Upload>(env, 'upload', key); if (!row || !owns(w, row.payload)) throw new ChestError('not_found', 404)
  return row
 }
 async function view(env: Bindings, row: Row<Upload>) {
@@ -36,7 +49,7 @@ export async function begin(env: Bindings, s: Session, w: Who, input: any) {
  insist(Number.isSafeInteger(size) && size > 0, 'invalid_size'); insist(size <= MAX, 'file_too_large', 413)
  insist(input.checksum === undefined || (typeof input.checksum === 'string' && /^[0-9a-f]{64}$/.test(input.checksum)), 'invalid_checksum')
  if (!target.item) unique(await siblings(env, target.space, target.parent), value)
- const open = (await where<Upload>(env, 'upload', '$.owner', w.email)).find(r => { const u = r.payload; return u.state === 'open' && Date.parse(u.expiresAt) > Date.now() && u.space === target.space && u.parent === target.parent && u.item === target.item && u.name === value && u.size === size && u.lastModified === lastModified })
+ const open = (await where<Upload>(env, 'upload', '$.owner', w.email)).find(r => { const u = r.payload; return owns(w,u) && u.state === 'open' && Date.parse(u.expiresAt) > Date.now() && u.space === target.space && u.parent === target.parent && u.item === target.item && u.name === value && u.size === size && u.lastModified === lastModified })
  const ctx = target.item ? await context(env,w,target.item) : await place(env,w,target.space,target.parent)
  const existingItem = target.item ? ctx.chain.at(-1)!.payload : {type:'file',createdBy:w.email} as Item
  // Reservations have no trusted media type yet. A scan-intake reservation may defer missing values;
@@ -46,7 +59,7 @@ export async function begin(env: Bindings, s: Session, w: Who, input: any) {
   const updated=next(open,{...open.payload,filing});await commit(env,s,[{row:updated,previous:open}],{fences:ctx.fences});return view(env,updated)
  }
  const key = id(), staging = `uploads/${key}`, multipart = await env.BLOBS.createMultipartUpload(staging), at = now()
- const row = fresh<Upload>('upload', { ...target, filing, owner: w.email, name: value, size, lastModified, checksum: input.checksum ?? null, partSize: PART, key: staging, multipart: multipart.uploadId, state: 'open', createdAt: at, expiresAt: new Date(Date.now() + 6 * day).toISOString() }, key)
+ const row = fresh<Upload>('upload', { ...target, filing, owner: w.email, guestLink: w.guest?.link, name: value, size, lastModified, checksum: input.checksum ?? null, partSize: PART, key: staging, multipart: multipart.uploadId, state: 'open', createdAt: at, expiresAt: new Date(Date.now() + 6 * day).toISOString() }, key)
  await commit(env, s, [{ row }], { fences:ctx.fences, audits: [{ action: 'upload.begin', object: key, detail: { ...target, size } }] })
  return view(env, row)
 }
@@ -56,7 +69,7 @@ export async function receive(env: Bindings, s: Session, w: Who, key: string, n:
  insist(Number.isSafeInteger(n) && n >= 1 && n <= count(u), 'invalid_part')
  await allowedTarget(env, w, u)
  const length = Number(request.headers.get('content-length') ?? -1); insist(length === -1 || length === expected(u, n), 'part_size')
- const bytes = new Uint8Array(await request.arrayBuffer()); insist(bytes.length === expected(u, n), 'part_size')
+ const bytes = await readUploadBody(request, expected(u, n), 'part_size'); insist(bytes.length === expected(u, n), 'part_size')
  const sent = await env.BLOBS.resumeMultipartUpload(u.key, u.multipart).uploadPart(n, bytes), previous = await maybe<Part>(env, 'upload-part', `${key}:${n}`)
  const part: Part = { upload: key, n, etag: sent.etag, size: bytes.length }
  await commit(env, s, previous ? [{ row: next(previous, part), previous }] : [{ row: fresh('upload-part', part, `${key}:${n}`) }], { fences: [row] })
@@ -95,6 +108,6 @@ export async function cancel(env: Bindings, s: Session, w: Who, key: string) {
 }
 // Open uploads in one place, for the folder page: what was received and how to continue.
 export async function unfinished(env: Bindings, w: Who, t: { space?: string; parent?: string | null; item?: string | null }) {
- const rows = (await where<Upload>(env, 'upload', '$.owner', w.email)).filter(r => r.payload.state === 'open' && Date.parse(r.payload.expiresAt) > Date.now() && (t.item ? r.payload.item === t.item : !r.payload.item && r.payload.parent === (t.parent ?? null) && (t.parent || r.payload.space === t.space)))
+ const rows = (await where<Upload>(env, 'upload', '$.owner', w.email)).filter(r => owns(w,r.payload) && r.payload.state === 'open' && Date.parse(r.payload.expiresAt) > Date.now() && (t.item ? r.payload.item === t.item : !r.payload.item && r.payload.parent === (t.parent ?? null) && (t.parent || r.payload.space === t.space)))
  return Promise.all(rows.map(r => view(env, r)))
 }

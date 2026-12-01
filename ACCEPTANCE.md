@@ -673,8 +673,8 @@ Core · target · **partial** · From SHARE-005
 3. On a governed file the guest's restore is a submission and the approved pointer stays.
 4. Guest viewers and commenters are refused restore, replacement and naming, and a revoked editor's next restore is refused.
 
-**Evidence.** `tests/chest/guest-editing-flow.mjs`; `tests/chest/wopi-flow.mjs`; `tests/chest/collabora-live.mjs`
-**Gap.** Resumable guest uploads above the 8 MB direct-form limit are unproved. Native guest collaboration in the apps and desktop clients (MOBILE-001, SYNC-008) remains.
+**Evidence.** `tests/chest/guest-editing-flow.mjs`; `tests/chest/browser-guest-uploads.mjs`; `tests/chest/wopi-flow.mjs`; `tests/chest/collabora-live.mjs`
+**Gap.** The browser proves guest upload resume above 8 MB after reload, verified-email attribution, and refusal at completion after revocation. Native guest collaboration in the apps and desktop clients (MOBILE-001, SYNC-008) remains.
 
 #### POLICY-001 — Organization sharing policy
 
