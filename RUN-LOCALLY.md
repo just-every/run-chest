@@ -285,6 +285,7 @@ checkout. Use a free port for the direct Chest address.
 rer install
 mkdir -p .seed
 printf '%s\n' '{"OWNER_EMAIL":"you@example.com","CHEST_LOCAL_EDITOR":"collabora"}' > .seed/editor-setup.json
+chmod 600 .seed/editor-setup.json
 rer setup --answers .seed/editor-setup.json --non-interactive --host 127.0.0.1 --port 8787
 rer dev
 ```

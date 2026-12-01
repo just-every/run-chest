@@ -56,15 +56,16 @@ setup answers file instead. Choose a free port for Chest.
 rer install
 mkdir -p .seed
 printf '%s\n' '{"OWNER_EMAIL":"you@example.com","CHEST_LOCAL_EDITOR":"collabora"}' > .seed/editor-setup.json
+chmod 600 .seed/editor-setup.json
 rer setup --answers .seed/editor-setup.json --non-interactive --host 127.0.0.1 --port 8787
 rer dev
 ```
 
 Open the private app link and finish owner setup. Review CODE's terms and
 Chest's local limits, then choose **Use Collabora as the default**. CODE is
-free and Collabora positions it for development and home use. See
-[Office files in Chest](/docs/office) for opening, creating and recovering
-files.
+free and Collabora positions it for development and home use. Open an Office
+file from a folder or create one with **New**. Use **Back to file** for downloads
+and version history.
 
 ## Stop and start again
 

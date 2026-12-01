@@ -5,6 +5,7 @@ import { access, mkdir, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import { join } from 'node:path';
 import { chromium, expect } from '@playwright/test';
+import { DOMParser } from '@xmldom/xmldom';
 import { unzipSync, strFromU8 } from 'fflate';
 import { command, devSession, json, key, serving } from './local.mjs';
 
@@ -111,11 +112,15 @@ export async function collaboraSetupFlow(stage) {
    return response.body();
   };
   const original = await download(initial.versions[0].id), saved = await download(edited.item.current);
-  const workbook = unzipSync(saved), sheets = strFromU8(workbook['xl/worksheets/sheet1.xml']), strings = strFromU8(workbook['xl/sharedStrings.xml']);
-  assert.match(sheets, /<c\b[^>]*\br="A1"/);
-  assert.match(sheets, /<c\b[^>]*\br="A2"/);
-  assert.match(strings, /Owner forecast 147/);
-  assert.match(strings, /Member forecast 261/);
+  const workbook = unzipSync(saved), xml = part => new DOMParser().parseFromString(strFromU8(workbook[part]), 'application/xml');
+  const cells = Array.from(xml('xl/worksheets/sheet1.xml').getElementsByTagName('c'));
+  const strings = xml('xl/sharedStrings.xml').getElementsByTagName('si');
+  for (const [address, expected] of [['A1', 'Owner forecast 147'], ['A2', 'Member forecast 261']]) {
+   const cell = cells.find(element => element.getAttribute('r') === address);
+   assert.equal(cell?.getAttribute('t'), 's');
+   const index = Number(cell.getElementsByTagName('v').item(0).textContent);
+   assert.equal(strings.item(index)?.textContent, expected);
+  }
   assert.equal(edited.id, id);
   stage('two local identities saved both edits to one spreadsheet');
 
