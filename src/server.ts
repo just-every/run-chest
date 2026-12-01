@@ -20,7 +20,8 @@ import { staticAssetResponse } from './base/static-assets'
 import { deploymentHealth } from './base/deployment-health'
 import { lobbyResponse } from './base/lobby'
 import { setupStateResponse } from './base/setup-state'
-import { identity } from './identity'
+import { installedIdentity } from './identity'
+import { brandStyles } from './branding'
 import { authResponse, runtimeBindings, businessSettings, type Bindings } from './auth.server'
 import { sweepAgents } from './chest/filing/agent-arrivals'
 import { sweepLinkRepairs } from './chest/filing/link-repairs'
@@ -42,7 +43,7 @@ export default withDemo(withOutboundPolicy({
   async scheduled(_controller, original) { await Promise.all([sweepIntegrations(runtimeBindings(original)),sweepBackups(runtimeBindings(original)),collectionSweep(runtimeBindings(original)),sweepLinkRepairs(runtimeBindings(original)),sweepAgents(runtimeBindings(original)),sweepSignatures(runtimeBindings(original))]) },
   async email(message, env) { await receiveIntake(runtimeBindings(env), message) },
   async fetch(request, original, execution) {
-    const asset = await staticAssetResponse(request, original)
+    const asset = brandStyles(request) ?? await staticAssetResponse(request, original)
     if (asset) return documentResponse(asset)
     const env = runtimeBindings(original)
     const business = await businessSettings(env).handle(request)
@@ -54,7 +55,7 @@ export default withDemo(withOutboundPolicy({
       if (agent) return documentResponse(agent)
     }
     if(new URL(request.url).pathname.startsWith('/app') || new URL(request.url).pathname.startsWith('/api/chest'))execution.waitUntil(Promise.all([sweepBackups(env),collectionSweep(env),sweepLinkRepairs(env),sweepAgents(env),sweepSignatures(env)]))
-    const publicPage = await setupStateResponse(request, env) ?? await lobbyResponse(request, env, identity)
+    const publicPage = await setupStateResponse(request, env) ?? await lobbyResponse(request, env, installedIdentity)
     if (publicPage) return documentResponse(publicPage)
     const wopi = await wopiResponse(request,env);if(wopi)return documentResponse(wopi)
     const signing = await signResponse(request, env)

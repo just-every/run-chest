@@ -30,7 +30,15 @@
       "label": "Brand colour",
       "kind": "colour",
       "required": true,
-      "default": "#356c60",
+      "default": "#181818",
+      "group": "application"
+    },
+    {
+      "name": "APP_PURPOSE",
+      "label": "Lobby description",
+      "help": "A short, public description shown under the name of your branded installation.",
+      "kind": "text",
+      "required": false,
       "group": "application"
     },
     {

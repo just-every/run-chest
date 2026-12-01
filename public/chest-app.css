@@ -17,7 +17,7 @@ body.app { margin: 0; min-height: 100vh; background: var(--chest-paper); color: 
 /* The shell: the rail on the left, the work area (top bar over the page) on the right. */
 .shell { display: grid; grid-template-columns: 210px minmax(0, 1fr); min-height: 100vh; background: linear-gradient(90deg, var(--chest-surface) 209px, var(--chest-line) 209px 210px, transparent 210px); }
 .rail { position: sticky; top: 0; display: flex; flex-direction: column; height: 100vh; padding: 22px 10px 0 12px; overflow-y: auto; background: var(--chest-surface); border-right: 1px solid var(--chest-line); scrollbar-width: thin; }
-.wordmark { display: inline-flex; align-items: center; gap: 9px; padding: 0 6px; color: var(--chest-ink); font: 800 23px/1 var(--chest-font-ui); white-space: nowrap; letter-spacing: -0.045em; text-decoration: none; }
+.wordmark { display: inline-flex; align-items: center; gap: 9px; padding: 0 6px; color: var(--chest-ink); font: 800 23px/1 var(--chest-font-ui); overflow-wrap: anywhere; letter-spacing: -0.045em; text-decoration: none; }
 .wordmark-mark { width: 30px; height: 30px; flex: none; }
 .app-menu { display: flex; flex: 1; flex-direction: column; margin-top: 26px; }
 .app-menu > summary { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 12px; border: 1px solid var(--chest-line-strong); border-radius: var(--chest-radius); background: var(--chest-surface); font: 500 14px/1 var(--chest-font-ui); cursor: pointer; list-style: none; }
@@ -188,9 +188,13 @@ blockquote { margin: 0; }
 .rec-facts dd { font-size: 13px; line-height: 1.5; font-variant-numeric: tabular-nums; }
 .rec-facts .one-line { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rec-facts > div:nth-child(n+3) dd { white-space: nowrap; }
-.rec-issue, .rec-match { grid-column: 2 / 3; position: relative; }
+.rec-issue, .rec-match, .rec-fields { grid-column: 2 / 3; position: relative; }
+.rec-fields { font-size: 13px; overflow-wrap: anywhere; }
+.rec-fields summary { color: var(--chest-action-ink); cursor: pointer; }
+.rec-fields dl { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 4px 12px; margin-top: 6px; }
+.rec-fields dt { color: var(--chest-muted); }
 .rec-match { color: var(--chest-muted); font-size: 12.5px; }
-.rec-open { justify-self: end; width: 20px; height: 20px; color: #a2a7ba; }
+.rec-open { grid-column: 3; grid-row: 1; justify-self: end; width: 20px; height: 20px; color: #a2a7ba; }
 .rec-open .icon { width: 20px; height: 20px; }
 .work-list { list-style: none; padding: 0; display: grid; }
 .work-list li { display: grid; gap: 3px; justify-items: start; padding: 12px 0; border-bottom: 1px solid var(--chest-line); }
@@ -358,7 +362,7 @@ blockquote { margin: 0; }
   .rec-facts { grid-column: 1 / -1; grid-row: 2; margin-top: 0; padding-top: 10px; border-top: 1px solid var(--chest-line); }
   .rec-facts > div:first-child { padding-left: 0; border-left: 0; }
   .rec-open { grid-column: 2; grid-row: 1; align-self: start; }
-  .rec-issue, .rec-match { grid-column: 1 / -1; }
+  .rec-issue, .rec-match, .rec-fields { grid-column: 1 / -1; }
   .admin-grid { grid-template-columns: minmax(0, 1fr); }
   .ver-card { grid-template-columns: minmax(0, 1fr); }
   .ver-decide { border-left: 0; border-top: 1px solid var(--chest-line); }

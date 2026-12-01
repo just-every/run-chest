@@ -56,7 +56,7 @@ development:
 
 ```sh
 rer install
-rer setup --owner-email you@example.com
+rer setup --owner-email you@example.com --non-interactive
 rer dev
 ```
 
@@ -76,6 +76,35 @@ about Node releases, workerd versions and pnpm pins that checkouts running on
 this computer set differently (each distinct pin keeps its own copy), and about
 a checkout on another volume than your home folder, where pnpm cannot clone
 packages from its store.
+
+### When runtime downloads fail
+
+The shell installer puts the launcher in `$HOME/.local/bin`. Add that directory
+to this shell's PATH before using `rer`. The checkout pins Node 22.20.0 and
+pnpm 10.12.4 in `package.json`. On a machine with npm registry access, use
+these pins if the launcher's direct runtime downloads fail:
+
+```sh
+chest_toolchain="$(mktemp -d)"
+npm install --prefix "$chest_toolchain" --no-save node@22.20.0 pnpm@10.12.4
+export PATH="$chest_toolchain/node_modules/.bin:$HOME/.local/bin:$PATH"
+node --version
+pnpm --version
+rer install
+```
+
+Run the remaining commands in the same shell, or add that temporary toolchain
+to PATH again in each new shell.
+
+### Setup completes its work but exits with a cleanup error
+
+Run containers with an init process that reaps orphaned children, for example
+`docker run --init`. In a container that was already started without an init,
+run setup under a Linux subreaper such as `tini -s -- rer setup ...`.
+Without one, the temporary Worker can exit and remain as a zombie. RER 0.2.134
+reports `Your application is running locally failed (Error)` even after claiming
+the owner. Retry setup under the subreaper with the same answers. Setup
+preserves the existing database.
 
 After `RER_READY`, a seed with dev identity prints `RER_SIGNED_IN EMAIL` and
 `RER_OPEN URL`: open that URL on this computer and the app opens signed in as
