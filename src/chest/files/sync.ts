@@ -1,20 +1,23 @@
 import type { Bindings } from '../../auth.server'
 import type { Session } from '../../modules/operator-auth/index.mjs'
+import { assertContent } from '../content-security/scan'
+import { guardDownload } from '../upload-protection/guard'
 import { decode, get } from '../store'
 import { ChestError, insist, now, type Row } from '../model'
-import { allowed, context, demand, everything, who, type Entry } from './access'
+import { allowed, context, demand, everything, start, who, type Entry } from './access'
 import { addVersion, bytes, createItem, move, rename, siblings } from './items'
 import { trash, trashItem } from './trash'
 import { name, personalId, type Item } from './model'
 import { commit, fresh, maybe, next } from './repo'
-import { personal } from './spaces'
-import type { Device } from './devices'
+import { personal, visibleSpaces } from './spaces'
+import { androidOfflineGrant, type Device } from './devices'
 import { SMALL } from '../blobs'
 import { conflictKey, type SyncConflict } from '../sync-repair/model'
 // The sync protocol a desktop or mobile client speaks with its device credential: enumerate what the person can see,
 // read the ordered change journal from a cursor, hydrate original bytes (ranges allowed), and send new files, new
 // versions, renames, moves and deletions. A save based on an outdated version keeps both: the remote version stays
 // current and the client's bytes become a named conflict copy beside it. Every call uses current access.
+const offlineMaxBytes = 16 * 1024 * 1024
 const view = (e: Entry) => { const v = e.row.payload.versions.find(v => v.id === e.row.payload.current)
  return { id: e.row.id, space: e.space.id, parent: e.row.payload.parent, type: e.row.payload.type, name: e.row.payload.name, updatedAt: e.row.payload.updatedAt, role: e.state.role, download: allowed(e, 'download'), version: v ? { id: v.id, checksum: v.checksum, size: v.size, mediaType: v.mediaType, arrival: v.arrival } : null } }
 const head = async (env: Bindings) => Number((await env.DB.prepare('SELECT COALESCE(MAX(seq),0) AS seq FROM chest_changes').first<{ seq: number }>())!.seq)
@@ -118,7 +121,46 @@ export async function tree(env: Bindings, s: Session, url: URL) {
   insist(root?.row.revision === scope.chain[1].revision && entries.length === page.length && entries.every(inBackup), 'backup_tree_changed_or_inaccessible', 409)
  }
  const spaces = new Map(entries.map(e => [e.space.id, { id: e.space.id, name: e.space.payload.kind === 'personal' ? (e.space.payload.owner === s.operator.email ? 'My files' : 'Shared with me') : e.space.payload.name, kind: e.space.payload.kind }]))
- return { cursor, next: rows.length > limit ? page.at(-1)!.id : null, spaces: [...spaces.values()], items: entries.map(e => scope ? { ...view(e), revision: e.row.revision, managed: e.row.payload.backupFolder === folder } : view(e)) }
+ const result = { cursor, next: rows.length > limit ? page.at(-1)!.id : null, spaces: [...spaces.values()] }
+ if (scope) return { ...result, items: entries.map(e => ({ ...view(e), revision: e.row.revision, managed: e.row.payload.backupFolder === folder })) }
+ if (url.searchParams.get('offline') !== '1') return { ...result, items: entries.map(view) }
+ const items = entries.flatMap(entry => {
+  const item = view(entry)
+  if (!item.download || !item.version || item.version.size > offlineMaxBytes) return []
+  const names = [item.name]
+  for (let parent = item.parent; parent;) {
+   const ancestor = all.get(parent)
+   if (!ancestor || !allowed(ancestor, 'view')) break
+   names.unshift(ancestor.row.payload.name)
+   parent = ancestor.row.payload.parent
+  }
+  return [{ ...item, offlinePath: [spaces.get(item.space)!.name, ...names].join(' / ') }]
+ })
+ return { ...result, items }
+}
+export async function uploadDestinations(env: Bindings, s: Session, url: URL) {
+ const w = await who(env, s), after = url.searchParams.get('after') ?? ''
+ insist(after.length <= 200, 'invalid_cursor')
+ if (!after) await personal(env, s)
+ const roots = after ? [] : (await visibleSpaces(env, w)).filter(space => allowed({ space, state: start(space.payload, w) }, 'contribute'))
+ const rows = (await env.DB.prepare("SELECT id FROM chest_records WHERE kind='item' AND json_extract(payload,'$.type')='folder' AND id>? ORDER BY id LIMIT 201").bind(after).all()).results as { id: string }[]
+ const page = rows.slice(0, 200), all = await everything(env, w, page.map(row => row.id))
+ const destinations: { space: string; parent: string | null; label: string }[] = roots.map(space => ({ space: space.id, parent: null, label: space.payload.name }))
+ for (const { id } of page) {
+  const entry = all.get(id)
+  if (!entry || entry.state.trash || !allowed(entry, 'contribute')) continue
+  const names = [entry.row.payload.name]
+  for (let parent = entry.row.payload.parent; parent;) {
+   const ancestor = all.get(parent)
+   if (!ancestor || !allowed(ancestor, 'view')) break
+   names.unshift(ancestor.row.payload.name)
+   parent = ancestor.row.payload.parent
+  }
+  const space = entry.space
+  const root = allowed({ space, state: start(space.payload, w) }, 'view') ? space.payload.name : 'Shared with me'
+  destinations.push({ space: space.id, parent: id, label: [root, ...names].join(' / ') })
+ }
+ return { destinations, next: rows.length > page.length ? page.at(-1)!.id : null }
 }
 export async function changes(env: Bindings, s: Session, url: URL) {
  const cursor = Number(url.searchParams.get('cursor') ?? '0'); insist(Number.isSafeInteger(cursor) && cursor >= 0, 'invalid_cursor')
@@ -147,6 +189,29 @@ export async function hydrate(env: Bindings, s: Session, key: string, url: URL, 
  insist(version, 'not_a_file')
  return bytes(env, s, w, key, version, true, request.headers.get('range'), 'sync.hydrate',
   scoped ? { folder: folder!, path: path! } : undefined)
+}
+async function offlineVersion(env: Bindings, s: Session, key: string, url: URL) {
+ const w = await who(env, s), ctx = await context(env, w, key)
+ demand(ctx, 'download')
+ const item = ctx.chain.at(-1)!, version = item.payload.versions.find(v => v.id === url.searchParams.get('version'))
+ insist(version, 'version_not_found', 404)
+ insist(version.size <= offlineMaxBytes, 'offline_file_too_large', 413)
+ return { w, item, version }
+}
+export async function checkOffline(env: Bindings, s: Session, key: string, url: URL) {
+ await androidOfflineGrant(env, s)
+ const { item, version } = await offlineVersion(env, s, key, url)
+ await guardDownload(env, s, item)
+ await assertContent(env, version.checksum)
+ return { available: true }
+}
+export async function pinOffline(env: Bindings, s: Session, key: string, url: URL) {
+ const grant = await androidOfflineGrant(env, s), { w, version } = await offlineVersion(env, s, key, url)
+ const response = await bytes(env, s, w, key, version.id, true, null, 'sync.offline.download')
+ const headers = new Headers(response.headers)
+ headers.set('x-chest-offline-issued-at', String(grant.issuedAt))
+ headers.set('x-chest-offline-expires-at', String(grant.expiresAt))
+ return new Response(response.body, { status: response.status, headers })
 }
 // The copy is named after the device that made it; a second copy from the same device in the same folder is numbered.
 const conflictName = (name: string, device: string, taken: Set<string>) => {

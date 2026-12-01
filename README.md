@@ -92,6 +92,11 @@ HTML and SVG are served as sandboxed plain text.
 Chest folder. Enroll it in **Sync devices** and [build and run the read-only
 companion](docs/windows-explorer.md).
 
+**Android photo uploads.** Enroll the Android app from **Sync devices**, choose
+photos and a writable destination, and track each original in its upload queue.
+The queue can wait for Wi-Fi and resumes when the app is reopened.
+[Build and connect Chest for Android](docs/android-photos.md).
+
 ## Move-in and recovery
 
 **Move in** brings a folder from your computer, or the `.zip` downloads from

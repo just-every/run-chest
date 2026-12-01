@@ -15,6 +15,7 @@
       "pages": [
         { "slug": "files", "title": "Folders and files", "file": "files.md", "summary": "Team spaces and folders, uploads that resume, search, and going back to an earlier version or date." },
         { "slug": "windows-explorer", "title": "Open Chest files in Windows Explorer", "file": "windows-explorer.md", "summary": "Mount one read-only Chest folder on Windows 11 and free its downloaded space from Explorer." },
+        { "slug": "android-photos", "title": "Upload photos from Android", "file": "android-photos.md", "summary": "Connect Android to your Chest, queue photos for a writable folder and resume on Wi-Fi." },
         { "slug": "sharing", "title": "Share files and folders", "file": "sharing.md", "summary": "Share with colleagues and groups, make a link for anyone with a password, expiry and download limit, or ask for files with a file request." },
         { "slug": "reading", "title": "Text inside files and scans", "file": "reading.md", "summary": "How Chest reads PDFs, Office files, scans and photos so search finds the words inside, and how values read from a scan are accepted." },
         { "slug": "review-threads", "title": "Review threads and version comparison", "file": "review-threads.md", "summary": "Compare retained originals, follow assigned comments and receive reviewed source threads without changing attribution." },

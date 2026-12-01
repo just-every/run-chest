@@ -3,12 +3,16 @@
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {harness} from './harness.mjs';
+import {mobileUploadsFlow} from './mobile-uploads-flow.mjs';
+import {mobileOfflineFlow} from './mobile-offline-flow.mjs';
 import {syncTreeFlow} from './sync-tree-flow.mjs';
 import {folderBackupFlow} from './folder-backup.mjs';
 import {windowsExplorerFlow} from './windows-explorer.mjs';
 await syncTreeFlow();
 await folderBackupFlow();
 await windowsExplorerFlow();
+await mobileUploadsFlow();
+await mobileOfflineFlow();
 const h=await harness(),b64=v=>Buffer.from(v).toString('base64'),sha=v=>createHash('sha256').update(v).digest('hex'),day=86_400_000;
 const check=async(id,fn)=>{await fn();console.log(`${id} passed`)};
 const people={};let space,personalOf={};

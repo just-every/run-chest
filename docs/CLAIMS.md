@@ -14,7 +14,7 @@ A product claim is done when every clause behind it is done, missing when every 
 | 6 | Hero | "100% free, open source" | `OPEN-001` done | done |
 | 7 | Hero | "alternative to Google Drive, Dropbox and Box" | `SPACE-001` partial; `SYNC-008` partial; `SHARE-001` done; `MIGRATE-002` partial; `MIGRATE-003` partial; `MIGRATE-004` partial | partial |
 | 8 | Hero collage | Contract co-edited by Dana and Luis | `EDIT-005` partial | partial |
-| 9 | Hero collage | Receipt 2026-10-09.jpg "Uploading 62%" | `TRANSFER-001` partial; `MOBILE-001` missing | partial |
+| 9 | Hero collage | Receipt 2026-10-09.jpg "Uploading 62%" | `TRANSFER-001` partial; `MOBILE-001` partial | partial |
 | 10 | Hero collage | Share link "expires Oct 31 · 3 of 10 downloads" | `SHARE-007` done | done |
 | 11 | Hero collage | Version stack v7 (approved), v6, v5 | `CHEST-07` done; `VERSION-001` done | done |
 | 12 | Hero collage | Scanned NDA with its date, party and amount boxed | `SEARCH-002` partial | partial |
@@ -29,7 +29,7 @@ A product claim is done when every clause behind it is done, missing when every 
 | 21 | Files that file themselves | Insurance certificate "expires Sep 30, 2027 · reminder set" | `CHEST-09` partial | partial |
 | 22 | Files that file themselves | "and closes links shared too widely" (Rate card.xlsx public link "limited to the Acme team", Undo) | `AGENT-005` done | done |
 | 23 | On every desk and phone | "Files open on demand on Mac and Windows" (Finder with Chest, on-demand and downloaded states, "Free up space") | `SYNC-008` partial | partial |
-| 24 | On every desk and phone | "photos upload from the phone" ("45 of 48 uploaded · 3 waiting for Wi-Fi") | `MOBILE-001` missing; `TRANSFER-001` partial | partial |
+| 24 | On every desk and phone | "photos upload from the phone" ("45 of 48 uploaded · 3 waiting for Wi-Fi") | `MOBILE-001` partial; `TRANSFER-001` partial | partial |
 | 25 | On every desk and phone | "edits made offline come home safely" ("Conflict: Dana changed it too" · "Kept both · Luis chose v5") | `SYNC-002` partial | partial |
 | 26 | Open it and edit together | "Word, Excel and PowerPoint files open in the browser" | `PREVIEW-001` partial; `EDIT-005` partial | partial |
 | 27 | Open it and edit together | "Edit at the same time, comment" (Pricing.xlsx with Dana and Luis, a resolved thread, "Saved · 2 people editing") | `EDIT-005` partial; `EDIT-003` done | partial |
