@@ -6184,6 +6184,10 @@
       "sha256": "081309d2354a093c28bb616529710923002e377231c1c07ca95857b0740ce70b",
       "executable": false
     },
+    "tests/chest/collabora-mentions.mjs": {
+      "sha256": "98a0159cfbc5621ec6cc1ba256f41b184d6882352427385bef4965c01412f0a0",
+      "executable": false
+    },
     "tests/chest/collection.mjs": {
       "sha256": "bec3490ab963d748f0885246f0927578b2a2c2874e0a3994175393458107b872",
       "executable": false
