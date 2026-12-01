@@ -5,7 +5,7 @@ import {join} from 'node:path';
 import {readArchive} from '@runeditrun/rer/modules/portability';
 import {command,serving,key,devSession} from './local.mjs';
 async function archive(path){const data=await readFile(path),records=[];for await(const record of readArchive(new ReadableStream({start(c){c.enqueue(data);c.close()}})))records.push(record);return records}
-export async function restoreJourney({root,target,port,oldCookie,expected,oldMemberCookie,reviewerEmail,reviewerPersona,custody}){
+export async function restoreJourney({root,target,port,oldCookie,expected,oldMemberCookie,reviewerEmail,reviewerPersona,custody,adoption}){
  await command(root,['export','--output','public/exposure.rer'],{refuse:true});
  await command(root,['export','--output','exports/complete.rer']);const before=await archive(join(root,'exports/complete.rer'));
  const graph=before.filter(r=>r.kind==='part').flatMap(r=>r.items).filter(i=>i.kind==='row'&&i.table==='chest_records').map(i=>({...i.row,payload:JSON.parse(i.row.payload)}));
@@ -45,6 +45,20 @@ export async function restoreJourney({root,target,port,oldCookie,expected,oldMem
  const memberCookie=await devSession(origin,devKey,reviewerPersona);assert.equal((await fetch(origin+'/api/chest/documents/'+expected.id,{headers:{cookie:memberCookie,'x-rer-dev-key':devKey}})).status,200);
  assert.equal((await fetch(origin+'/api/chest/documents/'+custody.trash.id,{headers:{cookie:memberCookie,'x-rer-dev-key':devKey}})).status,404);
  assert.equal((await fetch(origin+'/api/chest/documents/'+custody.imported.id,{headers:{cookie:memberCookie,'x-rer-dev-key':devKey}})).status,404);
+ const headers={cookie,'x-rer-dev-key':devKey};
+ const query='/api/chest/library?q='+adoption.accountCode;
+ const bakery=await(await fetch(origin+query,{headers})).json();
+ assert.equal(bakery.count,1);
+ assert.deepEqual(bakery.documents[0].payload,adoption.record.payload);
+ assert.deepEqual(bakery.schemas.find(s=>s.id===adoption.schema.id),adoption.schema);
+ const original=await fetch(`${origin}/api/chest/documents/${adoption.record.id}/bytes/${adoption.record.payload.versions[0].id}?download=true`,{headers});
+ assert.equal(original.status,200);
+ assert.deepEqual(Buffer.from(await original.arrayBuffer()),adoption.original);
+ assert.deepEqual((await(await fetch(origin+'/api/chest/link-policy',{headers})).json()).defaults,adoption.policy);
+ assert.equal((await(await fetch(origin+query,{headers:{...headers,cookie:memberCookie}})).json()).count,0);
+ const lobby=await(await fetch(origin)).text();
+ assert.match(lobby,/<span class="word" data-rer-name>Chest<\/span>/);
+ assert.ok(!lobby.includes(adoption.brand.APP_PURPOSE),'installation branding stays with the source checkout');
 
  }finally{await server.stop()}
  console.log('CHEST-12 passed: real RER export, public-asset refusal, corrupt/nonempty refusal, fresh clone restore, complete semantic/byte equality and old credential refusal');

@@ -1,0 +1,107 @@
+import assert from 'node:assert/strict';
+import { copyFile, chmod, mkdir, readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { browserSignIn, json } from './local.mjs';
+import { chooseType } from './browser-custody.mjs';
+
+const example = 'examples/kettle-and-crumb';
+const accountCode = 'AKL-042';
+const fieldName = 'Café account code';
+const title = 'Country sourdough allergen sheet';
+const submit = (page, button) => Promise.all([page.waitForNavigation(), button.click()]);
+
+export async function adoptionAnswers(root) {
+ const path = '.seed/adoption-answers.json';
+ await mkdir(join(root, '.seed'), { recursive: true, mode: 0o700 });
+ await copyFile(join(root, example, 'setup.json'), join(root, path));
+ await chmod(join(root, path), 0o600);
+ return path;
+}
+
+export async function adoptionFlow({ root, browser, origin, devKey }) {
+ const brand = JSON.parse(await readFile(join(root, example, 'setup.json'), 'utf8'));
+ for (const width of [1440, 390]) {
+  const page = await browser.newPage({ viewport: { width, height: 900 } });
+  try {
+   await page.goto(origin);
+   await page.getByRole('heading', { name: brand.APP_NAME, exact: true }).waitFor();
+   await page.getByText(brand.APP_PURPOSE, { exact: true }).waitFor();
+   assert.equal(await page.locator('html').evaluate(el => getComputedStyle(el).getPropertyValue('--rer-accent').trim()), brand.PRIMARY_COLOR);
+   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+   await page.goto(origin + '/signin');
+   await page.getByRole('heading', { name: `Sign in to ${brand.APP_NAME}`, exact: true }).waitFor();
+   assert.equal(await page.locator('html').evaluate(el => getComputedStyle(el).getPropertyValue('--chest-action').trim()), brand.PRIMARY_COLOR);
+  } finally { await page.close(); }
+ }
+
+ const page = await browser.newPage();
+ try {
+  await browserSignIn(page, origin, devKey);
+  assert.equal(await page.locator('.wordmark').innerText(), brand.APP_NAME);
+  await page.goto(origin + '/app/admin');
+  await page.getByLabel('Collection name').fill('Wholesale records');
+  await submit(page, page.getByRole('button', { name: 'Create collection' }));
+  const typeName = 'Café allergen sheet';
+  const type = page.locator('form').filter({ has: page.getByRole('button', { name: 'Create document type', exact: true }) });
+  await type.getByLabel('Type name').fill(typeName);
+  await type.getByLabel('Field 1 name').fill(fieldName);
+  await type.locator('[name="f.0.required"]').check();
+  await submit(page, type.getByRole('button', { name: 'Create document type', exact: true }));
+
+  await page.goto(origin + '/app/library');
+  await page.getByText('Upload a document', { exact: true }).click();
+  await page.getByLabel('Title', { exact: true }).fill(title);
+  await page.getByLabel('Collection').selectOption({ label: 'Wholesale records' });
+  await chooseType(page, typeName, { [fieldName]: accountCode });
+  const originalPath = join(root, example, 'allergen-sheet.txt');
+  await page.getByLabel('Original file').setInputFiles(originalPath);
+  await submit(page, page.getByRole('button', { name: 'Upload and submit' }));
+  await page.waitForURL('**/app/documents/*');
+
+  await page.goto(origin + '/app/library');
+  const row = page.getByRole('article').filter({ has: page.getByRole('heading', { name: title, exact: true }) });
+  await row.getByText('Custom fields', { exact: true }).click();
+  await row.getByText(accountCode, { exact: true }).waitFor();
+  const search = code => page.goto(`${origin}/app/library?q=${code}`);
+  await search('AKL-043');
+  assert.equal(await row.count(), 0);
+  await search(accountCode);
+  await row.getByText(accountCode, { exact: true }).waitFor();
+  const library = await json(page, origin, '/library?q=' + accountCode);
+  assert.equal(library.count, 1);
+  const [record] = library.documents;
+  const schema = library.schemas.find(entry => entry.id === record.payload.schema);
+  assert.deepEqual(record.payload.fields, { [fieldName]: accountCode });
+  assert.deepEqual(schema.payload.fields, [{ name: fieldName, type: 'text', required: true }]);
+
+  const space = (await json(page, origin, '/files')).personal;
+  const original = await readFile(originalPath);
+  const delivery = await json(page, origin, '/items', { space, name: 'Café delivery.txt', base64: original.toString('base64') });
+  const publicLink = await json(page, origin, `/items/${delivery.id}/public-links`, {});
+  const visitor = await browser.newContext();
+  try {
+   assert.equal((await visitor.request.get(publicLink.url)).status(), 200);
+   await page.goto(origin + '/app/links');
+   const policy = page.locator('#link-policy');
+   await policy.getByText('Link policy', { exact: true }).click();
+   await policy.getByLabel('Links for anyone', { exact: true }).selectOption({ label: 'Blocked' });
+   await policy.getByLabel('Default audience for new links').selectOption({ label: 'Only people already given access' });
+   await submit(page, policy.getByRole('button', { name: 'Save link policy' }));
+   assert.equal((await visitor.request.get(publicLink.url)).status(), 410);
+   await page.goto(`${origin}/app/items/${delivery.id}`);
+   assert.equal(await page.getByLabel('Audience', { exact: true }).inputValue(), 'restricted');
+   const path = `/items/${delivery.id}/links`;
+   assert.equal((await page.request.post(origin + '/api/chest' + path, { headers: { origin }, data: { audience: 'public' } })).status(), 403);
+   const guest = await json(page, origin, path, { audience: 'guests', guests: ['manager@cafe.example'] });
+   const gate = await visitor.request.get(guest.url);
+   assert.equal(gate.status(), 200);
+   assert.ok((await gate.text()).includes('Kettle &amp; Crumb'), 'guest verification uses the installation name');
+  } finally { await visitor.close(); }
+
+  const policy = (await json(page, origin, '/link-policy')).defaults;
+  assert.equal(policy.allowPublic, false);
+  assert.equal(policy.defaultAudience, 'restricted');
+  console.log('Kettle & Crumb setup, typed Library filing, field search and recipient-scoped link policy passed.');
+  return { brand, record, schema, original, policy, accountCode };
+ } finally { await page.close(); }
+}

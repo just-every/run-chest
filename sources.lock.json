@@ -6000,6 +6000,10 @@
       "sha256": "307e8fabd5b7bb6993c2860d505f746e196cfcc162d8a111641bf63fb0a43df6",
       "executable": false
     },
+    "tests/chest/adoption-flow.mjs": {
+      "sha256": "76587e8254da996353a09169f3235e2d1173f7231695e6ed7eddae9baf056a14",
+      "executable": false
+    },
     "tests/chest/agent-filing.mjs": {
       "sha256": "3581d4c594875a0185c3e6c2ac660ee44daf5dd1df25d33522ba18e6d8706a77",
       "executable": false
@@ -6297,7 +6301,7 @@
       "executable": false
     },
     "tests/chest/journey.mjs": {
-      "sha256": "83fce31e937b8317318f5a7400608c7411869725ea887151f586e4d93ed33832",
+      "sha256": "4c9a55de81dcf00729f5acfef0b61fba00a7a001460bbefb77b83487ea920220",
       "executable": false
     },
     "tests/chest/link-discussions.mjs": {
@@ -6437,7 +6441,7 @@
       "executable": false
     },
     "tests/chest/restore.mjs": {
-      "sha256": "3bf708f06c40755a778e3b3e91a3242e69e737bedbab6f3b5142bc240502ee39",
+      "sha256": "5245304c1f781e04144215ad850334e320351905741f076f20cbb570e074e970",
       "executable": false
     },
     "tests/chest/restriction-flow.mjs": {
