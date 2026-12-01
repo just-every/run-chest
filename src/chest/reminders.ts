@@ -1,17 +1,18 @@
 import type { Bindings } from '../auth.server'
 import type { Session } from '../modules/operator-auth/index.mjs'
 import { roles } from './access'
+import type { ContentReadGuard } from './content-security/scan'
 import { documentNotice } from './files/notify'
 import { commit, maybe } from './files/repo'
 import type { Document } from './model'
 import { decode } from './store'
 
-async function reminderAccess(env: Bindings, doc: Document, email: string) {
+async function reminderAccess(env: Bindings, doc: Document, email: string, contentGuards?: ContentReadGuard[]) {
  if (doc.trash) return null
  const operator = await env.DB.prepare("SELECT id,email,role FROM oa_operators WHERE email=? AND status='active'")
   .bind(email).first<{ id: string } & Pick<Session['operator'], 'email'|'role'>>()
  if (!operator) return null
- const access = await roles(env, { operator }, doc)
+ const access = await roles(env, { operator }, doc, undefined, contentGuards)
  return access.roles.length ? { operator, fences: access.fences } : null
 }
 
@@ -47,7 +48,8 @@ export async function sweepDocumentReminders(env: Bindings, scheduledTime: numbe
  for (const check of due.results) {
   const row = decode<Document>(check)
   const recipient = row.payload.reminder?.recipient
-  const access = recipient && await reminderAccess(env, row.payload, recipient)
+  const contentGuards: ContentReadGuard[] = []
+  const access = recipient && await reminderAccess(env, row.payload, recipient, contentGuards)
   if (!recipient || !access) continue
   const { operator, fences } = access
   const { check_kind: kind, due_date: date } = check
@@ -57,7 +59,10 @@ export async function sweepDocumentReminders(env: Bindings, scheduledTime: numbe
    // record and current grants, so a concurrent tick or edit cannot send it twice.
    await commit(env, null, [{ row: told }], {
     fences: [row, ...fences],
-    preconditions: [{
+    preconditions: [...contentGuards.map(({ sql, params }) => ({
+     sql: `INSERT INTO chest_assert(ok) SELECT CASE WHEN (${sql}) THEN 1 ELSE 0 END`,
+     params,
+    })), {
      sql: "INSERT INTO chest_assert(ok) SELECT CASE WHEN EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND email=? AND role=? AND status='active') THEN 1 ELSE 0 END",
      params: [operator.id, recipient, operator.role],
     }],

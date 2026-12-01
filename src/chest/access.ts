@@ -1,5 +1,5 @@
 import { policy as contentPolicy, type ContentPolicy } from './content-security/policy'
-import { contentReadable } from './content-security/scan'
+import { contentReadable, type ContentReadGuard } from './content-security/scan'
 import type { Bindings } from '../auth.server'
 import type { Session } from '../modules/operator-auth/index.mjs'
 import { get,list } from './store'
@@ -7,8 +7,8 @@ import { insist, type Collection, type Document, type Group, type Row } from './
 type LibraryActor = { operator: Pick<Session['operator'], 'email'|'role'> }
 export const isOwner=(s:LibraryActor)=>s.operator.role==='owner'
 export function owner(s:Session){insist(isOwner(s),'owner_required',403)}
-export async function roles(env:Bindings,s:LibraryActor,doc:Document,security?:ContentPolicy):Promise<{roles:string[]; fences:Row[]}> {
- if(!await contentReadable(env,doc.versions,s.operator.email,false,security))return {roles:[],fences:[]}
+export async function roles(env:Bindings,s:LibraryActor,doc:Document,security?:ContentPolicy,contentGuards?:ContentReadGuard[]):Promise<{roles:string[]; fences:Row[]}> {
+ if(!await contentReadable(env,doc.versions,s.operator.email,false,security,contentGuards))return {roles:[],fences:[]}
  if(doc.trash&&!isOwner(s))return {roles:[],fences:[]}
  if(isOwner(s))return {roles:['reader','editor','reviewer'],fences:[]}
  const collection=await get<Collection>(env,'collection',doc.collection),groups=await list<Group>(env,'group')

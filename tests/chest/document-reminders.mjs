@@ -1,5 +1,11 @@
 import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
 import {harness} from './harness.mjs';
+
+const deployed=JSON.parse(await readFile('deploy.json','utf8'));
+const built=JSON.parse(await readFile('dist/server/wrangler.json','utf8'));
+assert.ok(built.triggers?.crons?.length,'the built Worker declares a schedule');
+assert.deepEqual(built.triggers.crons,deployed.crons,'local and hosted Workers run the same schedule');
 
 const h=await harness();
 try {
@@ -70,18 +76,23 @@ try {
  assert.equal(inbox.status,200);
  assert.match(html,/Review reminder/);
  assert.match(html,/Expiry reminder/);
+ assert.equal((html.match(/<strong>New<\/strong>/g)??[]).length,2);
  assert.ok(html.includes(`href="${pagePath}">Open Library record</a>`));
  assert.doesNotMatch(html,/Restricted certificate|Reminder turned off/);
 
  await h.stop();await h.start();
  await tick('2029-05-07T00:15:00Z');
  assert.deepEqual(await notices(staff),first,'the persisted notices survive restart without duplicates');
+ assert.deepEqual(await h.api('/notices/read',staff,{}),{read:2});
+ assert.doesNotMatch(await (await h.raw('/app/notices',staff)).text(),/<strong>New<\/strong>/);
  await tick('2029-05-09T12:00:00Z');
  const after=await notices(staff);
  assert.equal(after.length,3);
  assert.equal(after[0].payload.document,both.id);
  assert.equal(after[0].payload.type,'document.expiry.reminder');
  assert.match(after[0].payload.message,/2029-05-12/);
+ assert.equal(after[0].payload.read,false);
+ assert.ok(after.slice(1).every(n=>n.payload.read));
  await tick('2029-05-09T12:15:00Z');
  assert.deepEqual(await notices(staff),after);
 
