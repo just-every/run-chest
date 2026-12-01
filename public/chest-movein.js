@@ -15,6 +15,7 @@
     access_required: 'You cannot add files there.', checksum_mismatch: 'The bytes Chest received did not match. Nothing was saved.', upload_expired: 'Left unfinished too long. Run the move-in again.',
     not_zip: 'This is not a .zip file Chest can read.', encrypted: 'This file is password-protected inside the zip.', method: 'This file is compressed in a way Chest cannot read yet (unzip the archive on your computer and choose the folder instead).',
     crc: 'This file is damaged inside the zip, so it was not kept.',
+    dropbox_history_bundle: 'Ask the owner to import this zip under Dropbox history and sharing.',
   }
   class Refused extends Error { constructor(code) { super(code); this.code = code } }
   async function api(method, path, body) {
@@ -45,6 +46,10 @@
     for (const file of zips) {
       let list
       try { list = await ChestZip.entries(file) } catch (e) { items.push({ path: file.name, problem: e instanceof ChestZip.ZipProblem ? e.message : 'not_zip' }); continue }
+      if (list.some(e => !e.folder && e.name === 'chest-dropbox.json')) {
+        items.push({ path: file.name, problem: 'dropbox_history_bundle' })
+        continue
+      }
       const takeout = list.some(e => /^Takeout\/[^/]*Drive[^/]*\//.test(e.name))
       for (const e of list) {
         let path = e.name.replace(/^\/+/, '').replace(/\/+$/, '')
@@ -222,10 +227,12 @@
     mappingList.replaceChildren()
     planList.replaceChildren()
     const mapped = new Map(plan.mappings.map(m => [m.source, m.target]))
-    for (const { source, target } of plan.mappings) {
+    for (const [index, { source, target }] of plan.mappings.entries()) {
       const field = element('label'), label = element('span', source), select = element('select')
       field.className = 'field'
       label.className = 'field-label'
+      label.id = `dropbox-recipient-${index}`
+      select.setAttribute('aria-labelledby', label.id)
       select.dataset.source = source
       const options = [{ email: '', name: 'Leave access closed' }, ...plan.people]
       for (const person of options) {
@@ -238,6 +245,7 @@
         reviewed = undefined
         applyButton.disabled = true
         planList.replaceChildren()
+        results.replaceChildren()
         status.textContent = 'Review the bundle again to confirm the changed mappings.'
       }
       field.append(label, select)

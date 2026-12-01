@@ -341,7 +341,7 @@
       "executable": false
     },
     "docs/move-in.md": {
-      "sha256": "423ddec67cec48fa28a8a0f20d024864eab70e7af3addba87361c0d2a168e1d7",
+      "sha256": "1c607ad759223db3a72ae50f5414402e06aa3dae49f54da02b6284c83ea1d70d",
       "executable": false
     },
     "docs/office.md": {
@@ -665,7 +665,7 @@
       "executable": false
     },
     "public/chest-movein.js": {
-      "sha256": "c254397a4583206d44494c251b683c7ab774bda1f24268878dc108987fbfdd73",
+      "sha256": "6ec2d81d7a652356eacd6c86bf07d01dda6755e0b8b30d3385605d7b00713508",
       "executable": false
     },
     "public/chest-office.css": {
@@ -729,7 +729,7 @@
       "executable": false
     },
     "public/chest-tools.css": {
-      "sha256": "67ee13a4c485dfde8539ab41bbc9cfa05c3523a6ca655fffa9b9116169f6c5db",
+      "sha256": "a821652f0f66049b5f4f6f5d7b31124db06dee4697b240a3eeb3f02052ce20a9",
       "executable": false
     },
     "public/chest-tooltip.js": {
@@ -2309,7 +2309,7 @@
       "executable": false
     },
     "src/chest/blobs.ts": {
-      "sha256": "9d5e55c6b962413ac52499ef0d7af97148fbb251d3c577e9d2418c447947d776",
+      "sha256": "6051d8a3ac8d3edb464fd6649661ffc67d14e3597113df0976b7575a91419bc3",
       "executable": false
     },
     "src/chest/bulk/api.ts": {
@@ -2458,6 +2458,10 @@
     },
     "src/chest/files/devices.ts": {
       "sha256": "a85cd22d71f957b8d6ad23e30f05988f905c10e37ed9edf689d45dd6d1dcf912",
+      "executable": false
+    },
+    "src/chest/files/dropbox-movein.ts": {
+      "sha256": "35a90d93e23aa9329c99f253c5fe36e9a6f6ca95706813df26eb7715623b310e",
       "executable": false
     },
     "src/chest/files/exposure.ts": {
@@ -6081,7 +6085,7 @@
       "executable": false
     },
     "tests/chest/browser-files.mjs": {
-      "sha256": "a406f11fb236550ef5ffbec4e776ec9067b912512ec300f535d51572b2e8b274",
+      "sha256": "be9ce54081302be450e86b1a0c16270baa89936b6dec49f6b0ae73ba1589f8bc",
       "executable": false
     },
     "tests/chest/browser-flow.mjs": {
@@ -6349,7 +6353,7 @@
       "executable": false
     },
     "tests/chest/organization-link-controls-flow.mjs": {
-      "sha256": "4a68f7e409cda8d5a488c3e2881d6c68ae12bec1988e8862491e203d07e9b4d1",
+      "sha256": "6cccd5879fa6de64450ea9ef6ba65aa67c489b6880b4c7a5c4003c5d637c8a9b",
       "executable": false
     },
     "tests/chest/owner-cloud-restore.mjs": {

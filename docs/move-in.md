@@ -51,8 +51,8 @@ picker above.
    the owner's **My files**. Chest checks the revision hashes, imports the
    history, and applies the reviewed grants and links allowed by current policy.
 4. Copy the replacement URLs from the results and send them to the named
-   recipients. They verify by email to open their link. The report lists access
-   that stayed closed.
+   recipients. Guest verification uses your Chest installation's outbound mail.
+   The report lists access that stayed closed.
 
 To retry, review the same bundle and mappings again. Chest keeps the original
 file, versions, grants and links. The result says a link was already issued if
@@ -98,8 +98,9 @@ bytes of `originals/v1.txt`.
   Leave source URLs, passwords and Dropbox credentials out of the bundle.
 - A bundle supports up to 100 files, 20 revisions per file, 8 MB per nonempty
   revision and 12 MB of original bytes per file. A file can include up to 20
-  grants and 10 links. Chest's file content, retention and sharing policies
-  still apply.
+  grants and 10 links. Combined version metadata, including extracted text,
+  must fit within 750 KB per file. Chest's file content, retention and sharing
+  policies still apply.
 
 Direct Dropbox connection, deleted files, team-folder membership, comments and
 incremental catch-up remain part of the broader Dropbox Business migration

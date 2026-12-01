@@ -38,7 +38,7 @@ const row=(page,text)=>page.locator('li').filter({hasText:text});
 const pick=async(page,file)=>{const from=page.url(),input=page.locator('[data-upload] input[data-pick]').first();if(page.url().includes('/items/')&&await page.locator('[data-upload][data-item]').count())await Promise.all([page.waitForNavigation(),input.setInputFiles(file)]);else{await input.setInputFiles(file);await page.waitForURL(u=>u.href!==from&&u.pathname.startsWith('/app/items/'))}};
 async function dropboxJourney(p,width){
  const owner=await as('owner',width), folder=`Dropbox files ${width}`, filename='Supply terms.txt';
- const originals=['Payment within thirty days.','Payment within forty-five days.'];
+ const originals=[width===390?Buffer.alloc(4_000_000,255):'Payment within thirty days.','Payment within forty-five days.'];
  const modified=['2026-07-01T08:00:00.000Z','2026-07-04T09:30:00.000Z'];
  const expires=new Date(Date.now()+2*day).toISOString();
  const file={id:`id:terms-${width}`,path:`${folder}/${filename}`,
@@ -77,7 +77,8 @@ async function dropboxJourney(p,width){
  const mailBefore=h.mails.length;
  await choose(bundle());await fit(owner,'dropbox-review',width);
  assert.ok((await folders()).length<=1,'review creates no new folders');
- await apply.click();await state.filter({hasText:/^Dropbox move-in finished$/}).waitFor();
+ await apply.click();await state.filter({hasText:/^Dropbox move-in finished/}).waitFor();
+ assert.equal(await state.textContent(),'Dropbox move-in finished',await results.innerText());
  assert.equal(h.mails.length,mailBefore,'move-in sends no invitations');
  await results.getByText('cy@example.test · grant closed · No recipient mapping',{exact:true}).waitFor();
  await results.getByText('Unknown audience · link closed · No recipient mapping',{exact:true}).waitFor();
@@ -108,6 +109,15 @@ async function dropboxJourney(p,width){
  const after=await details();
  assert.deepEqual(after.versions.map(v=>v.id),received.versions.map(v=>v.id));
  assert.deepEqual(after.grants,received.grants);assert.deepEqual(after.publicLinks,received.publicLinks);
+ if(width===1440){
+  const concurrent={format:'chest-dropbox-1',files:[{id:'id:concurrent',path:'Dropbox concurrent/Terms.txt',revisions:[file.revisions[0]]}]};
+  const plan=await json(owner,'/move-in/dropbox/preview',{manifest:concurrent});
+  const change={manifest:concurrent,fingerprint:plan.fingerprint,file:'id:concurrent',originals:[b64(originals[0])]};
+  const [left,right]=await Promise.all([json(owner,'/move-in/dropbox/apply',change),json(owner,'/move-in/dropbox/apply',change)]);
+  assert.equal(left.item,right.item);assert.notEqual(left.alreadyImported,right.alreadyImported);
+  const roots=(await json(owner,`/spaces/${space}`)).children.filter(c=>c.name==='Dropbox concurrent');
+  assert.equal(roots.length,1);assert.equal((await json(owner,`/items/${roots[0].id}`)).children.length,1);
+ }
  const guest=await browser.newContext({viewport:{width,height:1000},ignoreHTTPSErrors:true});
  const page=await guest.newPage();
  try{
