@@ -116,7 +116,7 @@ export function itemPage(d: any, extra: { people: any[]; groups: any[]; destinat
  if (d.item.type === 'folder') {
   const f = d.folder, sel = f.selected
   const rows = f.show === 'files' ? f.rows.filter((r: any) => r.type === 'file') : f.show === 'folders' ? f.rows.filter((r: any) => r.type === 'folder') : f.rows
-  const table = rows.length ? folderTable(rows, returnTo, sel?.id ?? null, returnTo) : emptyFolder(f.rows.length ? 'Nothing of this kind here.' : 'This folder is empty.', d.can.contribute)
+  const table = rows.length ? folderTable(rows, returnTo, sel?.id ?? null, returnTo, f.defaultCollabora) : emptyFolder(f.rows.length ? 'Nothing of this kind here.' : 'This folder is empty.', d.can.contribute)
   // Persisted parts remain visible after reload; choosing the same file resumes them in the uploader.
   // Under the table, one row of the folder's own tools: New folder, Restore to a date, Rename, Move and Move to trash.
   const add = d.can.contribute ? `<div id="new" class="add-bar">${addHere({ parent: d.id }, returnTo, d.uploads, rewindForm({ folder: d.id }, returnTo) + rename + manage, d.creation, folderFilingInputs(d.metadata, extra.people, d.me), false)}</div>` : ''

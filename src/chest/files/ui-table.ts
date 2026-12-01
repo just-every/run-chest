@@ -1,6 +1,7 @@
 import { esc, hidden, icon, avatar, when, day } from '../ui-shared'
 import { fileKind, fileTile, type FileKind } from '../../ui/icons'
 import type { Row as FolderRow, Sync } from './folder-view'
+import { extensionOf } from '../office/create-model'
 // The dense file table of the picked app look: a checkbox (the selection for Selected items), the name with its
 // file-type tile, then the facts. A folder shows Sync, Modified, By, Size, Sharing and Version; other lists (search,
 // Shared with me, Recent, Starred) show where each file lives, when it changed, its size and your access. Clicking a
@@ -18,15 +19,18 @@ const sharing = (r: FolderRow) => r.sharing.link ? `<span class="ft-link" title=
 const state = (approval: FolderRow['approval']) => approval === 'approved' ? '<span class="chip chip-ok">approved</span>' : approval ? '<span class="chip chip-warn">in review</span>' : ''
 const version = (r: FolderRow) => r.type === 'folder' ? '' : `<span class="ft-vers"><span><span class="vchip">v${r.version}</span>${state(r.approval)}</span>${r.pending ? `<span class="ft-pending"><span class="vchip">v${r.pending}</span>${state('in review')}</span>` : ''}</span>`
 const check = (id: string, name: string) => `<label class="ft-check"><input type="checkbox" name="items" value="${esc(id)}"><span class="sr-only">Select ${esc(name)}</span></label>`
-const nameCell = (r: { id: string; name: string; type: string }, extra = '') => `<span class="ft-name">${fileTile(fileKind(r.name, r.type))}<span class="ft-title"><a href="/app/items/${esc(r.id)}" title="${esc(r.name)}">${esc(r.name)}</a>${extra}</span></span>`
+const nameCell = (r: { id: string; name: string; type: string }, extra = '', collabora = false) => {
+ const open = collabora && r.type === 'file' && extensionOf(r.name) ? '?open=collabora' : ''
+ return `<span class="ft-name">${fileTile(fileKind(r.name, r.type))}<span class="ft-title"><a href="/app/items/${esc(r.id)}${open}" title="${esc(r.name)}">${esc(r.name)}</a>${extra}</span></span>`
+}
 // The selection form wraps the table so its checkboxes, count and buttons are one form (chest-bulk.js keeps the
 // selection across folders and search in this tab).
 function selection(body: string, returnTo: string) {
  return `<form method="get" action="/app/bulk" class="bulk-selection" aria-label="Select files and folders">${hidden('returnTo', returnTo)}${body}<div class="ft-foot"><p data-selection-count aria-live="polite"></p><button class="btn btn-outline btn-sm">Actions for selected items</button><button type="button" class="btn btn-quiet btn-sm" data-clear-selection>Clear selection</button></div></form>`
 }
-export function folderTable(rows: FolderRow[], base: string, selected: string | null, returnTo: string) {
+export function folderTable(rows: FolderRow[], base: string, selected: string | null, returnTo: string, collabora = false) {
  const head = `<li class="ft-head"><label class="ft-check"><input type="checkbox" data-select-all><span class="sr-only">Select every item in this list</span></label><span>Name ${icon('up')}</span><span>Sync</span><span>Modified</span><span>By</span><span>Size</span><span>Sharing</span><span>Version</span></li>`
- const row = (r: FolderRow) => `<li class="ft-row${r.id === selected ? ' is-selected' : ''}">${check(r.id, r.name)}${nameCell(r)}<span class="ft-sync" data-label="Sync">${r.type === 'file' ? syncCell(r.sync, r.syncNote) : ''}</span><span class="ft-mod" data-label="Modified">${when(r.updatedAt)}</span><span class="ft-by" data-label="By">${r.by ? `${avatar(r.by)}<span>${esc(r.by.name)}</span>` : ''}</span><span class="ft-size" data-label="Size">${esc(r.size !== null && r.size < 1024 ? `${r.size} B` : size(r.size))}</span><span class="ft-share" data-label="Sharing">${sharing(r)}</span><span class="ft-ver" data-label="Version">${version(r)}</span>${r.type === 'file' ? `<a class="ft-pick" href="${esc(base)}?file=${esc(r.id)}" tabindex="-1" aria-hidden="true"></a>` : ''}</li>`
+ const row = (r: FolderRow) => `<li class="ft-row${r.id === selected ? ' is-selected' : ''}">${check(r.id, r.name)}${nameCell(r, '', collabora)}<span class="ft-sync" data-label="Sync">${r.type === 'file' ? syncCell(r.sync, r.syncNote) : ''}</span><span class="ft-mod" data-label="Modified">${when(r.updatedAt)}</span><span class="ft-by" data-label="By">${r.by ? `${avatar(r.by)}<span>${esc(r.by.name)}</span>` : ''}</span><span class="ft-size" data-label="Size">${esc(r.size !== null && r.size < 1024 ? `${r.size} B` : size(r.size))}</span><span class="ft-share" data-label="Sharing">${sharing(r)}</span><span class="ft-ver" data-label="Version">${version(r)}</span>${r.type === 'file' ? `<a class="ft-pick" href="${esc(base)}?file=${esc(r.id)}" tabindex="-1" aria-hidden="true"></a>` : ''}</li>`
  return selection(`<ul class="ftable ftable-folder" aria-label="Contents">${head}${rows.map(row).join('')}</ul>`, returnTo)
 }
 // Lists outside a folder: search results (with the matching words), Shared with me, Recent and Starred.

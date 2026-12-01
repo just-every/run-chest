@@ -78,8 +78,8 @@ export async function collaboraSetupFlow(stage) {
   await json(a, origin, '/spaces/' + space.id + '/members', {
    members: [{ principal: owner, role: 'manager' }, { principal: member, role: 'contributor' }],
   });
-  await b.goto(origin + fileLink);
-  await b.getByRole('button', { name: 'Open in Collabora Online', exact: true }).click();
+  await b.goto(origin + '/app/spaces/' + space.id);
+  await b.getByRole('link', { name: 'Untitled spreadsheet.xlsx', exact: true }).click();
   await connected(b);
 
   const fillCell = async (page, value, secondRow = false) => {
