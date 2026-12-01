@@ -15,6 +15,9 @@ export async function editorSettingsForProvider(env:Bindings){
  const setting=await editorSettings(env)
  return setting && !!setting.payload.bundled === bundledCollabora(env) ? setting : null
 }
+export async function bundledEditorEnabled(env:Bindings){
+ return bundledCollabora(env) && !!(await editorSettingsForProvider(env))?.payload.enabled
+}
 export async function requireEditorEnabled(env:Bindings){const setting=await editorSettingsForProvider(env);insist(setting?.payload.enabled,setting?'collabora_disabled':'editor_confirmation_required',409);return setting}
 export const codeNotice='Collabora positions CODE for development and home use, not supported business production. A Collabora Online subscription adds vendor support and maintained releases as specified in your quote.'
 export async function editorConfiguration(env:Bindings,s:Session){

@@ -293,7 +293,7 @@ rer dev
 Open the private app link, finish owner setup, then review and confirm CODE
 to make Collabora the default. CODE costs USD 0 and Collabora positions it
 for development and home use. The confirmation shows Chest's local limits.
-Files opened from a folder and documents, spreadsheets and presentations made
+Files opened from Files and documents, spreadsheets and presentations made
 with **New** open in Collabora. Use **Back to file** for metadata, downloads
 and version history. Staff with access can join the same file in their own
 browser sessions.

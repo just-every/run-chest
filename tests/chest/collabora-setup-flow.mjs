@@ -100,6 +100,8 @@ export async function collaboraSetupFlow(stage) {
     await page.keyboard.press('Escape');
     await welcome.waitFor({ state: 'hidden' });
    }
+   const mobileEdit = frame.locator('#mobile-edit-button');
+   if (await mobileEdit.isVisible()) await mobileEdit.click();
    await frame.locator('#document-container').click({ position: { x: 250, y: 220 } });
    await page.keyboard.press('Control+Home');
    if (secondRow) await page.keyboard.press('ArrowDown');
@@ -159,7 +161,7 @@ export async function collaboraSetupFlow(stage) {
   await recovered.goto(origin + '/app/administration/costs');
   await recovered.getByRole('status').filter({ hasText: 'Collabora Online is reachable' }).waitFor();
   assert.deepEqual((await json(recovered, origin, '/administration/editor')).settings, settings);
-  await recovered.goto(origin + '/app/spaces/' + space.id);
+  await recovered.goto(origin + '/app/files/search?q=Untitled+spreadsheet');
   await recovered.getByRole('link', { name: 'Untitled spreadsheet.xlsx', exact: true }).click();
   await connected(recovered);
   stage('keeping the current setup restarted CODE and preserved the confirmed default');

@@ -56,6 +56,7 @@ const words: Record<string, string> = {
  collabora_unavailable: 'Collabora Online is unavailable. Return to the file to download the original.',
  bundled_editor_requires_code: 'The bundled Collabora service uses the CODE edition.',
  collabora_is_default: 'Open this file in Collabora Online to make changes.',
+ editor_requires_direct_access: 'Open the file in Chest. To use Collabora Online, ask for access through the file or its space.',
  trash_refused: 'Your role here does not allow moving this to trash.',
  name_taken: 'Something with that name is already here. Choose another name.',
  invalid_name: 'That name cannot be used. Names cannot be empty or contain slashes.',

@@ -31,7 +31,7 @@ const zoneField = '<input type="hidden" name="zone" value="UTC" data-zone>'
 const inline = { className: 'form form-inline', buttonClass: 'btn btn-outline' }
 const roles = (list: string[]) => list.map(r => ({ id: r, label: r.replace('_', ' ') }))
 export { size } from './ui-table'
-export const listing = (rows: any[], none: string, selectable = false) => listTable(rows, none, selectable)
+export { listTable as listing }
 // Restore a folder (or a space) to a date: this opens the preview; nothing changes until it is applied, and an applied
 // restore can be undone from its receipt or from the folder page.
 const when = stamp

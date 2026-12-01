@@ -993,7 +993,7 @@
       "executable": false
     },
     "RUN-LOCALLY.md": {
-      "sha256": "c091721e4ee7f8b21813a2390b2517aa706744d4f55327d19dcaf9c9843e6a5d",
+      "sha256": "9529cecd791178db8864e1a99dc98b1fb99fd1b96276b3070f9bf48e52e74a20",
       "executable": false
     },
     "scripts/backup/accounting-journal.mjs": {
@@ -2145,7 +2145,7 @@
       "executable": false
     },
     "src/chest/administration/editor-capacity.ts": {
-      "sha256": "bc40dc38b0bd59083a0cb0b4e4fc4ef0d1126de3df9c0cbb6c52b809d0225539",
+      "sha256": "e224fb6f146ff1567a3433c5d13198aa1e2b125996b501e55c3c8f24f5ba3867",
       "executable": false
     },
     "src/chest/administration/editor-observation.ts": {
@@ -2669,7 +2669,7 @@
       "executable": false
     },
     "src/chest/files/ui-item.ts": {
-      "sha256": "e845e5e2398318d6f720bd89783bcd3b988c12190dcba8c5e9e060a317d338d6",
+      "sha256": "d0bbcdbe64fa18a63981620fdd2416203865139a6802ad6f756b0b5fa3886aec",
       "executable": false
     },
     "src/chest/files/ui-link-form.ts": {
@@ -2693,7 +2693,7 @@
       "executable": false
     },
     "src/chest/files/ui-pages.ts": {
-      "sha256": "d34e494ab8ed6e11d0bcd1d97168e9d4652dd83866c813411ac517275abfb421",
+      "sha256": "743e2fe8d4a67b1a45c3f925e3a25ef31f4fbeaa89e13b76c42fe28e03ef3e15",
       "executable": false
     },
     "src/chest/files/ui-panel.ts": {
@@ -2717,11 +2717,11 @@
       "executable": false
     },
     "src/chest/files/ui-table.ts": {
-      "sha256": "648306e4d072dedd78f8c6b1c256ec81b17a66d8b19dbc3572ceb28b6b06f675",
+      "sha256": "244dca1924a2076ca0e1668b8fcdf88370fdc073dbdd3c1aa0796dcfb9ad0b74",
       "executable": false
     },
     "src/chest/files/ui.ts": {
-      "sha256": "a49663bd3ba6bce08684952d2d67d3480e43b595233f95e158a61b4e3b88873b",
+      "sha256": "5bee04480eb0deea88e7a161630891781ef8f3ffd3f3910cb8ba22f5facdaeb9",
       "executable": false
     },
     "src/chest/files/uploads.ts": {
@@ -2729,7 +2729,7 @@
       "executable": false
     },
     "src/chest/files/views.ts": {
-      "sha256": "00fa84d1af04304fcea046eba747a20a8717ed86d7bb0721de6c699abfc3a222",
+      "sha256": "0e6f512075f693ca4be671630f1e3748c6d7b1f475f0c1eb3118263b3a4bd7f6",
       "executable": false
     },
     "src/chest/files/zone.ts": {
@@ -3025,7 +3025,7 @@
       "executable": false
     },
     "src/chest/office/service.ts": {
-      "sha256": "4bb777e5241c1f501eb036959b6494126ded8c9f135a144feb5a73d1e093cc30",
+      "sha256": "b1db995665805eb0d5dc3aad72cfcde63c7de849d1cf5df31aa7e0f8948f2e98",
       "executable": false
     },
     "src/chest/office/sheets.ts": {
@@ -3049,7 +3049,7 @@
       "executable": false
     },
     "src/chest/office/wopi.ts": {
-      "sha256": "a7ac505f6cca82abb1f346c21cbcc0d9c232b84107e1f87712bdc030c7004ceb",
+      "sha256": "ca8f44d6a366ea78b1610d5c60740bceb6ad13eeeffa661cbb027f5ee4ae7039",
       "executable": false
     },
     "src/chest/office/word.ts": {
@@ -3441,7 +3441,7 @@
       "executable": false
     },
     "src/chest/ui-problems.ts": {
-      "sha256": "9d7ae663cf5d62b5462720828c6bb967f28af9fa807614777f2019c843f547c2",
+      "sha256": "d62503f3aae22cc267f6d36f7ec1c237240109ab44462eb08cd429bc59839796",
       "executable": false
     },
     "src/chest/ui-rail.ts": {
@@ -3465,7 +3465,7 @@
       "executable": false
     },
     "src/chest/ui.ts": {
-      "sha256": "beb8b6aa4ee5b7a4b4ecddbffb9899b5067cc70cdba46bb86c3672aee9bbb353",
+      "sha256": "b20dfd0957ea8c20786885d92af59106d9acd7521ca971f2bb2cb9eafd5ed060",
       "executable": false
     },
     "src/chest/upload-protection/detect.ts": {
@@ -6033,7 +6033,7 @@
       "executable": false
     },
     "tests/chest/backup-archive.mjs": {
-      "sha256": "7398721312f1733bc00d6b754e88c8279ecb45b7392337584800049332761887",
+      "sha256": "f805f60c84db605efdfb53ff5d13dc9b45b977eb472b1cc9c198b566e52dae3f",
       "executable": false
     },
     "tests/chest/backup-sandbox.mjs": {
@@ -6197,7 +6197,7 @@
       "executable": false
     },
     "tests/chest/collabora-setup-flow.mjs": {
-      "sha256": "6c1185ec2bc6661c243be44e4eeb9446dc914040c16d29909869f0f587c657cc",
+      "sha256": "3e6eaa5fabbcbd08b13df5f426c5e54494b5674a8ab294ebf25a701b67f30aeb",
       "executable": false
     },
     "tests/chest/collection.mjs": {

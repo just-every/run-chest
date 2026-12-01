@@ -40,7 +40,7 @@ import { quotaPage, quotasPage } from '../quota/ui'
 import { readOffice } from '../office/service'
 import { extensionOf } from '../office/create-model'
 import { bundledCollabora, collaboraAvailable } from '../office/collabora-service'
-import { editorSettings, editorSettingsForProvider } from '../administration/editor-capacity'
+import { bundledEditorEnabled, editorSettings } from '../administration/editor-capacity'
 import { moveInPage } from './ui-movein'
 import { zoned } from './zone'
 import { linkPolicies } from './link-policy'
@@ -110,7 +110,7 @@ async function destinations(env: Bindings, w: Awaited<ReturnType<typeof who>>) {
 async function browser(env: Bindings, s: Session, w: Awaited<ReturnType<typeof who>>, space: string, parent: string | null, ids: string[], url: URL) {
  const { rows, conflicts } = await folderRows(env, s, w, space, parent, ids), pick = url.searchParams.get('file'), show = ['files', 'folders'].includes(url.searchParams.get('show') ?? '') ? url.searchParams.get('show')! : ''
  const selected = pick && rows.some(r => r.id === pick && r.type === 'file') ? await itemView(env, s, w, pick) : null
- const defaultCollabora = bundledCollabora(env) && !!(await editorSettingsForProvider(env))?.payload.enabled
+ const defaultCollabora = await bundledEditorEnabled(env)
  return { rows, conflicts, defaultCollabora, agent: await agentData(env, s, w, ids), selected: selected ? { ...selected, members: await members(env, w, pick!) } : null, show }
 }
 // Who reaches an item through its space: the space's members, unless the item or a folder above it is restricted.
@@ -136,8 +136,8 @@ export async function filesPage(env: Bindings, request: Request, s: Session, url
  if (path === '/app/ownership') return { body: ownershipInboxPage(await ownershipInbox(env, s, w)) }
  if (parts[1] === 'ownership' && parts[2]) return { body: ownershipPage(await ownershipView(env, s, w, parts[2])) }
  if (path === '/app/files/space-policy') { const scope = url.searchParams.get('scope') ?? 'organisation'; return { body: spacePolicyPage(await spacePolicyView(env, s), scope, scope.startsWith('space:') ? await spaceSettingsView(env, s, scope.slice(6)) : undefined) } }
- if (path === '/app/files') return { body: homePage(await home(env, s, w)) }
- if (path === '/app/files/search') { const reader = await readerState(env); return { body: searchPage(url.searchParams.get('q') || '', await search(env, w, url), 'config' in reader ? null : 'unavailable' in reader ? reader.unavailable : reader.missing, people) } }
+ if (path === '/app/files') return { body: homePage(await home(env, s, w), await bundledEditorEnabled(env)) }
+ if (path === '/app/files/search') { const reader = await readerState(env); return { body: searchPage(url.searchParams.get('q') || '', await search(env, w, url), 'config' in reader ? null : 'unavailable' in reader ? reader.unavailable : reader.missing, people, await bundledEditorEnabled(env)) } }
  if (path === '/app/files/trash') return { body: trashPage(await trashView(env, s, w)) }
  if (parts[1] === 'spaces' && parts[2]) {
   const d = await spaceView(env, w, parts[2]), folder = await browser(env, s, w, d.id, null, d.children.map(c => c.id), url)
@@ -153,7 +153,7 @@ export async function filesPage(env: Bindings, request: Request, s: Session, url
    const bundled = bundledCollabora(env)
    const settings = d.can.download && filename && extensionOf(filename) ? (await editorSettings(env))?.payload : null
    const configured = settings?.enabled && (!env.COLLABORA_URL || !!settings.bundled === bundled)
-   const defaultEditor = configured ? await collaboraAvailable(env) ? 'collabora' : 'unavailable' : null
+   const defaultEditor = configured && d.canOpenCollabora ? await collaboraAvailable(env) ? 'collabora' : 'unavailable' : null
    const navigation = request.headers.get('sec-fetch-site')
    const openEditor = bundled && defaultEditor === 'collabora' && url.searchParams.get('open') === 'collabora' &&
     navigation !== 'cross-site' && navigation !== 'same-site'
@@ -169,7 +169,7 @@ export async function filesPage(env: Bindings, request: Request, s: Session, url
   }
   catch (e) { if (e instanceof ChestError && e.code === 'access_required') return { body: requestAccessPage(parts[2]) }; throw e }
  }
- if (path === '/app/shared') return { body: sharedPage(await sharedWithMe(env, w, url.searchParams), url.searchParams) }
+ if (path === '/app/shared') return { body: sharedPage(await sharedWithMe(env, w, url.searchParams), url.searchParams, await bundledEditorEnabled(env)) }
  if (path === '/app/requests') return { body: requestsPage(await filesExecute(env, request, s, 'GET', ['requests'], {}, url)) }
  if (parts[1] === 'requests' && parts[2]) return { body: requestPage(await requestView(env, s, w, parts[2])) }
  if (path === '/app/notices') return { body: noticesPage(await notices(env, w), await assignedComments(env, w)) }

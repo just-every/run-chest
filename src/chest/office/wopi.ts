@@ -31,6 +31,11 @@ import { extensionOf } from './create-model'
 type Editor={item:string;email:string;tokenHash:string;expires:number;staff?:{session:string;kind:Session['kind']};guest?:{link:string;session:string;admission?:string}}
 type Lock={item:string;lock:string;version:string;expires:number}
 const lockKey=(item:string)=>`wopi-lock:${item}`
+function demandEditorAccess(ctx: Awaited<ReturnType<typeof context>>) {
+ demand(ctx,'view')
+ demand(ctx,'download')
+ insist(!ctx.memberLinks?.length,'editor_requires_direct_access',403)
+}
 async function engine(env:Bindings,extension:string){
  const origin=collaboraOrigin(env)
  let response: Response
@@ -41,7 +46,7 @@ async function engine(env:Bindings,extension:string){
  insist(action,'collabora_format_unavailable',415);const target=new URL(action.getAttribute('urlsrc')!.replace(/<[^>]*>/g,''));insist(target.origin===origin.origin,'collabora_origin_mismatch',503);return target
 }
 export async function openCollabora(env:Bindings,s:Session,item:string,autoStart=false){
- const w=await who(env,s),ctx=await context(env,w,item);demand(ctx,'view');demand(ctx,'download');const row=ctx.chain.at(-1)!,current=row.payload.versions.at(-1)
+ const w=await who(env,s),ctx=await context(env,w,item);demandEditorAccess(ctx);const row=ctx.chain.at(-1)!,current=row.payload.versions.at(-1)
  const extension=current&&extensionOf(current.filename)
  insist(current&&extension,'collabora_format_unavailable',415)
  await requireEditorEnabled(env)
@@ -69,7 +74,7 @@ async function editorAuthority(env:Bindings,request:Request,item:string){
   await assertDomainSession(env,s);await requireMfa(env,s)
  }
  const current=sessionPredicate(s),saved=snapshot(row);(s as any).predicate={sql:`(${current.sql}) AND (${saved.sql}) AND (julianday('now')-2440587.5)*86400000<?`,params:[...current.params,...saved.params,row.payload.expires]}
- const w=await who(env,s),ctx=await context(env,w,item);demand(ctx,'view');demand(ctx,'download')
+ const w=await who(env,s),ctx=await context(env,w,item);demandEditorAccess(ctx)
  return {s,w,ctx,row}
 }
 const conflict=(lock:string)=>new Response(null,{status:409,headers:{'X-WOPI-Lock':lock,'X-WOPI-LockFailureReason':'The current lock or file version changed','cache-control':'no-store'}})

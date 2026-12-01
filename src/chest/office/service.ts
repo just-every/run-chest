@@ -8,12 +8,11 @@ import { admit } from '../files/items'
 import { commit, next } from '../files/repo'
 import { officeEdit, officePreview, officeSuggest, officeDecide } from './codec'
 import { versionPublication } from '../files/governance'
-import { editorSettingsForProvider } from '../administration/editor-capacity'
-import { bundledCollabora } from './collabora-service'
+import { bundledEditorEnabled } from '../administration/editor-capacity'
 
 export const isOffice = (name: string) => /\.(docx|xlsx|pptx)$/i.test(name)
 async function requireBuiltInEditor(env: Bindings) {
- if (bundledCollabora(env)) insist(!(await editorSettingsForProvider(env))?.payload.enabled, 'collabora_is_default', 409)
+ insist(!await bundledEditorEnabled(env), 'collabora_is_default', 409)
 }
 async function original(env: Bindings, version: { size: number; checksum: string }) {
  await assertContent(env,version.checksum)

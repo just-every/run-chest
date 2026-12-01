@@ -1,4 +1,4 @@
-import { EditorCapacityRefusal, editorSettingsForProvider } from './administration/editor-capacity'
+import { bundledEditorEnabled, EditorCapacityRefusal, editorSettingsForProvider } from './administration/editor-capacity'
 import { confirmBundledEditor } from './administration/editor-ui'
 import { bundledCollabora } from './office/collabora-service'
 import { extensionOf } from './office/create-model'
@@ -93,7 +93,7 @@ async function ui(request:Request,original:Bindings){const url=new URL(request.u
   if(input.path.startsWith('/archive/')||input.action==='sessions')return page(receiptPage(input,result),me,returnTo)
   if (input.path === '/new-files' && result?.kind === 'item') {
    const extension = extensionOf(result.payload.name)
-   const collabora = extension && bundledCollabora(env) && (await editorSettingsForProvider(env))?.payload.enabled
+   const collabora = extension && await bundledEditorEnabled(env)
    const mode = collabora ? '?open=collabora' : ['docx','xlsx'].includes(extension ?? '') ? '?edit=1' : ''
    return new Response(null, { status:303, headers:{...headers,location:`/app/items/${result.id}${mode}`} })
   }

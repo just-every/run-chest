@@ -34,13 +34,13 @@ export function folderTable(rows: FolderRow[], base: string, selected: string | 
  return selection(`<ul class="ftable ftable-folder" aria-label="Contents">${head}${rows.map(row).join('')}</ul>`, returnTo)
 }
 // Lists outside a folder: search results (with the matching words), Shared with me, Recent and Starred.
-export function listTable(rows: any[], none: string, selectable = false, returnTo = '/app/files') {
+export function listTable(rows: any[], none: string, selectable = false, collabora = false) {
  if (!rows.length) return `<div class="empty-state"><p>${esc(none)}</p></div>`
  const head = `<li class="ft-head">${selectable ? '<label class="ft-check"><input type="checkbox" data-select-all><span class="sr-only">Select every item in this list</span></label>' : ''}<span>Name</span><span>Location</span><span>Modified</span><span>Size</span><span>Your access</span></li>`
  const row = (e: any) => {
   const match = `${e.versionLabel ? `<span class="ft-sub">${esc(e.versionLabel)}</span>` : ''}${e.snippet ? `<span class="ft-sub ft-snippet">${esc(e.snippet)}</span>` : ''}${e.until ? `<span class="ft-sub">Until ${when(e.until)}</span>` : ''}`
-  return `<li class="ft-row">${selectable ? check(e.id, e.name) : ''}${nameCell(e, match)}<span class="ft-place" data-label="Location">${esc(e.space?.name ?? '')}</span><span class="ft-mod" data-label="${e.sharedAt ? 'Shared' : 'Modified'}">${when(e.sharedAt ?? e.updatedAt ?? '')}</span><span class="ft-size" data-label="Size">${esc(size(e.size ?? null))}</span><span class="ft-role" data-label="Your access">${esc(String(e.role ?? '').replace('_', ' '))}</span></li>`
+  return `<li class="ft-row">${selectable ? check(e.id, e.name) : ''}${nameCell(e, match, collabora)}<span class="ft-place" data-label="Location">${esc(e.space?.name ?? '')}</span><span class="ft-mod" data-label="${e.sharedAt ? 'Shared' : 'Modified'}">${when(e.sharedAt ?? e.updatedAt ?? '')}</span><span class="ft-size" data-label="Size">${esc(size(e.size ?? null))}</span><span class="ft-role" data-label="Your access">${esc(String(e.role ?? '').replace('_', ' '))}</span></li>`
  }
  const table = `<ul class="ftable ftable-list${selectable ? '' : ' no-check'}" aria-label="Contents">${head}${rows.map(row).join('')}</ul>`
- return selectable ? selection(table, returnTo) : table
+ return selectable ? selection(table, '/app/files') : table
 }
