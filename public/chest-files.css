@@ -127,6 +127,8 @@
 .pv { position: relative; height: 175px; margin-top: 16px; overflow: hidden; border-radius: 12px; background: linear-gradient(rgba(243, 244, 248, .6), rgba(243, 244, 248, .6)), url('/site/grid.svg') center / 760px auto repeat, #f3f4f8; }
 .pv-page iframe { position: absolute; left: 50%; top: 18px; width: 440px; height: 600px; border: 0; background: #fff; box-shadow: 0 2px 18px rgba(22, 2, 82, 0.14); transform: translateX(-50%) scale(.5); transform-origin: top center; pointer-events: none; }
 .pv-image img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.media-preview audio, .media-preview video { display: block; width: 100%; }
+.media-preview video { max-height: 65vh; background: #000; }
 .pv-empty { display: grid; place-items: center; }
 .pv-empty .ftile { width: 56px; height: 56px; }
 .pv-sheet { position: absolute; left: 50%; top: 18px; display: grid; align-content: start; gap: 9px; width: 220px; height: 260px; padding: 22px 20px; background: #fff; box-shadow: 0 2px 18px rgba(22, 2, 82, 0.14); transform: translateX(-50%); }

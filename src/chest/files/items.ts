@@ -6,7 +6,7 @@ import { protect, guardDownload } from '../upload-protection/guard'
 import type { Bindings } from '../../auth.server'
 import type { Session } from '../../modules/operator-auth/index.mjs'
 import { get, recordAccess, list } from '../store'
-import { fromBase64, inspect, retain, serve } from '../blobs'
+import { fromBase64, inspect, mediaPreview, retain, serve } from '../blobs'
 import { ChestError, id, insist, now, type Row, type Version } from '../model'
 import { commit, fresh, next, spaceItems, folderItems, type Op, type Audit } from './repo'
 import { allowed, context, demand, descend, start, type Ctx, type Who } from './access'
@@ -133,7 +133,12 @@ export async function bytes(env: Bindings, s: Session, w: Who, key: string, vers
  const v = item.payload.versions.find(v => v.id === versionId); insist(v, 'version_not_found', 404)
  demand(ctx, 'download')
  await assertContent(env,v.checksum)
- const response = range ? await ranged(env, v, range) : await serve(env, v as unknown as Version, download)
+ const media = await mediaPreview(env, v), original = media ? { ...v, ...media } : v
+ const response = range ? await ranged(env, original, range) : await serve(env, original as unknown as Version, download)
+ if (media && response.ok) {
+  response.headers.set('accept-ranges', 'bytes')
+  if (!range) response.headers.set('content-length', String(v.size))
+ }
  const current = await context(env, await (await import('./access')).who(env, s), key); demand(current, 'download')
  insist(current.chain.at(-1)!.payload.versions.some(version => version.id === v.id && version.checksum === v.checksum), 'version_not_found', 404)
  await recordAccess(env, s, item, action ?? (download || range ? 'version.download' : 'version.preview'), v.id,range?Number(response.headers.get('content-length')):v.size)
@@ -143,5 +148,6 @@ async function ranged(env: Bindings, v: FileVersion, range: string) {
  const m = /^bytes=(\d+)-(\d*)$/.exec(range); if (!m) throw new ChestError('invalid_range', 416)
  const start = Number(m[1]), end = m[2] ? Math.min(Number(m[2]), v.size - 1) : v.size - 1; if (start > end || start >= v.size) throw new ChestError('invalid_range', 416)
  const blob = await env.BLOBS.get(`sha256/${v.checksum}`, { range: { offset: start, length: end - start + 1 } }); insist(blob, 'blob_missing', 503)
+ insist(blob.size === v.size, 'blob_integrity', 503)
  return new Response(blob.body, { status: 206, headers: { 'content-type': v.mediaType, 'content-range': `bytes ${start}-${end}/${v.size}`, 'content-length': String(end - start + 1), 'x-content-type-options': 'nosniff', 'cache-control': 'no-store', 'content-security-policy': "sandbox; default-src 'none'" } })
 }

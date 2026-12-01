@@ -64,7 +64,10 @@ export async function meterOriginal(env: Bindings, response: Response, item: str
   },
   async cancel(reason){cancelled=true;try{await reader.cancel(reason)}finally{await record('cancelled')}},
  },{highWaterMark:0})
- return new Response(body,{status:response.status,statusText:response.statusText,headers:response.headers})
+ // Workerd derives Content-Length from the stream. Keep known lengths through metering so
+ // native media players can use partial responses to seek.
+ const output = expectedBytes !== undefined && response.headers.has('content-length') ? body.pipeThrough(new FixedLengthStream(expectedBytes)) : body
+ return new Response(output,{status:response.status,statusText:response.statusText,headers:response.headers})
 }
 export async function administrativeEgress(env: Bindings, s: Session, params: URLSearchParams) {
  const scope = await reportScope(env, s, params.get('group')), fence = eventCondition(scope)

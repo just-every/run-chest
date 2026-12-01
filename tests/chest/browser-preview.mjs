@@ -1,7 +1,76 @@
 import assert from 'node:assert/strict';
 import {zip} from './fixtures.mjs';
 import {createHash} from 'node:crypto';
+import {readFile} from 'node:fs/promises';
 import {tooltips} from './tooltip-proof.mjs';
+
+export async function mediaPreviewJourney({page,owner,reader,h,width}) {
+ const space=(await h.api('/files',owner)).personal;
+ const fixtures=[
+  {tag:'video',extension:'mp4',type:'video/mp4',name:'Site survey.mp4'},
+  {tag:'audio',extension:'mp3',type:'audio/mpeg',name:'Site briefing.bin'},
+ ];
+ for(const {tag,extension,type,name} of fixtures){
+  const original=await readFile(new URL(`./media-fixtures/sample.${extension}`,import.meta.url));
+  const file=await h.api('/items',owner,{space,name:`${width} ${name}`,base64:original.toString('base64')});
+  await h.api(`/items/${file.id}/shares`,owner,{principal:reader,role:'viewer'});
+  const path=`/app/items/${file.id}`, source=`/api/chest/items/${file.id}/bytes/${file.payload.current}`;
+  const initialRange=page.waitForResponse(r=>r.url()===h.origin+source&&r.request().resourceType()==='media'&&r.request().headers().range,{timeout:15_000});
+  const [initial]=await Promise.all([initialRange,page.goto(h.origin+path)]);
+  assert.equal(initial.status(),206);
+  assert.equal(initial.headers()['content-type'],type);
+  assert.equal(initial.headers()['accept-ranges'],'bytes');
+  assert.ok(Number(initial.headers()['content-length'])>0);
+  const player=page.locator(`.media-preview ${tag}[controls]`);
+  assert.equal(await player.getAttribute('src'),source,'the player uses the current version URL');
+  assert.ok(await player.evaluate(e=>e.getBoundingClientRect().right<=innerWidth),'controls fit the viewport');
+  await page.waitForFunction(tag=>{
+   const media=document.querySelector(`.media-preview ${tag}`);
+   if(media.error)throw Error(media.error.message);
+   return media.readyState>=HTMLMediaElement.HAVE_METADATA;
+  },tag,{timeout:15_000});
+  const halfway=await player.evaluate(async media=>{
+   media.muted=true;
+   await media.play();
+   media.pause();
+   const time=media.duration/2;
+   media.currentTime=time;
+   return time;
+  });
+  assert.ok(halfway>3.9&&halfway<4.1);
+  await page.waitForFunction(({tag,halfway})=>{
+   const media=document.querySelector(`.media-preview ${tag}`);
+   return !media.seeking&&Math.abs(media.currentTime-halfway)<0.1&&media.readyState>=HTMLMediaElement.HAVE_CURRENT_DATA;
+  },{tag,halfway},{timeout:15_000});
+  await player.evaluate(media=>media.play());
+  await page.waitForFunction(({tag,halfway})=>document.querySelector(`.media-preview ${tag}`).currentTime>halfway+0.1,{tag,halfway},{timeout:15_000});
+
+  // The open player's URL still serves the same immutable bytes after the next upload.
+  await h.api(`/items/${file.id}/versions`,owner,{filename:'Replacement.txt',base64:Buffer.from('Replacement version').toString('base64')});
+  const offset=Math.floor(original.length/2), range=`bytes=${offset}-${offset+31}`;
+  const retained=await page.request.get(h.origin+source,{headers:{range}});
+  assert.equal(retained.status(),206);
+  assert.equal(retained.headers()['content-range'],`bytes ${offset}-${offset+31}/${original.length}`);
+  assert.equal(retained.headers()['content-length'],'32');
+  assert.equal(retained.headers()['cache-control'],'no-store');
+  assert.deepEqual(await retained.body(),original.subarray(offset,offset+32));
+  await h.api(`/items/${file.id}/versions/${file.payload.current}/restore`,owner,{});
+  await h.api(`/items/${file.id}/settings`,owner,{noDownload:true});
+  assert.equal(await player.getAttribute('src'),source,'the player remains open on the old version');
+  const denied=await page.evaluate(async ({source,range})=>{
+   const response=await fetch(source,{cache:'no-store',headers:{range}});
+   return {status:response.status,error:(await response.json()).error,range:response.headers.get('content-range')};
+  },{source,range});
+  assert.deepEqual(denied,{status:403,error:'forbidden',range:null});
+  assert.equal((await page.reload()).status(),200,'the viewer still has file access');
+  assert.equal(await page.locator('.media-preview').count(),0);
+ }
+ const fake=await h.api('/items',owner,{space,name:`${width} Plain text.mp4`,base64:Buffer.from('This is plain text.').toString('base64')});
+ await h.api(`/items/${fake.id}/shares`,owner,{principal:reader,role:'viewer'});
+ await page.goto(h.origin+`/app/items/${fake.id}`);
+ assert.equal(await page.locator('.media-preview').count(),0,'an extension alone does not select a media player');
+ console.log(`PREVIEW-001: MP4 and MP3 playback, midpoint seek, retained byte ranges and download revocation passed at ${width}`);
+}
 
 export async function archivePreviewJourney({page,owner,h,width,assertions=true}){
  const sha=b=>createHash('sha256').update(b).digest('hex'),original=zip([['docs/',''],['docs/nested/terms.txt','synthetic-chest-1'],['<img src=x onerror=alert(1)>.txt','synthetic-chest-2']]);

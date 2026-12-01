@@ -5,6 +5,30 @@ import { insist, id, now, type Version } from './model'
 export async function digest(bytes:Uint8Array) { return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes as BufferSource)),b=>b.toString(16).padStart(2,'0')).join('') }
 export function fromBase64(value:unknown) { insist(typeof value==='string'&&value.length<=12_000_000&&/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(value),'invalid_base64'); return Uint8Array.from(atob(value),c=>c.charCodeAt(0)) }
 export const SMALL=8_000_000
+const mp4Brands = ['avc1', 'isom', 'iso2', 'iso4', 'iso5', 'iso6', 'mp41', 'mp42', 'M4V ']
+function mp3Frame(bytes: Uint8Array, at: number) {
+ if (at + 4 > bytes.length || bytes[at] !== 0xff) return false
+ const version = bytes[at + 1], rate = bytes[at + 2]
+ return (version & 0xe0) === 0xe0 &&
+  (version & 0x18) !== 0x08 && (version & 0x06) === 0x02 &&
+  (rate & 0xf0) !== 0xf0 && (rate & 0xf0) !== 0 && (rate & 0x0c) !== 0x0c
+}
+function mediaSignature(bytes: Uint8Array, prefix: string) {
+ // The MP4 container identifies the MIME type. The browser decides whether it can decode the tracks.
+ if (bytes.length >= 16 && prefix.slice(4, 8) === 'ftyp' && mp4Brands.includes(prefix.slice(8, 12))) {
+  const size = new DataView(bytes.buffer, bytes.byteOffset).getUint32(0)
+  if (size >= 16 && size % 4 === 0 && size <= bytes.length) return { mediaType: 'video/mp4', preview: 'video' }
+ }
+ if (mp3Frame(bytes, 0)) return { mediaType: 'audio/mpeg', preview: 'audio' }
+ if (bytes.length >= 10 && prefix.startsWith('ID3') && bytes[3] >= 2 && bytes[3] <= 4 &&
+  bytes[4] !== 0xff && bytes.subarray(6, 10).every(b => b < 128)) {
+  const tagSize = bytes.subarray(6, 10).reduce((size, byte) => size * 128 + byte, 0)
+  const frame = 10 + tagSize + (bytes[3] === 4 && (bytes[5] & 0x10) ? 10 : 0)
+  // Multipart classification only sees the prefix. An ID3 tag with cover art may fill it.
+  if (frame + 4 > bytes.length || mp3Frame(bytes, frame)) return { mediaType: 'audio/mpeg', preview: 'audio' }
+ }
+ return null
+}
 // Byte signatures decide the media type and preview; active formats are never rendered as HTML/SVG.
 export function signature(bytes:Uint8Array):{mediaType:string,preview:string}|null {
  if(isRtf(bytes))return {mediaType:'application/rtf',preview:'unsupported'}
@@ -17,7 +41,16 @@ export function signature(bytes:Uint8Array):{mediaType:string,preview:string}|nu
  if(bytes.slice(0,4).join(',')==='73,73,42,0'||bytes.slice(0,4).join(',')==='77,77,0,42')return {mediaType:'image/tiff',preview:'unsupported'}
  // HEIC/HEIF photos are read (src/chest/read) but most browsers cannot show them, so the original is a download.
  if(prefix.slice(4,8)==='ftyp'&&['heic','heix','heim','heis','mif1','msf1'].includes(prefix.slice(8,12)))return {mediaType:'image/heic',preview:'unsupported'}
- return null
+ return mediaSignature(bytes, prefix)
+}
+// Older uploads stored media as opaque originals. Check the immutable prefix for likely media on demand.
+export async function mediaPreview(env: Bindings, v: Pick<Version, 'preview' | 'mediaType' | 'filename' | 'checksum' | 'size'>) {
+ if (v.preview === 'audio' || v.preview === 'video') return { preview: v.preview, mediaType: v.mediaType }
+ if (v.preview !== 'unsupported' || v.mediaType !== 'application/octet-stream' || !/\.(mp4|mp3)$/i.test(v.filename) || v.size < 4) return null
+ const blob = await env.BLOBS.get(`sha256/${v.checksum}`, { range: { offset: 0, length: Math.min(v.size, 1024) } })
+ if (!blob) return null
+ const prefix = new Uint8Array(await blob.arrayBuffer())
+ return mediaSignature(prefix, new TextDecoder().decode(prefix))
 }
 export async function inspect(bytes:Uint8Array,filename:string,actor:string,reviewer:string):Promise<Version> {
  insist(bytes.length>0&&bytes.length<=SMALL,'file_size');insist(filename.length>0&&filename.length<=240&&!/[\x00-\x1f\/\\]/.test(filename),'invalid_filename')
