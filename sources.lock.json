@@ -2645,7 +2645,7 @@
       "executable": false
     },
     "src/chest/files/ui-comments.ts": {
-      "sha256": "028f65b0b8c4a9cd988eaa0057a843219a2615f9ac49e6adc9b4ab9cf5bb8c32",
+      "sha256": "2d3bb38de9c385567f8ce2d296f2aae00d88523e2a921d39709ab26f06ace74a",
       "executable": false
     },
     "src/chest/files/ui-folder-metadata.ts": {
@@ -3029,7 +3029,7 @@
       "executable": false
     },
     "src/chest/office/wopi-review.ts": {
-      "sha256": "b2cd8f36e3b79e9d6ddfd34c876081d2944c9773c195f98d8ce2fb68b1d2b07f",
+      "sha256": "b357539901f71eeac85a0192b9c4b41ae7f08f10dadf4068c0fac16d5660fe83",
       "executable": false
     },
     "src/chest/office/wopi-source.ts": {

@@ -63,7 +63,9 @@ export async function validateWopiReview(env:Bindings,source:Uint8Array,content:
   const own=allowedAuthors.has(record.author)
   if(prior)insist(prior.author===record.author,'author_mismatch',403)
   if(!own)insist(prior&&await equivalent(prior,record),'author_mismatch',403)
-  if(extension==='docx'&&own&&record.word?.message&&!retained&&(!prior?.word||prior.word.date&&record.word.date&&prior.word.date!==record.word.date))comments.push(record.word.message)
+  if(extension!=='docx'||!own||!record.word?.message||retained)continue
+  const priorDate=prior?.word?.date, date=record.word.date
+  if(!prior?.word||priorDate&&date&&priorDate!==date)comments.push(record.word.message)
  }
  const pending=current.suggestion&&!current.suggestion.decision?current.suggestion:undefined
  if(commenter){
