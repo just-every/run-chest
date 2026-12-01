@@ -3212,7 +3212,7 @@
       "sha256": "a42c28ca72907d4dacf09bae0cd43302de7e1dd0fc63f5c1a2439196cf159f7a",
       "executable": false
     },
-    "src/chest/read/ocr.d.ts": {
+    "src/chest/read/ocr-dependencies.d.ts": {
       "sha256": "dfa9085ff397a1d4d27c271ff3ab7059aecf5f9f3c11ccce5ed415ad97e0c123",
       "executable": false
     },
