@@ -4,7 +4,7 @@ import { decode, get } from '../store'
 import { ChestError, insist, now, type Row } from '../model'
 import { allowed, context, demand, everything, who, type Entry } from './access'
 import { addVersion, bytes, createItem, move, rename, siblings } from './items'
-import { trash } from './trash'
+import { trash, trashItem } from './trash'
 import { name, personalId, type Item } from './model'
 import { commit, maybe, next } from './repo'
 import { personal } from './spaces'
@@ -183,7 +183,7 @@ export async function remove(env: Bindings, s: Session, key: string, request: Re
   const ctx = await backupScope(env, s, w, folder, key, true), item = ctx.chain.at(-1)!, revision = request.headers.get('if-match')
   insist(item.payload.backupFolder === folder, 'not_found', 404)
   insist(revision === item.revision, 'backup_item_changed', 409)
-  await trash(env, s, w, key, { revision, fences: ctx.fences })
+  await trashItem(env, s, w, key, { revision, fences: ctx.fences })
  } else await trash(env, s, w, key)
  return { trashed: true }
 }

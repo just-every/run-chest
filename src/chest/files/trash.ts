@@ -9,7 +9,10 @@ import { eraseReading } from '../read/jobs'
 // Trash is self-service and reversible (CHEST-13): whoever trashed an item restores it while they still hold the role
 // that let them trash it; space managers restore anything in their space and admins restore across spaces without
 // opening content. Trashed originals and history stay until a manager (or a personal area's owner) erases them.
-export async function trash(env: Bindings, s: Session, w: Who, key: string, backup?: { revision: string; fences: Row[] }) {
+export function trash(env: Bindings, s: Session, w: Who, key: string) {
+ return trashItem(env, s, w, key)
+}
+export async function trashItem(env: Bindings, s: Session, w: Who, key: string, backup?: { revision: string; fences: Row[] }) {
  const ctx = await context(env, w, key), item = ctx.chain.at(-1)!; demand(ctx, 'manage')
  if (backup) insist(item.revision === backup.revision, 'backup_item_changed', 409)
  const rows=await spaceItems(env,item.payload.space),seen=new Set<string>();let affected=1;const count=(parent:string)=>{for(const row of rows)if(row.payload.parent===parent&&!row.payload.trash&&!seen.has(row.id)){seen.add(row.id);affected++;if(row.payload.type==='folder')count(row.id)}};if(item.payload.type==='folder')count(item.id)

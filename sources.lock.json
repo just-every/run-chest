@@ -2637,11 +2637,11 @@
       "executable": false
     },
     "src/chest/files/sync.ts": {
-      "sha256": "ee572b58d97149fb6bc0176f0e1e650109414ac4020bc3cf517b3e7fd40e2d5a",
+      "sha256": "1b98ffae81577ab9b77b4dcef12c2a69944f47ccac16b6253f5b132b6482a562",
       "executable": false
     },
     "src/chest/files/trash.ts": {
-      "sha256": "337d67dfaafbaa81295ac255849055ce8197817b8916ce48583ed11dbf475062",
+      "sha256": "8fea3fa66bc2a6d5b889df1659f90910d639662feca7bff04fb234f960cadfba",
       "executable": false
     },
     "src/chest/files/ui-comment-import.ts": {
