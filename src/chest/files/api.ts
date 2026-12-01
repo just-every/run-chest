@@ -2,6 +2,7 @@ import { meterOriginal } from '../administration/egress'
 import { compareVersions, comparisonPreview } from './compare'
 import { previewCommentImport, applyCommentImport } from './comment-import'
 import { assignedComments } from './comments'
+import { emailPreview } from './email-preview'
 import { archivePreview } from './archive-preview'
 import { renderedPreview } from './restricted-preview'
 import { openCollabora } from '../office/wopi'
@@ -122,6 +123,7 @@ export async function filesExecute(env: Bindings, request: Request, s: Session, 
   if (post && !key) return createItem(env, s, w, input)
   if (get && key && !sub) return itemView(env, s, w, key)
   if (get && sub === 'rendered-preview') return renderedPreview(env,s,w,key,version,url.searchParams.get('page'))
+  if (get && sub === 'email-preview' && version && !verb) return emailPreview(env, s, w, key, version)
   if (get && sub === 'archive-preview' && version && !verb) return archivePreview(env,s,w,key,version,url.searchParams.get('format') === 'html')
   if (get && sub === 'office-preview') return meterOriginal(env,officeDocument((await readOffice(env, w, key, version)).html),key,s.operator.email,'office preview')
   if (get && sub === 'office') { const result = await readOffice(env, w, key, undefined, url.searchParams.get('edit') === 'true', url.searchParams.get('mode')==='suggest'); return { ...result, fields: url.searchParams.get('edit') === 'true' ? result.fields : undefined } }

@@ -1,11 +1,8 @@
 import type { Bindings } from '../../auth.server'
 import type { Session } from '../../modules/operator-auth/index.mjs'
-import { digest } from '../blobs'
-import { assertContent } from '../content-security/scan'
-import { guardDownload } from '../upload-protection/guard'
-import { insist } from '../model'
 import { esc } from '../ui-shared'
-import { context, demand, who, type Who } from './access'
+import { previewSource, previewBytes } from './preview-source'
+import { who, type Who } from './access'
 
 // Only metadata is read. No archive member is inflated, opened or written to storage.
 const MAX_ORIGINAL = 8 * 1024 * 1024, MAX_DIRECTORY = 1024 * 1024, MAX_ENTRIES = 1000
@@ -65,29 +62,18 @@ function directory(bytes: Uint8Array): Listing {
 }
 
 export async function archivePreview(env: Bindings, s: Session, w: Who, key: string, version: string, html: boolean) {
- insist(!w.guest, 'staff_required', 403)
- const ctx = await context(env, w, key); demand(ctx, 'download')
- const item = ctx.chain.at(-1)!, v = item.payload.versions.find(v => v.id === version)
- insist(v, 'version_not_found', 404)
- await guardDownload(env, s, item); await assertContent(env, v.checksum)
+ const { v } = await previewSource(env, s, w, key, version)
  let listing: Listing
  if (!/\.zip$/i.test(v.filename)) listing = empty('unsupported', 'Only ZIP directory listings are supported here.')
  else if (v.size > MAX_ORIGINAL) listing = empty('over-bound', 'The original exceeds the 8 MiB ZIP listing limit.')
- else {
-  const blob = await env.BLOBS.get(`sha256/${v.checksum}`); insist(blob && blob.size === v.size, 'blob_integrity', 503)
-  const bytes = new Uint8Array(await blob.arrayBuffer())
-  insist(bytes.length === v.size && await digest(bytes) === v.checksum, 'blob_integrity', 503)
-  listing = directory(bytes)
- }
+ else listing = directory(await previewBytes(env, v))
  // A revocation or quarantine during storage reads wins before metadata leaves the Worker.
- const current = await context(env, await who(env, s), key); demand(current, 'download')
- await guardDownload(env, s, current.chain.at(-1)!); await assertContent(env, v.checksum)
- insist(current.chain.at(-1)!.payload.versions.some(x => x.id === v.id && x.checksum === v.checksum), 'version_not_found', 404)
+ const { current } = await previewSource(env, s, await who(env, s), key, version, v.checksum)
  const result = { ...listing, version: v.id, checksum: v.checksum, originalSize: v.size, renderer: 'chest-zip-directory-v1' }
  const headers = { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer' }
  if (!html) return Response.json(result, { headers })
  const rows = listing.entries.map(e => `<li style="padding-left:${Math.min(e.depth, 8)}em"><span>${esc(e.name)}</span><br><small>${e.directory ? 'Folder' : 'File'} · ${e.size} bytes · ${e.compressedSize} compressed bytes</small></li>`).join('')
- return new Response(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>ZIP directory</title><style>body{font:15px system-ui;margin:16px;line-height:1.5}li{margin:12px 0;overflow-wrap:anywhere}ul{padding:0;list-style:none}small{font-size:13px}p{overflow-wrap:anywhere}</style><h1>ZIP directory</h1><p>${esc(v.filename)} · ${v.id === current.chain.at(-1)!.payload.current ? 'Current version' : 'Retained version'}</p><p role="status">${listing.state === 'ready' ? `${listing.files} files · ${listing.directories} folders · ${listing.size} bytes · ${listing.compressedSize} compressed bytes` : `${esc(listing.state)}: ${esc(listing.reason)}`}</p><ul aria-label="Archive entries">${rows}</ul><p>No entries are extracted. <a href="/api/chest/items/${esc(key)}/bytes/${esc(v.id)}?download=true">Download original</a></p><p>Source version: ${esc(v.id)}<br>SHA-256: ${esc(v.checksum)}<br>Renderer: chest-zip-directory-v1</p></html>`, { headers: { ...headers, 'content-type': 'text/html; charset=utf-8', 'content-security-policy': "sandbox allow-same-origin allow-downloads; default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'self'; base-uri 'none'" } })
+ return new Response(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>ZIP directory</title><style>body{font:15px system-ui;margin:16px;line-height:1.5}li{margin:12px 0;overflow-wrap:anywhere}ul{padding:0;list-style:none}small{font-size:13px}p{overflow-wrap:anywhere}</style><h1>ZIP directory</h1><p>${esc(v.filename)} · ${v.id === current ? 'Current version' : 'Retained version'}</p><p role="status">${listing.state === 'ready' ? `${listing.files} files · ${listing.directories} folders · ${listing.size} bytes · ${listing.compressedSize} compressed bytes` : `${esc(listing.state)}: ${esc(listing.reason)}`}</p><ul aria-label="Archive entries">${rows}</ul><p>No entries are extracted. <a href="/api/chest/items/${esc(key)}/bytes/${esc(v.id)}?download=true">Download original</a></p><p>Source version: ${esc(v.id)}<br>SHA-256: ${esc(v.checksum)}<br>Renderer: chest-zip-directory-v1</p></html>`, { headers: { ...headers, 'content-type': 'text/html; charset=utf-8', 'content-security-policy': "sandbox allow-same-origin allow-downloads; default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'self'; base-uri 'none'" } })
 }
 
 export function archivePanel(d: any) {

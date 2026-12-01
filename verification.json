@@ -34,6 +34,7 @@
       "hosted": false,
       "commands": [
         "node tests/chest/browser-files.mjs",
+        "node tests/chest/browser-email-preview.mjs",
         "node tests/chest/browser-scan-fields.mjs",
         "node tests/chest/link-policy.mjs",
         "node tests/chest/collection.mjs",

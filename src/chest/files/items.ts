@@ -24,7 +24,7 @@ export const folderOf = (ctx: Ctx) => ctx.chain.at(-1)?.id ?? null
 export async function siblings(env: Bindings, space: string, parent: string | null) { return folderItems(env, space, parent) }
 export function unique(rows: Row<Item>[], value: string, except?: string) { insist(!rows.some(r => r.id !== except && r.payload.name.toLowerCase() === value.toLowerCase()), 'name_taken', 409) }
 export async function admit(env: Bindings, bytes: Uint8Array, filename: string, actor: string, arrival: Arrival, input: { checksum?: unknown; size?: unknown } = {}, extra: Partial<FileVersion> = {}): Promise<FileVersion> {
- const v = await inspect(bytes, filename, actor, '')
+ const v = await inspect(bytes, filename, actor, '', /\.(eml|msg)$/i.test(filename))
  insist(!input.checksum || input.checksum === v.checksum, 'checksum_mismatch'); insist(input.size === undefined || input.size === v.size, 'size_mismatch')
  await retain(env, bytes, v)
  return { id: v.id, filename: v.filename, checksum: v.checksum, size: v.size, mediaType: v.mediaType, preview: v.preview, text: v.text, parser: v.parser, at: v.at, actor, arrival, name: '', ...extra }

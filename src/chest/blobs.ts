@@ -19,10 +19,12 @@ export function signature(bytes:Uint8Array):{mediaType:string,preview:string}|nu
  if(prefix.slice(4,8)==='ftyp'&&['heic','heix','heim','heis','mif1','msf1'].includes(prefix.slice(8,12)))return {mediaType:'image/heic',preview:'unsupported'}
  return null
 }
-export async function inspect(bytes:Uint8Array,filename:string,actor:string,reviewer:string):Promise<Version> {
+export async function inspect(bytes:Uint8Array,filename:string,actor:string,reviewer:string,allowLargeTextOriginal=false):Promise<Version> {
  insist(bytes.length>0&&bytes.length<=SMALL,'file_size');insist(filename.length>0&&filename.length<=240&&!/[\x00-\x1f\/\\]/.test(filename),'invalid_filename')
  let {mediaType,preview}=signature(bytes)??{mediaType:'application/octet-stream',preview:'unsupported'},text=''
- if(preview==='unsupported'&&mediaType!=='application/rtf'){let decoded='';try {decoded=new TextDecoder('utf-8',{fatal:true}).decode(bytes)}catch{};if(decoded&&!/[\x00-\x08\x0e-\x1f]/.test(decoded)){insist(bytes.length<=500_000,'text_file_too_large');text=decoded;mediaType='text/plain';preview='text'}}
+ // Files with a dedicated renderer can retain a large original without putting its raw MIME text in D1.
+ const textLimit=500_000
+ if(preview==='unsupported'&&mediaType!=='application/rtf'&&!(allowLargeTextOriginal&&bytes.length>textLimit)){let decoded='';try {decoded=new TextDecoder('utf-8',{fatal:true}).decode(bytes)}catch{};if(decoded&&!/[\x00-\x08\x0e-\x1f]/.test(decoded)){insist(bytes.length<=textLimit,'text_file_too_large');text=decoded;mediaType='text/plain';preview='text'}}
  return {id:id(),filename,checksum:await digest(bytes),size:bytes.length,mediaType,preview,text,parser:text?'chest:utf8-text:1':'chest:signature-only:1',at:now(),actor,reviewer,state:'submitted',events:[]}
 }
 export async function retain(env:Bindings,bytes:Uint8Array,v:Version) { await env.BLOBS.put(`sha256/${v.checksum}`,bytes,{httpMetadata:{contentType:v.mediaType}});const stored=await env.BLOBS.get(`sha256/${v.checksum}`);insist(stored&&stored.size===v.size&&await digest(new Uint8Array(await stored.arrayBuffer()))===v.checksum,'storage_verification_failed',503);await scanUpload(env,v) }
