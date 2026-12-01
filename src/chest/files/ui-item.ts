@@ -31,7 +31,7 @@ const zoneField = '<input type="hidden" name="zone" value="UTC" data-zone>'
 const inline = { className: 'form form-inline', buttonClass: 'btn btn-outline' }
 const roles = (list: string[]) => list.map(r => ({ id: r, label: r.replace('_', ' ') }))
 export { size } from './ui-table'
-export const listing = (rows: any[], none: string, selectable = false) => listTable(rows, none, selectable)
+export { listTable as listing }
 // Restore a folder (or a space) to a date: this opens the preview; nothing changes until it is applied, and an applied
 // restore can be undone from its receipt or from the folder page.
 const when = stamp
@@ -122,7 +122,7 @@ export function itemPage(d: any, extra: { people: any[]; groups: any[]; destinat
  if (d.item.type === 'folder') {
   const f = d.folder, sel = f.selected
   const rows = f.show === 'files' ? f.rows.filter((r: any) => r.type === 'file') : f.show === 'folders' ? f.rows.filter((r: any) => r.type === 'folder') : f.rows
-  const table = rows.length ? folderTable(rows, returnTo, sel?.id ?? null, returnTo) : emptyFolder(f.rows.length ? 'Nothing of this kind here.' : 'This folder is empty.', d.can.contribute)
+  const table = rows.length ? folderTable(rows, returnTo, sel?.id ?? null, returnTo, f.defaultCollabora) : emptyFolder(f.rows.length ? 'Nothing of this kind here.' : 'This folder is empty.', d.can.contribute)
   // Persisted parts remain visible after reload; choosing the same file resumes them in the uploader.
   // Under the table, one row of the folder's own tools: New folder, Restore to a date, Rename, Move and Move to trash.
   const add = d.can.contribute ? `<div id="new" class="add-bar">${addHere({ parent: d.id }, returnTo, d.uploads, rewindForm({ folder: d.id }, returnTo) + rename + manage, d.creation, folderFilingInputs(d.metadata, extra.people, d.me), false)}</div>` : ''

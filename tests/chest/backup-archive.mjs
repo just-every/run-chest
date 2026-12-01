@@ -55,6 +55,7 @@ try {
     ['member-authority','member-link-session',{sessionHash:'synthetic-chest-session',email:'staff@example.test'}],
     ['editor-authority','editor-session',{tokenHash:'synthetic-chest-editor'}],
     ['editor-lock','wopi-lock',{item:'item',lock:'synthetic-chest-lock'}],
+    ['admin-editor-settings','admin-editor-settings',{edition:'CODE',bundled:true,enabled:true,documents:5,connections:10,annualUsd:0,quote:'Bundled CODE',codeAcknowledged:true,updatedAt:at,updatedBy:'owner@example.test'}],
     ['content-policy','content-policy',{enabled:true,consentAt:at,sensitiveGroups:[]}],
     ['content-verdict','content-scan',{checksum:hash,size:bytes.length,state:'infected',sensitive:true,reason:'Synthetic retained verdict',at}],
     [device,'device',{owner:'owner@example.test',name:'Must not transfer'}],
@@ -150,7 +151,7 @@ else process.exit(1);
   assert.ok(restoreAccounting.some(r=>r.operation==='multipart-part'&&r.requestBytes>=64*1024*1024));
   assert.ok(restoreAccounting.some(r=>r.operation==='read'&&r.responseBytes===bytes.length));
   assert.deepEqual({...restored.prepare('SELECT source_identity,import_job,applying FROM rer_portability_state WHERE id=1').get()},{source_identity:'independent-source',import_job:null,applying:0});
-  for(const [id,kind,payload] of records.filter(r=>['item','offline-copy','sync-conflict:offline-copy','space','comment','mapping','future','content-verdict',personal,deviceFolder,backupFolder,'backed-up-file'].includes(r[0])))assert.deepEqual(JSON.parse(restored.prepare('SELECT payload FROM chest_records WHERE id=?').get(id).payload),payload);
+  for(const [id,kind,payload] of records.filter(r=>['item','offline-copy','sync-conflict:offline-copy','space','comment','mapping','future','content-verdict','admin-editor-settings',personal,deviceFolder,backupFolder,'backed-up-file'].includes(r[0])))assert.deepEqual(JSON.parse(restored.prepare('SELECT payload FROM chest_records WHERE id=?').get(id).payload),payload);
   for(const table of ['oa_sessions','chest_integration_secrets','chest_reader','chest_signing_key','chest_sso_config','rer_dependency_keys'])assert.equal(restored.prepare('SELECT COUNT(*) AS n FROM '+table).get().n,0,'restored target requires new authorization for '+table);
   assert.equal(restored.prepare('SELECT COUNT(*) AS n FROM chest_device_credentials').get().n,0);
   assert.equal(restored.prepare("SELECT COUNT(*) AS n FROM chest_records WHERE kind IN ('device','transfer-session','guest-session','member-link-session','editor-session','wopi-lock')").get().n,0);

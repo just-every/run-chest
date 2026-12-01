@@ -67,6 +67,8 @@ seek through H.264 MP4 and MP3 files in compatible browsers. See
 previews. The command-line companion backs up a computer folder to **My files**
 and restores it to a path you choose. **Sync devices** shows its last successful
 backup. See [computer folder backup](docs/sync-repair.md#back-up-a-computer-folder).
+For browser co-editing, install the bundled Collabora editor during
+[local setup](RUN-LOCALLY.md#add-browser-co-editing) and confirm it in Chest.
 HTML and SVG are served as sandboxed plain text.
 
 ## Move-in and recovery

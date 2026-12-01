@@ -11,6 +11,11 @@ import {observedHost} from './observed-host.mjs';
 import {docx} from './office-fixtures.mjs';
 import {liveCollaboraReviewJourney} from './wopi-flow.mjs';
 import {restrictionFlow} from './restriction-flow.mjs';
+import {collaboraSetupFlow} from './collabora-setup-flow.mjs';
+if (process.env.CHEST_TEST_CHECKOUT === '1' || process.argv.includes('--setup-only')) {
+ await collaboraSetupFlow(message => console.log('COLLABORA_SETUP ' + message));
+ if (process.argv.includes('--setup-only')) process.exit(0);
+}
 const editorPort=Number(process.env.CHEST_COLLABORA_PORT??29984);assert.ok(Number.isInteger(editorPort)&&editorPort>1024&&editorPort<65536,'valid dedicated editor port');
 const image='collabora/code@sha256:bb8f3c9c5c9016045f25fccb5f0649be94469ebc7c7cc379f3576e470cccf33d',container=`sx-chest-c-next4-collabora-${crypto.randomUUID()}`,editor=`http://127.0.0.1:${editorPort}`,directory=await mkdtemp(join(tmpdir(),'chest-collabora-'));
 const dockerEnv={...process.env};for(const k of ['DOCKER_HOST','DOCKER_CONTEXT','DOCKER_TLS','DOCKER_TLS_VERIFY','DOCKER_CERT_PATH'])delete dockerEnv[k];
@@ -30,7 +35,7 @@ try{
  await h.raw('/auth/bootstrap',null,{token:h.vars.SETUP_TOKEN,displayName:'Alex Morgan'});const owner=await h.signIn(h.vars.OWNER_EMAIL),space=(await h.api('/files',owner)).personal;await h.fetch('/setup',{method:'POST',headers:{cookie:owner,origin:h.origin,'content-type':'application/x-www-form-urlencoded'},body:'confirm=yes'});
  await h.api('/administration/editor',owner,{edition:'CODE',enabled:true,documents:20,connections:20,annualUsd:0,quote:'Synthetic test service declared capacity',confirm:true,codeAcknowledged:true});
  const post=(path,data,cookie)=>h.fetch(path,{method:'POST',headers:{origin:h.origin,'content-type':'application/x-www-form-urlencoded',...(cookie?{cookie}:{})},body:new URLSearchParams(data).toString()});
- browser=await chromium.launch({headless:true,args:['--use-mock-keychain','--password-store=basic']});
+ browser=await chromium.launch({headless:true,executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH,args:['--use-mock-keychain','--password-store=basic']});
  for(const width of [1440,390]){
   const file=await h.api('/items',owner,{space,name:`Shared agreement ${width}.docx`,base64:Buffer.from(docx()).toString('base64')}),link=await h.api(`/items/${file.id}/links`,owner,{audience:'guests',guests:['guest@outside.test'],role:'editor',expires:new Date(Date.now()+3*86400000).toISOString().slice(0,10)}),base=new URL(link.url).pathname;
   const response=await post(base+'/verify',{email:'guest@outside.test'}),challenge=(await response.text()).match(/name="challenge" value="([^"]+)"/)[1],pin=h.mails.at(-1).text.match(/PIN is (\d{6})/)[1],verified=await post(base+'/pin',{email:'guest@outside.test',challenge,pin}),guestCookie=verified.headers.getSetCookie()[0].split(';')[0];assert.equal(verified.status,303);

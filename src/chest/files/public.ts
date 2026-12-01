@@ -6,7 +6,7 @@ import { guestTools, guestPage, guestChange, guestVersion } from './guest-mutati
 import { activity } from '../content-security/activity'
 import { transferPublic } from '../transfers/public'
 import { runtimeBindings, type Bindings } from '../../auth.server'
-import { publicVersion } from './link-snapshots'
+import { guestUsesWorkingVersions, publicVersion } from './link-snapshots'
 import { downloadFolder } from './link-archive'
 import { externalComments, externalComment } from './link-comments'
 import { esc } from '../ui-shared'
@@ -48,7 +48,7 @@ export async function publicResponse(request: Request, original: Bindings): Prom
   }
   if(door==='l'&&(sub==='guest'||sub==='v'||sub==='editor')&&key){
    const r=await resolveLink(env,secret);if('refused' in r)return refusedLink(r.refused)
-   if(sub==='editor'&&request.method==='POST'){const {s}=await guestAuthority(env,request,r);return await openCollabora(env,s,key)}
+   if(sub==='editor'&&request.method==='POST'){const {s}=await guestAuthority(env,request,r);insist(guestUsesWorkingVersions(r.link.payload),'editor_requires_current_link',403);return await openCollabora(env,s,key)}
    if(sub==='v'&&request.method==='GET')return await guestVersion(env,request,r,key)
    if(sub==='guest'&&request.method==='POST')return await guestChange(env,request,r,`/l/${secret}`,key)
    if(sub==='guest'&&request.method==='GET')return await guestPage(env,request,r,`/l/${secret}`,key)

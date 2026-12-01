@@ -27,3 +27,7 @@ export function publicVersion(row:Row<Item>,link:PublicLink){
  if(link.snapshot){const file=link.snapshot.find(f=>f.item===row.id);return file?linkedVersion(row.payload,{versionMode:'pinned',version:file.version}):null}
  return linkedVersion(row.payload,link)
 }
+
+// A rolling guest grant can follow the working original. Exact-version grants use the selected original.
+export const guestUsesWorkingVersions = (link: PublicLink) =>
+ !link.snapshot && (link.versionMode === undefined || link.versionMode === 'current')

@@ -128,7 +128,7 @@ export async function filesExecute(env: Bindings, request: Request, s: Session, 
   if (post && sub === 'comments' && version && verb === 'carry') return carryComment(env, s, w, key, version, input)
   if (post && sub === 'comments' && version && verb === 'reply') return replyComment(env, s, w, key, version, input)
   if (post && sub === 'comments' && version && verb === 'resolve') return resolveComment(env, s, w, key, version, input)
-  if (post && sub === 'collabora')return openCollabora(env,s,key)
+  if (post && sub === 'collabora')return openCollabora(env,s,key,input.autoStart==='true')
   if (post && !key) return createItem(env, s, w, input)
   if (get && key && !sub) return itemView(env, s, w, key)
   if (get && sub === 'rendered-preview') return renderedPreview(env,s,w,key,version,url.searchParams.get('page'))

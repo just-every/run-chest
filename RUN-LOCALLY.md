@@ -275,6 +275,37 @@ projects. They may keep their own runtime, tools, installer, commands and
 provider choices. RER executes only their declared operations and does not
 impose Base pins, aliases or state layout.
 
+## Add browser co-editing
+
+On Linux with Docker Compose and host networking, choose **Install bundled
+Collabora CODE** in the browser installer, or run these commands from a fresh
+checkout. Use a free port for the direct Chest address.
+
+```sh
+rer install
+mkdir -p .seed
+printf '%s\n' '{"OWNER_EMAIL":"you@example.com","CHEST_LOCAL_EDITOR":"collabora"}' > .seed/editor-setup.json
+chmod 600 .seed/editor-setup.json
+rer setup --answers .seed/editor-setup.json --non-interactive --host 127.0.0.1 --port 8787
+rer dev
+```
+
+Open the private app link, finish owner setup, then review and confirm CODE
+to make Collabora the default. CODE costs USD 0 and Collabora positions it
+for development and home use. The confirmation shows Chest's local limits.
+Files opened from Files and documents, spreadsheets and presentations made
+with **New** open in Collabora. Use **Back to file** for metadata, downloads
+and version history. Staff with access can join the same file in their own
+browser sessions.
+
+Collabora runs separately from Chest. Setup prints its container name. To stop
+the editor, use `docker stop CONTAINER`. After stopping Chest dev or preview,
+`rer setup` at the same address starts Collabora again and keeps the confirmed
+editor settings. If you move Chest to a different direct address, rerun setup
+there to update the editor's WOPI allowlist. Use **Administration → Costs** to
+check reachability or confirm the bundled editor later. The file page still
+offers its retained originals for download during an outage.
+
 ## The front door (opt-in)
 
 With the installed `rer` command, one process on one port can serve every

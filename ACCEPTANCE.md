@@ -791,8 +791,8 @@ Core · target · **partial**
 1. `rer install` and `rer setup` deploy the editor, and after the owner confirms it, office files open in it by default.
 2. Stopping the editor service names the outage on the file and in the console, and the original still downloads.
 
-**Evidence.** `services/collabora/compose.yaml`; `tests/chest/collabora-live.mjs`
-**Gap.** Installer and default-provider packaging remain; the live runs use a configured CODE service.
+**Evidence.** `services/collabora/compose.yaml`; `services/collabora/local.yaml`; `tests/chest/collabora-live.mjs`; `tests/chest/collabora-setup-flow.mjs`
+**Gap.** Local setup provisions the pinned CODE service and the owner's confirmation makes it the default for opening and creating Office files. The fresh-checkout journey covers two local spreadsheet editors, a stopped service, and exact retained downloads. Independent subscription lapse and the full format matrix remain unproved.
 
 #### EDIT-005 — Co-authoring sessions
 
@@ -808,8 +808,8 @@ Core · target · **partial** · From EDIT-001 · Register R-8
 5. Tables, formulas and comments round-trip in all three formats and open intact in LibreOffice and validate against the ECMA-376 schemas.
 6. Editing a review-gated file leaves its approved version unchanged.
 
-**Evidence.** `tests/chest/collabora-live.mjs`; `tests/chest/wopi-flow.mjs`; `tests/chest/office.mjs`; `docs/office.md`
-**Gap.** DOCX co-editing by staff and a verified guest is proven with real CODE; XLSX and PPTX co-authoring and the formula and presentation round trips remain. Licensed desktop Office round trips are R-8.
+**Evidence.** `tests/chest/collabora-live.mjs`; `tests/chest/collabora-setup-flow.mjs`; `tests/chest/wopi-flow.mjs`; `tests/chest/office.mjs`; `docs/office.md`
+**Gap.** Real CODE proves DOCX co-editing by staff and a verified guest, and XLSX co-editing by two local staff. Guest XLSX and PPTX co-authoring, and the formula and presentation round trips, remain. Licensed desktop Office round trips are R-8.
 
 #### EDIT-006 — Editor capacity and cost
 

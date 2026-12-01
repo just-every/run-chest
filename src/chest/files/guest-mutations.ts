@@ -9,7 +9,9 @@ import { guestIdentity } from './guest-links'
 import { guestPolicy } from './guest-policy'
 import { passwordAdmission, admissionUntil } from './capability'
 import { addVersion, bytes, createItem, nameVersion, restoreVersion } from './items'
-import { type Resolved, reachable, fileThrough } from './public-links'
+import { type Resolved, reachable } from './public-links'
+import { guestUsesWorkingVersions, publicVersion } from './link-snapshots'
+import { extensionOf } from '../office/create-model'
 import { esc, stamp } from '../ui-shared'
 import { publicPage } from './ui-public'
 export async function guestAuthority(env:Bindings,request:Request,r:Resolved){
@@ -37,7 +39,10 @@ export async function guestTools(env:Bindings,request:Request,r:Resolved,base:st
 export async function guestPage(env:Bindings,request:Request,r:Resolved,base:string,key:string){
  const {w,identity}=await guestAuthority(env,request,r),ctx=await context(env,w,key);demand(ctx,'view');const item=ctx.chain.at(-1)!
  insist(item.payload.type==='file','not_a_file')
- return publicPage(item.payload.name,`<p>Verified guest: ${esc(identity.email)} · <a href="${esc(base)}">Back to shared files</a></p><p>Every replacement and restore keeps this file's identity and earlier versions. A governed restore is a new submission, never an approval.</p>${allowed(ctx,'contribute')?form(base,key,'replace','<label for="replacement">Replacement file</label><input id="replacement" name="files" type="file" required>','Upload replacement'):''}${env.COLLABORA_URL&&allowed(ctx,'download')&&/\.(docx|xlsx|pptx)$/i.test(item.payload.name)?`<form method="post" action="${esc(base)}/editor/${esc(key)}"><button class="action">Open in Collabora Online</button></form>`:''}<h2>Version history</h2><ul>${[...item.payload.versions].reverse().map(v=>`<li><strong>${esc(v.name||v.filename)}</strong> · ${esc(v.actor)} · ${stamp(v.at)}${v.restoredFrom?` · restored from ${esc(v.restoredFrom)}`:''}<p class="mono">SHA-256 <span class="request-checksum">${esc(v.checksum)}</span></p>${r.link.payload.download!==false?`<p><a href="${esc(base)}/v/${esc(key)}?version=${esc(v.id)}">Download retained version</a></p>`:''}${allowed(ctx,'contribute')?form(base,key,'name',`<input type="hidden" name="version" value="${esc(v.id)}"><label>Version name<input name="name" value="${esc(v.name)}" maxlength="120" required></label>`,'Name version'):''}${allowed(ctx,'contribute')?form(base,key,'restore',`<input type="hidden" name="version" value="${esc(v.id)}">`,'Restore this version'):''}</li>`).join('')}</ul>`)
+ const selected=publicVersion(item,r.link.payload);insist(selected,'version_not_found',404)
+ const rolling=guestUsesWorkingVersions(r.link.payload),versions=rolling?item.payload.versions.toReversed():[selected]
+ const editor=rolling&&env.COLLABORA_URL&&allowed(ctx,'download')&&extensionOf(item.payload.versions.at(-1)?.filename??'')
+ return publicPage(item.payload.name,`<p>Verified guest: ${esc(identity.email)} · <a href="${esc(base)}">Back to shared files</a></p><p>Every replacement and restore keeps this file's identity and earlier versions. A governed restore is a new submission, never an approval.</p>${allowed(ctx,'contribute')?form(base,key,'replace','<label for="replacement">Replacement file</label><input id="replacement" name="files" type="file" required>','Upload replacement'):''}${editor?`<form method="post" action="${esc(base)}/editor/${esc(key)}"><button class="action">Open in Collabora Online</button></form>`:''}<h2>Version history</h2><ul>${versions.map(v=>`<li><strong>${esc(v.name||v.filename)}</strong> · ${esc(v.actor)} · ${stamp(v.at)}${v.restoredFrom?` · restored from ${esc(v.restoredFrom)}`:''}<p class="mono">SHA-256 <span class="request-checksum">${esc(v.checksum)}</span></p>${allowed(ctx,'download')?`<p><a href="${esc(base)}/v/${esc(key)}?version=${esc(v.id)}">Download retained version</a></p>`:''}${allowed(ctx,'contribute')?form(base,key,'name',`<input type="hidden" name="version" value="${esc(v.id)}"><label>Version name<input name="name" value="${esc(v.name)}" maxlength="120" required></label>`,'Name version'):''}${allowed(ctx,'contribute')?form(base,key,'restore',`<input type="hidden" name="version" value="${esc(v.id)}">`,'Restore this version'):''}</li>`).join('')}</ul>`)
 }
 export async function guestChange(env:Bindings,request:Request,r:Resolved,base:string,key:string){
  const {s,w}=await guestAuthority(env,request,r),ctx=await context(env,w,key);demand(ctx,'contribute');const item=ctx.chain.at(-1)!,input=await request.formData(),action=String(input.get('action')??'')
@@ -55,7 +60,10 @@ export async function guestChange(env:Bindings,request:Request,r:Resolved,base:s
 }
 export async function guestVersion(env:Bindings,request:Request,r:Resolved,key:string){
  const {s,w}=await guestAuthority(env,request,r),ctx=await context(env,w,key);demand(ctx,'download')
- const version=new URL(request.url).searchParams.get('version')??'',result=await bytes(env,s,w,key,version,true,request.headers.get('range'))
+ const version=new URL(request.url).searchParams.get('version')??''
+ const item=ctx.chain.at(-1)!
+ insist(guestUsesWorkingVersions(r.link.payload)||publicVersion(item,r.link.payload)?.id===version,'version_not_found',404)
+ const result=await bytes(env,s,w,key,version,true,request.headers.get('range'))
  await commit(env,s,[{row:next(r.link,{...r.link.payload,downloads:r.link.payload.downloads+1}),previous:r.link}],{fences:ctx.fences,audits:[{action:'link.guest.version.download',object:key,detail:{link:r.link.id,version}}]})
  return result
 }

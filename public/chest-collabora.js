@@ -2,7 +2,7 @@
 for (const host of document.querySelectorAll('[data-collabora]')) {
  const form = host.querySelector('form'), frame = host.querySelector('iframe'), status = host.querySelector('[data-collabora-status]');
  const origin = host.dataset.origin, token = form.elements.access_token.value;
- let loaded = false, started = false, stopped = false, checking = false, pending = false, notified = host.dataset.restore;
+ let loaded = false, started = false, stopped = false, checking = false, pending = false, offline = false, notified = host.dataset.restore;
  const send = (MessageId, Values = {}) => frame.contentWindow.postMessage(JSON.stringify({MessageId, SendTime: Date.now(), Values}), origin);
  for (const button of host.querySelectorAll('[data-review-decision]')) button.addEventListener('click', () => {
   if (!loaded || stopped || pending) return;
@@ -31,7 +31,11 @@ for (const host of document.querySelectorAll('[data-collabora]')) {
     check();
    }
   }
-  if (message?.MessageId === 'Action_Save_Resp') status.textContent = message.Values?.result === 'unmodified' ? 'No changes are waiting to be saved.' : message.Values?.success === false ? 'The save was refused. Keep your work and check your current access.' : 'Collabora saved the document.';
+  if (message?.MessageId === 'Action_Save_Resp' && !offline) {
+   if (message.Values?.result === 'unmodified') status.textContent = 'No changes are waiting to be saved.';
+   else if (message.Values?.success === true) status.textContent = 'Collabora saved the document.';
+   else status.textContent = 'Collabora did not confirm the save. Keep your work and check your current access.';
+  }
   if (message?.MessageId === 'App_VersionRestore' && message.Values?.Status === 'Pre_Restore_Ack' && pending) {
    // Collabora acknowledges only after its save and close; it reloads the current WOPI original itself.
    loaded = false; pending = false;
@@ -39,7 +43,7 @@ for (const host of document.querySelectorAll('[data-collabora]')) {
   }
  });
  async function check() {
-  if (!started || !loaded || stopped || checking || pending) return;
+  if (!started || (!loaded && !host.hasAttribute('data-auto-start')) || stopped || checking) return;
   checking = true;
   try {
    const response = await fetch(host.dataset.state, {headers: {authorization: 'Bearer ' + token}, cache: 'no-store'});
@@ -49,6 +53,16 @@ for (const host of document.querySelectorAll('[data-collabora]')) {
    }
    const state = await response.json();
    if (stopped) return;
+   if (state.editorAvailable === false) {
+    offline = true;
+    status.textContent = 'Collabora Online is unavailable. Keep any unsaved work. The original remains downloadable from the file page.';
+    return;
+   }
+   if (offline) {
+    offline = false;
+    status.textContent = 'Collabora Online is reachable again. Check the editor before closing any unsaved work.';
+   }
+   if (!loaded || pending) return;
    if (state.restore !== notified) {
     notified = state.restore; pending = true;
     status.textContent = 'A version was restored. Collabora is reconciling the change. If it reports unsaved work, keep that work before reopening the editor.';
@@ -60,4 +74,5 @@ for (const host of document.querySelectorAll('[data-collabora]')) {
  const timer = setInterval(check, 12000);
  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
  window.addEventListener('pagehide', () => { stopped = true; clearInterval(timer); fetch(host.dataset.state, {method:'POST', headers:{authorization:'Bearer '+token}, keepalive:true, cache:'no-store'}).catch(()=>{}); });
+ if (host.hasAttribute('data-auto-start')) form.requestSubmit();
 }

@@ -6,11 +6,19 @@ import { commit, fresh, maybe, next } from '../files/repo'
 import { requireAdmin, canAdmin } from './roles'
 import { reportScope, eventCondition } from './report-scope'
 import { eventFilters, csvCell } from './reports'
+import { bundledCollabora } from '../office/collabora-service'
 
-export type EditorSettings={enabled:boolean;edition:'CODE'|'subscription';documents:number;connections:number;annualUsd:number;quote:string;updatedAt:string;updatedBy:string;codeAcknowledged:boolean;limitAuthority?:'administrator-recorded'}
+export type EditorSettings={enabled:boolean;edition:'CODE'|'subscription';documents:number;connections:number;annualUsd:number;quote:string;updatedAt:string;updatedBy:string;codeAcknowledged:boolean;limitAuthority?:'administrator-recorded';bundled?:true}
 const key='admin-editor-settings'
 export const editorSettings=(env:Bindings)=>maybe<EditorSettings>(env,key,key)
-export async function requireEditorEnabled(env:Bindings){const setting=await editorSettings(env);insist(setting?.payload.enabled,setting?'collabora_disabled':'editor_confirmation_required',409);return setting}
+export async function editorSettingsForProvider(env:Bindings){
+ const setting=await editorSettings(env)
+ return setting && !!setting.payload.bundled === bundledCollabora(env) ? setting : null
+}
+export async function bundledEditorEnabled(env:Bindings){
+ return bundledCollabora(env) && !!(await editorSettingsForProvider(env))?.payload.enabled
+}
+export async function requireEditorEnabled(env:Bindings){const setting=await editorSettingsForProvider(env);insist(setting?.payload.enabled,setting?'collabora_disabled':'editor_confirmation_required',409);return setting}
 export const codeNotice='Collabora positions CODE for development and home use, not supported business production. A Collabora Online subscription adds vendor support and maintained releases as specified in your quote.'
 export async function editorConfiguration(env:Bindings,s:Session){
  await requireAdmin(env,s,await canAdmin(env,s,'service-settings')?'service-settings':'audit-reporting')
@@ -20,11 +28,13 @@ export async function editorConfiguration(env:Bindings,s:Session){
 export async function saveEditorConfiguration(env:Bindings,s:Session,input:any){
  await requireAdmin(env,s,'service-settings');insist(input.confirm===true,'editor_confirmation_required')
  insist(input.edition==='CODE'||input.edition==='subscription','invalid_editor_edition')
+ const bundled=bundledCollabora(env)
+ insist(!bundled||input.edition==='CODE','bundled_editor_requires_code',409)
  const integer=(v:unknown)=>{const n=Number(v);insist(Number.isSafeInteger(n)&&n>0,'invalid_editor_capacity');return n}
  const annualUsd=Number(input.annualUsd);insist(Number.isFinite(annualUsd)&&annualUsd>=0,'invalid_editor_price')
  insist(input.edition!=='CODE'||annualUsd===0&&input.codeAcknowledged===true,'code_acknowledgement_required')
  const quote=text(input.quote,'editor_quote',300);insist(!/[<>\p{Cc}\p{Cf}]/u.test(quote),'invalid_editor_quote')
- const payload:EditorSettings={limitAuthority:'administrator-recorded',enabled:input.enabled===true,edition:input.edition,documents:integer(input.documents),connections:integer(input.connections),annualUsd,quote,codeAcknowledged:input.codeAcknowledged===true,updatedAt:now(),updatedBy:s.operator.email}
+ const payload:EditorSettings={limitAuthority:'administrator-recorded',enabled:input.enabled===true,edition:input.edition,documents:integer(input.documents),connections:integer(input.connections),annualUsd,quote,codeAcknowledged:input.codeAcknowledged===true,updatedAt:now(),updatedBy:s.operator.email,...(bundled?{bundled:true}:{})}
  const before=await editorSettings(env)
  await commit(env,s,[{row:before?next(before,payload):fresh(key,payload,key),previous:before??undefined}],{audits:[{action:'office.configuration.save',object:key,detail:{before:before?.payload??null,after:payload}}]})
  return editorConfiguration(env,s)
