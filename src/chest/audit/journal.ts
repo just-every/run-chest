@@ -37,7 +37,7 @@ export async function operation(env: Bindings, s: Session, method: string, path:
  const parts = path.split('/').filter(Boolean), key = parts[1] ?? parts[0]
  const row = await env.DB.prepare('SELECT kind,payload FROM chest_records WHERE id=?').bind(key).first<{ kind: string; payload: string }>()
  const payload = row ? JSON.parse(row.payload) : null
- const version = parts[2] === 'bytes' ? parts[3] : payload?.current ?? (Array.isArray(payload?.versions)?payload.versions.at(-1)?.id:null) ?? null
+ const version = parts[2] === 'bytes' || parts[2] === 'download-as' && parts[3] ? parts[3] : payload?.current ?? (Array.isArray(payload?.versions)?payload.versions.at(-1)?.id:null) ?? null
  const agent=sessionAgent(s)
  return attempt(env, agent?'agent:'+agent.id:s.operator.email, `${method.toLowerCase()}.${parts[0]}.${parts[2] ?? (parts[1] ? 'open' : 'create')}`, key, { authority: `${s.kind}:${s.operator.role}`, version,...(agent?agentAttribution(agent):{}) }, run)
 }

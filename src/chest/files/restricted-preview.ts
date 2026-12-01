@@ -1,4 +1,4 @@
-import { providerFetch } from '../administration/provider-usage'
+import { collaboraConversion, collaboraConverter } from '../office/collabora-conversion'
 import { meterOriginal } from '../administration/egress'
 import { PDFDocument, PDFName } from 'pdf-lib'
 import type { Bindings } from '../../auth.server'
@@ -14,21 +14,11 @@ import type { FileVersion } from './model'
 const MAX_RENDER = 32 * 1024 * 1024
 const headers = { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer' }
 
-function converter(env: Bindings) {
- insist(env.COLLABORA_URL, 'collabora_not_configured', 503)
- let base: URL
- try { base = new URL(env.COLLABORA_URL) } catch { throw new ChestError('collabora_requires_https', 503) }
- const local = new URL(env.AUTH_ORIGIN).hostname === 'localhost' || new URL(env.AUTH_ORIGIN).hostname === '127.0.0.1'
- insist((base.protocol === 'https:' || local && base.protocol === 'http:') && !base.username && !base.password && !base.search && !base.hash, 'collabora_requires_https', 503)
- return base
-}
-
 async function convert(env: Bindings, bytes: Uint8Array, filename: string, format: 'pdf' | 'png',object:string) {
- const endpoint = new URL(`/cool/convert-to/${format}`, converter(env)), body = new FormData()
- body.set('data', new Blob([bytes as BlobPart]), filename)
+ const endpoint = collaboraConverter(env)
  // The service renders only visual content; its PDF result remains inside the Worker.
  let response: Response
- try { response = await providerFetch(env,'Collabora Online',object,'chest:renderer',new Request(endpoint,{method:'POST',body,redirect:'manual',signal:AbortSignal.timeout(60_000)})) }
+ try { response = await collaboraConversion(env, bytes, filename, { endpoint, format, object, actor: 'chest:renderer' }) }
  catch { throw new ChestError('collabora_render_unavailable', 503) }
  insist(response.ok, 'collabora_render_unavailable', 503)
  insist(Number(response.headers.get('content-length') ?? 0) <= MAX_RENDER, 'rendered_preview_too_large', 413)
@@ -71,7 +61,7 @@ function pixels(bytes: Uint8Array) {
 }
 
 async function paginated(env: Bindings, v: FileVersion,object:string) {
- converter(env)
+ collaboraConverter(env)
  insist(v.size <= SMALL, 'rendered_preview_too_large', 413)
  const office = /\.(docx|xlsx|pptx|odt|ods|odp|doc|xls|ppt)$/i.test(v.filename)
  insist(office || ['text', 'pdf', 'image'].includes(v.preview), 'rendered_preview_unsupported', 415)

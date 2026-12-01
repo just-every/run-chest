@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Download as.** Export the current or retained version of an Office file from Files as PDF or its matching Office or OpenDocument format. The filename and audit identify the source version, and the export adds no version.
+
 ## 0.2.3 — 2026-11-30
 
 Release carries the site bundle.

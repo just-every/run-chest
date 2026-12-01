@@ -70,3 +70,5 @@ await (await import('./wopi-flow.mjs')).wopiFlow();
 await (await import('./role-review-flow.mjs')).roleReviewFlow();
 
 await (await import('./restriction-flow.mjs')).restrictionFlow();
+
+await (await import('./download-as-flow.mjs')).downloadAsFlow();

@@ -1,5 +1,23 @@
 # Office files in Chest
 
+## Download as
+
+With Collabora configured, open an Office file in **Files** and choose
+**Download as** for the current version. Choose the same action on a
+**Version history** entry to export that version. Word documents offer PDF
+and ODT, spreadsheets offer PDF and ODS, and presentations offer PDF and ODP.
+The matching Office format is available when the source is OpenDocument.
+Conversion supports originals up to 8 MB. The filename includes the source
+version number and the audit records its exact version ID and export format.
+The download leaves the current version and history intact. No-download
+applies to every export format.
+
+From the signed-in API, send
+`GET /api/chest/items/{item}/download-as/{version}?format=pdf`.
+Omit the version segment for the current version.
+
+## Preview and edit
+
 Open a `.docx`, `.xlsx` or `.pptx` in **Files** to preview it inside Chest. Word text, tables, basic run formatting and embedded raster pictures are rendered in the installation. Workbooks show each sheet, resolved shared strings and saved cell values. Slides follow the presentation's relationship order, with text, basic shapes, tables and embedded raster pictures. No editor account, remote conversion service or external font or image request is used.
 
 Owners and people with contributor or editor access can choose **Edit in browser** on Word and Excel files. Change existing text or cell values, then **Save new version**. The file's address, permissions and links stay the same. The original upload and all later versions remain in Version history; **Restore as current version** creates an attributed restoration without deleting later work. Office packages retain untouched ZIP records and parts, including original images and custom XML.

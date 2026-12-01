@@ -10,8 +10,8 @@ The primary journey: create a team space, move originals and rights in, install 
 | --- | ---: | ---: | ---: | ---: |
 | Core | 40 | 45 | 38 | 123 |
 | Agent surface | 0 | 2 | 24 | 26 |
-| Later | 1 | 4 | 16 | 21 |
-| Full target | 41 | 51 | 78 | 170 |
+| Later | 1 | 5 | 15 | 21 |
+| Full target | 41 | 52 | 77 | 170 |
 
 Judged from the code and tests at commit `9e923814f40e83242ce8b8e8c6cc73fcae7a8ab7` (21 October 2026). Field proof register: 25 rows; 0 passed, 0 failed, 25 not run.
 
@@ -2378,7 +2378,7 @@ Later · target · **missing** · From EDIT-001
 
 #### EDIT-011 — Download as another format
 
-Later · target · **missing** · From EDIT-001
+Later · target · **partial** · From EDIT-001
 
 **Requirement.** Anyone allowed to download an office file gets its current or any listed version as PDF, DOCX or ODT, XLSX or ODS, or PPTX or ODP, from the file page, the apps and the API. Chest converts through the shipped editor service, names the source version in the file name and the audit, and never stores the converted copy as a version. No-download refuses every format.
 
@@ -2386,8 +2386,8 @@ Later · target · **missing** · From EDIT-001
 1. A viewer downloads a DOCX as PDF and as ODT from the file page and the API, each named for its source version, with no new version.
 2. With no-download on, each format is refused.
 
-**Evidence.** None.
-**Gap.** Conversion is not delivered.
+**Evidence.** `tests/chest/download-as-flow.mjs`; `tests/chest/collabora-live.mjs`
+**Gap.** File page, version history and authenticated API offer PDF and matching Office or OpenDocument formats through configured Collabora. The DOCX-to-PDF and DOCX-to-ODT journeys check source version, audit, unchanged history and no-download. Native app actions and live acceptance for the other format pairs remain.
 
 #### EDIT-012 — CODE production notice
 

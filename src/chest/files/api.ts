@@ -4,6 +4,7 @@ import { previewCommentImport, applyCommentImport } from './comment-import'
 import { assignedComments } from './comments'
 import { archivePreview } from './archive-preview'
 import { renderedPreview } from './restricted-preview'
+import { downloadAs } from './download-as'
 import { openCollabora } from '../office/wopi'
 import { guestPolicy, saveGuestPolicy } from './guest-policy'
 import { contentExecute } from '../content-security/service'
@@ -121,6 +122,7 @@ export async function filesExecute(env: Bindings, request: Request, s: Session, 
   if (post && sub === 'collabora')return openCollabora(env,s,key)
   if (post && !key) return createItem(env, s, w, input)
   if (get && key && !sub) return itemView(env, s, w, key)
+  if (get && key && sub === 'download-as' && !verb) return downloadAs(env, s, w, key, version, url.searchParams.get('format'))
   if (get && sub === 'rendered-preview') return renderedPreview(env,s,w,key,version,url.searchParams.get('page'))
   if (get && sub === 'archive-preview' && version && !verb) return archivePreview(env,s,w,key,version,url.searchParams.get('format') === 'html')
   if (get && sub === 'office-preview') return meterOriginal(env,officeDocument((await readOffice(env, w, key, version)).html),key,s.operator.email,'office preview')
