@@ -213,7 +213,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "1fb978a8a432bcd4bc3b977b5469e1b45746766f901a7e5389b10976af451c47",
+      "sha256": "58ddc78b11b31ea8a65a3f36ddad7cf3e203e2fd82e525e8dad29dc5b3f66a0f",
       "executable": false
     },
     "CLAUDE.md": {
@@ -581,7 +581,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "68aa158019e5c1796b8bfc16343243bb537bbe6ea8b9a83bcaec162e646e0baf",
+      "sha256": "acdd131058fd89687cb12a6d052cde7f22d4fae32140cc40904912b0099fb905",
       "executable": false
     },
     "packaging.json": {
@@ -977,7 +977,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "50530c1160fe416c772b94369ade9b773ed6366f43b72db677f8659df6f8192c",
+      "sha256": "eb49ef1a981c14792d67d8151d8ba04ffefb5dee329c768b27fc1d358b3c0519",
       "executable": false
     },
     "rer-project.json": {
@@ -1953,7 +1953,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "c2f89b8d8697a54e2652dabe2fcdb53dad2f00ab5d4a12ef9349b658ff8001da",
+      "sha256": "9dab99858755b50bcd5571a074115642c2763915359d82525468925a640b43de",
       "executable": false
     },
     "services/collabora/compose.yaml": {
@@ -6033,7 +6033,7 @@
       "executable": false
     },
     "tests/chest/browser-accessibility.mjs": {
-      "sha256": "ef5310cf3acad90bdca8943d7d6b0ed4d2c1eaf4aedb83d5d0c2bf98f2807010",
+      "sha256": "afe75525f334d91a3a87802e2755a81bbd0b94809ff480b18a32e0c5168d07db",
       "executable": false
     },
     "tests/chest/browser-agent-filing.mjs": {
@@ -6349,7 +6349,7 @@
       "executable": false
     },
     "tests/chest/organization-link-controls-flow.mjs": {
-      "sha256": "4a68f7e409cda8d5a488c3e2881d6c68ae12bec1988e8862491e203d07e9b4d1",
+      "sha256": "64fea9c9afdca7de6b271cbac69c4def5bae356f57e1a9fe3710246d3646e686",
       "executable": false
     },
     "tests/chest/owner-cloud-restore.mjs": {

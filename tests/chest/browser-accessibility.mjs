@@ -149,13 +149,14 @@ export async function accessibilityJourney({h, page, cookie, reader, width, asse
  await tabTo(page, page.locator('.bar-actions').getByRole('link', {name:'Share',exact:true}), true);
  await Promise.all([page.waitForNavigation(), page.keyboard.press('Enter')]);
  const share = page.locator('form').filter({has:page.getByRole('button', {name:'Share',exact:true})});
- await tabTo(page, share.getByLabel('Person or group'));
- await page.keyboard.press('Home');
+ const person = share.getByLabel('Person or group'), role = share.getByLabel(/^Role/);
+ // Type-ahead keeps the native pickers closed. Chromium on macOS can scroll on Home and open the picker on ArrowDown.
+ await tabTo(page, person);
  await page.keyboard.press('b'); // Ben is the real invited colleague in the parent journey.
- if (assertions) await expect(share.getByLabel('Person or group')).toHaveValue(reader.principal);
- await tabTo(page, share.getByLabel(/^Role/));
- await page.keyboard.press('Home');
- await page.keyboard.press('ArrowDown');
+ await expect(person).toHaveValue(reader.principal);
+ await tabTo(page, role);
+ await page.keyboard.press('c');
+ await expect(role).toHaveValue('commenter');
  await tabTo(page, share.getByLabel('Message (optional)', {exact:true}));
  await page.keyboard.insertText('Please check the revised delivery original.');
  await activate(page, share.getByRole('button', {name:'Share',exact:true}), 'Space');

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.4 — 2026-12-01
+
+The Files keyboard check uses native type-ahead in the Share form so Chromium on macOS can keep the focused controls in view.
+
 ## 0.2.3 — 2026-11-30
 
 Release carries the site bundle.
