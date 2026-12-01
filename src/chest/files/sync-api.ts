@@ -1,19 +1,35 @@
 import { attempt } from '../audit/journal'
 import type { Bindings } from '../../auth.server'
 import { insist } from '../model'
+import { who } from './access'
 import { deviceSession } from './devices'
 import { sweep } from './shares'
-import { changes, create, hydrate, relocate, remove, tree, upload } from './sync'
+import { changes, create, hydrate, relocate, remove, tree, upload, uploadDestinations } from './sync'
+import { begin, complete, receive, status } from './uploads'
 import { receiveReport, repairInstructions } from '../sync-repair/service'
 // /api/chest/sync: device-credential routes for sync clients. No cookie or browser origin is involved.
 export async function syncRoute(env: Bindings, request: Request, path: string): Promise<unknown> {
- const s = await deviceSession(env, request), url = new URL(request.url), [, , key, sub] = path.split('/').filter(Boolean), method = request.method
+ const s = await deviceSession(env, request), url = new URL(request.url), [, resource, key, sub, part, extra] = path.split('/').filter(Boolean), method = request.method
  return attempt(env,s.operator.email,`device.${method.toLowerCase()}.${sub ?? key ?? 'request'}`,key ?? 'sync',{authority:`device:${(s as any).device}`},async()=>{
  await sweep(env)
  if (path === '/sync/repair' && method === 'GET') return repairInstructions(env,s,url.searchParams.get('folder')!)
  if (path === '/sync/repair' && method === 'POST') return receiveReport(env,s,await request.json())
  if (method === 'GET' && path === '/sync/tree') return tree(env, s, url)
  if (method === 'GET' && path === '/sync/changes') return changes(env, s, url)
+ if (method === 'GET' && path === '/sync/upload-destinations') return uploadDestinations(env, s, url)
+ if (resource === 'uploads' && !extra) {
+  const w = await who(env, s)
+  if (method === 'POST' && path === '/sync/uploads') {
+   const input = await request.json().catch(() => null) as { queueId?: unknown } | null
+   const queueId = input?.queueId
+   insist(typeof queueId === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(queueId), 'invalid_queue_id')
+   return begin(env, s, w, input, queueId)
+  }
+  if (key && !sub && method === 'GET') return status(env, w, key, s)
+  if (key && sub === 'parts' && part && method === 'PUT') return receive(env, s, w, key, Number(part), request)
+  if (key && sub === 'complete' && !part && method === 'POST') return complete(env, s, w, key)
+  insist(false, 'not_found', 404)
+ }
  if (method === 'POST' && path === '/sync/items') return create(env, s, url, request)
  if (key && sub === 'content' && method === 'GET') return hydrate(env, s, key, url, request)
  if (key && sub === 'content' && method === 'PUT') return upload(env, s, key, request)

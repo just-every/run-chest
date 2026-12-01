@@ -2,10 +2,11 @@ import type { Bindings } from '../../auth.server'
 import type { Session } from '../../modules/operator-auth/index.mjs'
 import { get } from '../store'
 import { ChestError, insist, type Row } from '../model'
-import { allowed, context, demand, everything, who, type Entry } from './access'
+import { allowed, context, demand, everything, start, who, type Entry } from './access'
 import { addVersion, bytes, createItem, move, rename, siblings } from './items'
 import { trash } from './trash'
 import type { Item } from './model'
+import { personal, visibleSpaces } from './spaces'
 // The sync protocol a desktop or mobile client speaks with its device credential: enumerate what the person can see,
 // read the ordered change journal from a cursor, hydrate original bytes (ranges allowed), and send new files, new
 // versions, renames, moves and deletions. A save based on an outdated version keeps both: the remote version stays
@@ -21,6 +22,30 @@ export async function tree(env: Bindings, s: Session, url: URL) {
  const page = rows.slice(0,limit), all = await everything(env, await who(env,s), page.map(r=>r.id)), entries = page.map(r=>all.get(r.id)).filter((e): e is Entry => !!e && !!e.state.role && !e.state.trash)
  const spaces = new Map(entries.map(e => [e.space.id, { id: e.space.id, name: e.space.payload.kind === 'personal' ? (e.space.payload.owner === s.operator.email ? 'My files' : 'Shared with me') : e.space.payload.name, kind: e.space.payload.kind }]))
  return { cursor, next: rows.length > limit ? page.at(-1)!.id : null, spaces: [...spaces.values()], items: entries.map(view) }
+}
+export async function uploadDestinations(env: Bindings, s: Session, url: URL) {
+ const w = await who(env, s), after = url.searchParams.get('after') ?? ''
+ insist(after.length <= 200, 'invalid_cursor')
+ if (!after) await personal(env, s)
+ const roots = after ? [] : (await visibleSpaces(env, w)).filter(space => allowed({ space, state: start(space.payload, w) }, 'contribute'))
+ const rows = (await env.DB.prepare("SELECT id FROM chest_records WHERE kind='item' AND json_extract(payload,'$.type')='folder' AND id>? ORDER BY id LIMIT 201").bind(after).all()).results as { id: string }[]
+ const page = rows.slice(0, 200), all = await everything(env, w, page.map(row => row.id))
+ const destinations: { space: string; parent: string | null; label: string }[] = roots.map(space => ({ space: space.id, parent: null, label: space.payload.name }))
+ for (const { id } of page) {
+  const entry = all.get(id)
+  if (!entry || entry.state.trash || !allowed(entry, 'contribute')) continue
+  const names = [entry.row.payload.name]
+  for (let parent = entry.row.payload.parent; parent;) {
+   const ancestor = all.get(parent)
+   if (!ancestor || !allowed(ancestor, 'view')) break
+   names.unshift(ancestor.row.payload.name)
+   parent = ancestor.row.payload.parent
+  }
+  const space = entry.space
+  const root = allowed({ space, state: start(space.payload, w) }, 'view') ? space.payload.name : 'Shared with me'
+  destinations.push({ space: space.id, parent: id, label: [root, ...names].join(' / ') })
+ }
+ return { destinations, next: rows.length > page.length ? page.at(-1)!.id : null }
 }
 export async function changes(env: Bindings, s: Session, url: URL) {
  const cursor = Number(url.searchParams.get('cursor') ?? '0'); insist(Number.isSafeInteger(cursor) && cursor >= 0, 'invalid_cursor')

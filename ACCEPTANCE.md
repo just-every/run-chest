@@ -8,10 +8,10 @@ The primary journey: create a team space, move originals and rights in, install 
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 40 | 45 | 38 | 123 |
+| Core | 40 | 46 | 37 | 123 |
 | Agent surface | 0 | 2 | 24 | 26 |
 | Later | 1 | 4 | 16 | 21 |
-| Full target | 41 | 51 | 78 | 170 |
+| Full target | 41 | 52 | 77 | 170 |
 
 Judged from the code and tests at commit `9e923814f40e83242ce8b8e8c6cc73fcae7a8ab7` (21 October 2026). Field proof register: 25 rows; 0 passed, 0 failed, 25 not run.
 
@@ -491,18 +491,18 @@ Core · target · **missing** · From SYNC-007 · Register R-5, R-8
 
 #### MOBILE-001 — iOS and Android apps for everyday files
 
-Core · target · **missing** · From MOBILE-001, TRANSFER-001, BULK-001 · Register R-7
+Core · target · **partial** · From MOBILE-001, TRANSFER-001, BULK-001 · Register R-7
 
-**Requirement.** Native iOS and Android apps browse and search team folders, preview and share, scan with the camera, upload photos from chosen albums in a user-approved background queue, multi-select and download archives, integrate with the system Files and document pickers, open files in other apps and save new versions. Every writable folder has the **New** menu (EDIT-004). The upload queue shows each file's percentage received and resumes after the app is killed. A QUOTA-001 refusal shows on each held item with scope, limit and usage.
+**Requirement.** Native iOS and Android apps browse and search team folders, preview and share, scan with the camera, upload photos from chosen albums in a user-approved background queue, multi-select and download archives, integrate with the system Files and document pickers, open files in other apps and save new versions. Every writable folder has the **New** menu (EDIT-004). The upload queue shows each file's percentage received and resumes after the app is killed. Staff can set photo uploads to wait for Wi-Fi. A QUOTA-001 refusal shows on each held item with scope, limit and usage.
 
 **Acceptance.** In the iOS simulator and Android emulator on the current releases:
-1. A multi-page scan and album photos upload; a killed app resumes from its stored percentage.
+1. A multi-page scan and album photos upload; a killed app resumes from its stored percentage. On Android, select two photos with Wi-Fi-only enabled, disable Wi-Fi after the first part, restart, and see both originals arrive once when Wi-Fi returns.
 2. A file is shared with a permitted recipient, and opened and saved through the system picker as a new version.
 3. Multi-select downloads an archive of only permitted items.
 4. Over a QUOTA-001 limit, a photo upload shows the refusal with scope, limit and usage.
 
-**Evidence.** None.
-**Gap.** No native app exists; phone-width browser upload is SPACE-001. Physical devices are R-7.
+**Evidence.** `android/`; `tests/chest/mobile-uploads-flow.mjs`; `tests/chest/android-photo-queue.mjs`; `docs/android-photos.md`
+**Gap.** Android album selection, Wi-Fi-only background queue, restart and per-photo progress are implemented using enrolled devices and resumable uploads. The native scan, browse and search, sharing, archive, picker save and New menu journeys and the iOS app remain. The mobile quota journey and physical device runs (R-7) remain.
 
 #### MOBILE-002 — Offline files and device protection on phones
 
@@ -530,7 +530,7 @@ Core · target · **missing** · From MOBILE-001 · Register R-5, R-6, R-7
 3. Release builds are signed for both stores.
 
 **Evidence.** None.
-**Gap.** No native app exists. Store listings are R-6, managed configuration R-5, physical devices R-7.
+**Gap.** Android photo uploads are tracked in MOBILE-001. Store releases, platform integrations and the device matrix remain. Store listings are R-6, managed configuration R-5, physical devices R-7.
 
 ### Sharing and exchange
 

@@ -490,10 +490,10 @@ The CHEST-10 reviewer duty combines with any role from commenter up and adds no 
 
 *Tier:* Core · *From:* MOBILE-001, TRANSFER-001, BULK-001 · *Register:* R-7
 
-**Requirement.** Native iOS and Android apps browse and search team folders, preview and share, scan with the camera, upload photos from chosen albums in a user-approved background queue, multi-select and download archives, integrate with the system Files and document pickers, open files in other apps and save new versions. Every writable folder has the **New** menu (EDIT-004). The upload queue shows each file's percentage received and resumes after the app is killed. A QUOTA-001 refusal shows on each held item with scope, limit and usage.
+**Requirement.** Native iOS and Android apps browse and search team folders, preview and share, scan with the camera, upload photos from chosen albums in a user-approved background queue, multi-select and download archives, integrate with the system Files and document pickers, open files in other apps and save new versions. Every writable folder has the **New** menu (EDIT-004). The upload queue shows each file's percentage received and resumes after the app is killed. Staff can set photo uploads to wait for Wi-Fi. A QUOTA-001 refusal shows on each held item with scope, limit and usage.
 
 **Acceptance.** In the iOS simulator and Android emulator on the current releases:
-1. A multi-page scan and album photos upload; a killed app resumes from its stored percentage.
+1. A multi-page scan and album photos upload; a killed app resumes from its stored percentage. On Android, select two photos with Wi-Fi-only enabled, disable Wi-Fi after the first part, restart, and see both originals arrive once when Wi-Fi returns.
 2. A file is shared with a permitted recipient, and opened and saved through the system picker as a new version.
 3. Multi-select downloads an archive of only permitted items.
 4. Over a QUOTA-001 limit, a photo upload shows the refusal with scope, limit and usage.
@@ -2304,8 +2304,8 @@ ADMIN-006 runtime source is judged from commit 9d951ccdecac60aea1be5f560119bf2cd
 | Clauses | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
 | Published | 11 | 2 | 0 | 13 |
-| Target and push further | 30 | 49 | 78 | 157 |
-| All | 41 | 51 | 78 | 170 |
+| Target and push further | 30 | 50 | 77 | 157 |
+| All | 41 | 52 | 77 | 170 |
 
 | Clause | Title | Kind | Status | Evidence | Gap |
 | --- | --- | --- | --- | --- | --- |
@@ -2345,9 +2345,9 @@ ADMIN-006 runtime source is judged from commit 9d951ccdecac60aea1be5f560119bf2cd
 | `SYNC-007` | Office presence and newer-version alerts | target | missing |  | No delivered workflow. Runs in licensed desktop Office are R-8. |
 | `SYNC-013` | Office edit locks and policy | target | missing |  | No delivered workflow. |
 | `SYNC-014` | Perpetual Office versions | target | missing |  | No delivered workflow (R-5, R-8). |
-| `MOBILE-001` | iOS and Android apps for everyday files | target | missing |  | No native app exists; phone-width browser upload is SPACE-001. Physical devices are R-7. |
+| `MOBILE-001` | iOS and Android apps for everyday files | target | partial | `android/`; `tests/chest/mobile-uploads-flow.mjs`; `tests/chest/android-photo-queue.mjs`; `docs/android-photos.md` | Android album selection, Wi-Fi-only background queue, restart and per-photo progress are implemented using enrolled devices and resumable uploads. The native scan, browse and search, sharing, archive, picker save and New menu journeys and the iOS app remain. The mobile quota journey and physical device runs (R-7) remain. |
 | `MOBILE-002` | Offline files and device protection on phones | target | missing |  | No native app exists. |
-| `MOBILE-003` | Mobile platforms and distribution | target | missing |  | No native app exists. Store listings are R-6, managed configuration R-5, physical devices R-7. |
+| `MOBILE-003` | Mobile platforms and distribution | target | missing |  | Android photo uploads are tracked in MOBILE-001. Store releases, platform integrations and the device matrix remain. Store listings are R-6, managed configuration R-5, physical devices R-7. |
 | `MOBILE-004` | Chromebooks through the Android app | target | missing |  | No native app exists (R-24). |
 | `SHARE-001` | External links with password, expiry, versions and limits | target | done | `tests/chest/guest-links.mjs`; `tests/chest/link-versions.mjs`; `tests/chest/files.mjs`; `tests/chest/browser-links.mjs`; `tests/chest/browser-guest-links.mjs`; `tests/chest/link-discussions.mjs` |  |
 | `SHARE-006` | Organization links and discovery | target | done | `tests/chest/organization-link-controls-flow.mjs`; `tests/chest/link-policy.mjs`; `tests/chest/browser-links.mjs` |  |
