@@ -3,6 +3,7 @@ import { policy as contentPolicy } from '../content-security/policy'
 import { memberProjection } from './member-link-controls'
 import { contentReadable, assertContent } from '../content-security/scan'
 import { protect, guardDownload } from '../upload-protection/guard'
+import { protectRename } from '../upload-protection/rename'
 import type { Bindings } from '../../auth.server'
 import type { Session } from '../../modules/operator-auth/index.mjs'
 import { get, recordAccess, list } from '../store'
@@ -79,8 +80,17 @@ export async function restoreVersion(env: Bindings, s: Session, w: Who, key: str
 export async function rename(env: Bindings, s: Session, w: Who, key: string, input: any) {
  const ctx = await context(env, w, key), item = ctx.chain.at(-1)!; demand(ctx, 'contribute'); const value = name(input.name)
  unique(await siblings(env, item.payload.space, item.payload.parent), value, key)
- await commit(env, s, [{ row: next(item, { ...item.payload, name: value, updatedAt: now() }), previous: item }], { fences: ctx.fences, changes: [{ item: key, space: ctx.space.id, kind: 'rename' }], audits: [{ action: 'item.rename', object: key, detail: { before: item.payload.name, after: value } }] })
- return get<Item>(env, 'item', key)
+ for (let attempt = 0; attempt < 3; attempt++) {
+  try {
+   const { ops, preconditions } = await protectRename(env, s, item, value, ctx.fences)
+   await commit(env, s, [{ row: next(item, { ...item.payload, name: value, updatedAt: now() }), previous: item }, ...ops], { fences: ctx.fences, preconditions, changes: [{ item: key, space: ctx.space.id, kind: 'rename' }], audits: [{ action: 'item.rename', object: key, detail: { before: item.payload.name, after: value } }] })
+   return get<Item>(env, 'item', key)
+  } catch (error) {
+   // Another rename can advance the source window. Retry against its new state, keeping the original item and ACL fences.
+   if (!String(error).includes('CHECK constraint failed: ok')) throw error
+  }
+ }
+ throw new ChestError('rename_conflict', 409)
 }
 async function subtree(env: Bindings, item: Row<Item>) {
  if(item.payload.type!=='folder')return []

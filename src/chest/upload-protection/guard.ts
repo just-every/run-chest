@@ -10,10 +10,17 @@ import type { Item } from '../files/model'
 import type { Incident, HeldChange } from './model'
 import { signals } from './detect'
 export const protectionKey = async (s: Session) => `upload-protection:${await digest(new TextEncoder().encode(s.id))}`
+export const unpaused = (key: string) => ({ sql: "NOT EXISTS(SELECT 1 FROM chest_records WHERE id=? AND json_extract(payload,'$.paused')=1)", params: [key] })
 // All safe publications carry an absence/unpaused predicate into the same transaction as their immutable version.
 function fence(s: Session, key: string) {
- const current = sessionPredicate(s)
- ;(s as any).predicate = { sql: `(${current.sql}) AND NOT EXISTS(SELECT 1 FROM chest_records WHERE id=? AND json_extract(payload,'$.paused')=1)`, params: [...current.params, key] }
+ const current = sessionPredicate(s), pause = unpaused(key)
+ ;(s as any).predicate = { sql: `(${current.sql}) AND ${pause.sql}`, params: [...current.params, ...pause.params] }
+}
+export async function incidentAlerts(env: Bindings, payload: Incident, message: string) {
+ const alerts = [], { actor, device, detectedAt } = payload
+ const operators = (await env.DB.prepare("SELECT email FROM oa_operators WHERE status='active'").all<{email:string}>()).results
+ for (const p of operators) if (p.email === actor || await principalCanAdmin(env,p.email,'sharing-security',actor)) alerts.push(notice(p.email,'security.incident',null,actor,`Uploads paused for ${actor}${device?' on device '+device:''} at ${detectedAt}. ${message} Review Upload protection in Files.`))
+ return alerts
 }
 export async function guardDownload(env: Bindings, s: Session, item: Row<Item>) {
  const incident = await maybe<Incident>(env, 'upload-protection', await protectionKey(s))
@@ -37,14 +44,10 @@ export async function protect(env: Bindings, s: Session, target: { item?: Row<It
  if (bytes) { await env.BLOBS.put(`sha256/${checksum}`,bytes); const check = await env.BLOBS.get(`sha256/${checksum}`); if (!check || await digest(new Uint8Array(await check.arrayBuffer())) !== checksum) throw new ChestError('storage_verification_failed',503) }
  const payload: Incident = previous?.payload ?? { actor:s.operator.email, source:await digest(new TextEncoder().encode(s.id)), device:(s as any).device ?? null, detectedAt:now(), paused:true, changes:[] }
  // Repeated identical retries are one held original. No completion or later successful version is invented.
- const duplicate = payload.changes.some(c => c.item === (target.item?.id ?? null) && c.parent === target.parent && c.name === target.name && c.checksum === checksum && c.state === 'held')
+ const duplicate = payload.changes.some(c => c.kind !== 'rename' && c.item === (target.item?.id ?? null) && c.parent === target.parent && c.name === target.name && c.checksum === checksum && c.state === 'held')
  const change: HeldChange = { id:id(), item:target.item?.id ?? null, space:target.space, parent:target.parent, name:target.name, source:source?.id ?? null, checksum,size,at:now(),reasons:reasons.length ? reasons : ['Upload source paused after a suspect change'],state:'held' }
  const row = previous ? next(previous,{...payload,changes:duplicate?payload.changes:[...payload.changes,change]}) : fresh('upload-protection',{...payload,changes:[change]},key)
- const alerts = []
- if (!previous) {
-  const operators = (await env.DB.prepare("SELECT email FROM oa_operators WHERE status='active'").all<{email:string}>()).results
-  for (const p of operators) if (p.email === s.operator.email || await principalCanAdmin(env,p.email,'sharing-security',s.operator.email)) alerts.push(notice(p.email,'security.incident',null,s.operator.email,`Uploads paused for ${s.operator.email}${payload.device?' on device '+payload.device:''} at ${payload.detectedAt}. Suspect originals were held before publication. Review Upload protection in Files.`))
- }
+ const alerts = previous ? [] : await incidentAlerts(env,payload,'Suspect originals were held before publication.')
  await commit(env,s,[{row,previous:previous??undefined},...alerts.map(row=>({row}))],{fences:target.item?[target.item]:[],audits:duplicate?[]:[{action:'security.upload.held',object:row.id,detail:{item:change.item,checksum,size,reasons:change.reasons,source:payload.source}}]})
  if(alerts.length)await deliver(env,s,alerts)
  throw new ChestError(`suspect_upload_held`,423)

@@ -1174,11 +1174,11 @@ Core · target · **partial**
 1. A burst of high-entropy rewrites through the API pauses the token before any current version changes, and the alert names it.
 2. A legitimate edit from another source continues while paused.
 3. The one-action restore returns each file to its pre-incident SHA-256, with suspect versions kept as quarantined history.
-4. A mass rename to a new extension is detected.
+4. A burst of file renames to new extensions through sync holds the triggering rename before publication, and a scoped security admin sees the affected files and paused device.
 5. A deliberate false positive is released and uploads resume with no loss.
 
-**Evidence.** `tests/chest/browser-upload-protection.mjs`; `docs/upload-protection.md`
-**Gap.** Mass rename detection, complete ordinary-version quarantine history and large-original release remain.
+**Evidence.** `tests/chest/browser-upload-protection.mjs`; `tests/chest/rename-protection-flow.mjs`; `docs/upload-protection.md`
+**Gap.** Complete ordinary-version quarantine history and large-original release remain.
 
 #### SECURITY-005 — Client-side ransomware protection
 
