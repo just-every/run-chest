@@ -37,6 +37,8 @@ jobs:
           persist-credentials: false
       - name: Check reusable workflow permissions
         run: node scripts/verify-ci.mjs --check-workflows
+      - name: Check the test budget
+        run: node scripts/check-test-budget.mjs
       - name: Look up complete nightly marker
         id: nightly
         if: ${{ github.event_name == 'schedule' || inputs.tier == 'nightly' }}
@@ -56,7 +58,7 @@ jobs:
         run: echo "matrix=$(node scripts/verify-ci.mjs --matrix push)" >> "$GITHUB_OUTPUT"
   # Build once, then run six balanced manifest shards in parallel.
   # Native flows run exactly once alongside the existing browser suites.
-  # Fresh-clone and upgrade journeys run on release tags and the separate twice-weekly nightly.
+  # Fresh-clone and upgrade journeys run in the separate twice-weekly workflow, which can also be dispatched manually.
   build:
     name: Build the shared Worker
     needs: plan

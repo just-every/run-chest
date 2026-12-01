@@ -11,6 +11,7 @@ import {zip} from './fixtures.mjs';
 import {uploadResumeJourney} from './upload-resume-flow.mjs';
 import {archivePreviewJourney} from './browser-preview.mjs';
 import {accessibilityJourney} from './browser-accessibility.mjs';
+import {requestBrowserFlow} from './request-browser-flow.mjs';
 const h=await harness(),sha=v=>createHash('sha256').update(v).digest('hex'),day=86_400_000,cookies={},b64=v=>Buffer.from(v).toString('base64');
 let browser;
 const people=['ana','ben','cy','mo','dee','eve'];
@@ -259,5 +260,6 @@ try{
   const page=await as('owner',width);await libraryWorkJourney({page,origin:h.origin,docId:document.id,width});await page.context().close();
  }
  for(const width of [1440,390])await journey(width);
+ for(const width of [1440,390])await requestBrowserFlow({browser,origin:h.origin,cookie:cookies.owner,api:(path,body)=>h.api(path,cookies.owner,body),width});
  console.log('CHEST-13, VERSION-001 and SHARE-004 browser journeys passed');
 }finally{await browser?.close();await h.close()}

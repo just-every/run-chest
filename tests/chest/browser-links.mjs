@@ -18,12 +18,64 @@ const fit=async(p,name,width)=>{
  if(['create-pinned','folder-links','restricted-default','restricted-list','restricted-revoked'].includes(name))await p.locator('.side-card').filter({has:p.getByRole('heading',{name:'Create link',exact:true})}).screenshot({path:path+'-card.png'});
  if(name==='policy')await p.locator('#link-policy').screenshot({path:path+'-card.png'});
 };
+async function approvedLinkJourney(width) {
+ const owner=cookies.owner;
+ const context=await browser.newContext({viewport:{width,height:900},ignoreHTTPSErrors:true});
+ const guest=await browser.newContext({viewport:{width,height:900},ignoreHTTPSErrors:true});
+ const proof=async(page,name,locator)=>{
+  await page.waitForLoadState('load');
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),name+' fits '+width);
+  await (locator??page).screenshot({path:`test-results/${width}-approved-${name}.png`,...(locator?{}:{fullPage:true,...(name==='created'?{mask:[page.locator('.flash input')]}:{})})});
+ };
+ try{
+  await context.addCookies(owner.split('; ').map(s=>{const i=s.indexOf('=');return{name:s.slice(0,i),value:s.slice(i+1),url:h.origin}}));
+  const p=await context.newPage(),g=await guest.newPage();
+  const space=await h.api('/spaces',owner,{name:'Harbor Operations'}),folder=await h.api('/items',owner,{space:space.id,type:'folder',name:'Signed supplier agreements'});
+  await h.api(`/items/${folder.id}/governance`,owner,{reviewer:h.vars.OWNER_EMAIL});
+  const original='Harbor Freight supplier agreement. Payment due within thirty days after delivery.',draft='DRAFT: Payment due within sixty days. Awaiting legal approval.',name=`Harbor payment terms ${width}.txt`,item=await h.api('/items',owner,{parent:folder.id,name,base64:b64(original)}),a=item.payload.current;
+  await h.api(`/items/${item.id}/versions/${a}/review`,owner,{action:'approve'});
+  await go(p,`/app/items/${item.id}`);
+  const form=p.locator('form').filter({has:p.getByRole('button',{name:'Create link',exact:true})});
+  await form.getByLabel('Audience').selectOption('public');
+  await form.getByLabel('Allowed link version').selectOption('approved');
+  await proof(p,'form',p.locator('.side-card').filter({has:p.getByRole('heading',{name:'Create link',exact:true})}));
+  await press(form,'Create link');
+  await proof(p,'created');
+  const path=new URL((await p.locator('.flash input').inputValue()).trim()).pathname;
+  await go(g,path);
+  await proof(g,'landing-a');
+  await g.getByRole('link',{name:'Preview',exact:true}).click();
+  assert.equal(await g.locator('pre.receipt').innerText(),original);
+  await proof(g,'preview-a');
+  const b=(await h.api(`/items/${item.id}/versions`,owner,{base64:b64(draft)})).payload.versions.at(-1).id;
+  await go(g,path);
+  const [download]=await Promise.all([g.waitForEvent('download'),g.getByRole('link',{name:'Download',exact:true}).click()]);
+  assert.equal((await readFile(await download.path())).toString(),original);
+  await g.getByRole('link',{name:'Preview',exact:true}).click();
+  assert.equal(await g.locator('pre.receipt').innerText(),original);
+  await proof(g,'pending-stays-a');
+  await h.api(`/items/${item.id}/versions/${b}/review`,owner,{action:'approve'});
+  await go(g,path);
+  await g.getByRole('link',{name:'Preview',exact:true}).click();
+  assert.equal(await g.locator('pre.receipt').innerText(),draft);
+  await proof(g,'approved-b');
+  await go(p,'/app/links');
+  const row=p.locator('li').filter({hasText:name}).filter({hasText:/approved versions only/i}).filter({has:p.getByRole('button',{name:'Revoke',exact:true})});
+  assert.equal(await row.count(),1);
+  await proof(p,'list');
+  await press(row,'Revoke');
+  assert.equal((await go(g,path)).status(),410);
+  await proof(g,'revoked');
+  console.log(`SHARE-001 approved-only links at ${width} passed`);
+ }finally{await context.close();await guest.close()}
+}
 try{
  await mkdir('test-results',{recursive:true});await h.raw('/auth/bootstrap',null,{token:h.vars.SETUP_TOKEN,displayName:'Alex Morgan'});cookies.owner=await h.signIn(h.vars.OWNER_EMAIL);await h.fetch('/setup',{method:'POST',headers:{cookie:cookies.owner,origin:h.origin,'content-type':'application/x-www-form-urlencoded'},body:'confirm=yes'});
  await h.api('/people',cookies.owner,{action:'invite',email:'jordan@example.test',name:'Jordan Lee'});cookies.jordan=await h.signIn('jordan@example.test',true);
  browser=await chromium.launch({headless:true,args:['--use-mock-keychain','--password-store=basic']});
  for(const width of [1440,390]){
   await h.api('/link-policy',cookies.owner,{scope:'organisation',allowPublic:true,allowOrganisation:true,allowDiscovery:true,defaultAudience:'organisation',defaultRole:'viewer'});
+  await approvedLinkJourney(width);
   const context=await browser.newContext({viewport:{width,height:900},ignoreHTTPSErrors:true});await context.addCookies(cookies.owner.split('; ').map(s=>{const i=s.indexOf('=');return {name:s.slice(0,i),value:s.slice(i+1),url:h.origin}}));const a=await context.newPage(),guest=await browser.newContext({viewport:{width,height:900},ignoreHTTPSErrors:true}),g=await guest.newPage();
   const space=(await h.api('/files',cookies.owner)).personal,item=await h.api('/items',cookies.owner,{space,type:'file',name:`Harbor terms ${width}.docx`,base64:b64(original)}),v=item.payload.current;
   await h.api(`/items/${item.id}/versions`,cookies.owner,{filename:item.payload.name,base64:b64(replacement)});
