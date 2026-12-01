@@ -6,6 +6,19 @@ import {createReadStream} from 'node:fs';
 import {writeFile,rm} from 'node:fs/promises';
 import {join} from 'node:path';
 const hash=async path=>{const digest=createHash('sha256');for await(const chunk of createReadStream(path))digest.update(chunk);return digest.digest('hex')};
+// On a busy machine the 150 MB moves at well under 1 MB/s. Each wait ends on its real condition and fails only when
+// the uploader's status line stops changing for three minutes, never after a fixed total time.
+const progressing=async(row,until)=>{
+ const status=row.locator('.upload-status');let settled=false,last,since=Date.now();
+ const done=until.finally(()=>{settled=true});
+ while(!settled){
+  const now=await status.textContent({timeout:1_000}).catch(()=>last);
+  if(now!==last){last=now;since=Date.now()}
+  assert.ok(Date.now()-since<180_000,`upload status stopped changing at "${last}" for three minutes`);
+  await Promise.race([done.catch(()=>{}),new Promise(resolve=>setTimeout(resolve,1_000))]);
+ }
+ return done;
+};
 export async function uploadResumeJourney(h,page,width,space,parent){
  const filename=`Handover originals ${width}.bin`,path=join(h.directory,filename);
  await writeFile(path,randomBytes(150*1024*1024));const original=await hash(path);
@@ -26,7 +39,7 @@ export async function uploadResumeJourney(h,page,width,space,parent){
   const input=()=>page.locator('[data-upload] input[data-pick]').first();
   await input().setInputFiles(path);
   const row=page.locator('.upload-item').filter({hasText:filename});
-  await row.locator('.upload-status').filter({hasText:'Connection lost at 26%'}).waitFor({timeout:120_000});
+  await progressing(row,row.locator('.upload-status').filter({hasText:'Connection lost at 26%'}).waitFor({timeout:0}));
   assert.deepEqual(sent,[1,2,3,4,5]);await shot('interrupted');
   await page.reload();
   const waiting=page.locator('[data-waiting]').filter({hasText:filename});
@@ -36,7 +49,7 @@ export async function uploadResumeJourney(h,page,width,space,parent){
   // progress line above zero and no stale Unfinished uploads row alongside it.
   sent.length=0;stopAfter=6;
   await input().setInputFiles(path);
-  await row.locator('.upload-status').filter({hasText:'Connection lost at 32%'}).waitFor({timeout:120_000});
+  await progressing(row,row.locator('.upload-status').filter({hasText:'Connection lost at 32%'}).waitFor({timeout:0}));
   assert.deepEqual(sent,[6],'already persisted parts are never uploaded again');
   assert.equal(await waiting.count(),0);
   assert.equal(await page.locator('.upload-waiting').count(),0);
@@ -44,7 +57,7 @@ export async function uploadResumeJourney(h,page,width,space,parent){
   assert.equal(Number(await row.locator('progress').getAttribute('value')),32);
   await shot('resumed');
   const from=page.url();stopAfter=Infinity;
-  await page.waitForURL(u=>u.href!==from&&u.pathname.startsWith('/app/items/'),{timeout:180_000});
+  await progressing(row,page.waitForURL(u=>u.href!==from&&u.pathname.startsWith('/app/items/'),{timeout:0}));
   const id=new URL(page.url()).pathname.split('/').at(-1),response=await page.request.get(h.origin+`/api/chest/items/${id}`);
   assert.equal(response.status(),200);const view=await response.json();
   assert.equal(view.versions.length,1);assert.equal(view.versions[0].size,150*1024*1024);

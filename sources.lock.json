@@ -6509,7 +6509,7 @@
       "executable": false
     },
     "tests/chest/upload-resume-flow.mjs": {
-      "sha256": "19f90113b2424698f3a254a754aa8dba6204dfc4aef345f65913ee6620f9a4f2",
+      "sha256": "6fda8900edcd6e2f9bc5bcfa6118081e9ca44ec706383a061e5ff6bad4e07d23",
       "executable": false
     },
     "tests/chest/wopi-flow.mjs": {
