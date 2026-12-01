@@ -6001,7 +6001,7 @@
       "executable": false
     },
     "tests/chest/adoption-flow.mjs": {
-      "sha256": "68bd5c2c39ce9efd11cbc48282e3a6a282222e93f3e1eef058c3eec7a3622290",
+      "sha256": "1636ca127239a112864a001c5d9154676dc97992ced220c818ada899b095cf98",
       "executable": false
     },
     "tests/chest/agent-filing.mjs": {

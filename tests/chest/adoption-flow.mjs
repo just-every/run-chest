@@ -90,13 +90,13 @@ export async function adoptionFlow({ root, browser, origin, devKey }) {
    assert.equal((await visitor.request.get(publicLink.url)).status(), 200);
    await page.goto(origin + '/app/links');
    const policy = page.locator('#link-policy');
-   await policy.getByText('Link policy', { exact: true }).click();
-   await policy.getByLabel('Links for anyone', { exact: true }).selectOption({ label: 'Blocked' });
-   await policy.getByLabel('Default audience for new links').selectOption({ label: 'Only people already given access' });
+   await policy.locator('summary').click();
+   await policy.locator('select[name=allowPublic]').selectOption({ label: 'Blocked' });
+   await policy.locator('select[name=defaultAudience]').selectOption({ label: 'Only people already given access' });
    await submit(page, policy.getByRole('button', { name: 'Save link policy' }));
    assert.equal((await visitor.request.get(publicLink.url)).status(), 410);
    await page.goto(`${origin}/app/items/${delivery.id}`);
-   assert.equal(await page.getByLabel('Audience', { exact: true }).inputValue(), 'restricted');
+   assert.equal(await page.locator('select[name=audience]').inputValue(), 'restricted');
    const path = `/items/${delivery.id}/links`;
    assert.equal((await page.request.post(origin + '/api/chest' + path, { headers: { origin }, data: { audience: 'public' } })).status(), 403);
    const guest = await json(page, origin, path, { audience: 'guests', guests: ['manager@cafe.example'] });
