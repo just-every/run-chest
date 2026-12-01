@@ -171,7 +171,8 @@ export async function liveCollaboraWordComments(h,owner,browser,{stage}){
      await frame.locator('#insertion_mobile_wizard').click();await comment.click();
      await frame.locator('#input-modal-input').fill(message);await frame.locator('#response-ok').click();
     }else{
-     await frame.locator('#Review-tab-label').click();await comment.click();
+     if(!await comment.isVisible())await frame.locator('#Review-tab-label').click();
+     await comment.click();
      await frame.locator('#annotation-modify-textarea-new').fill(message);await frame.locator('#annotation-save-new').click();
     }
     await editor.keyboard.press('Control+s');
