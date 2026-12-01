@@ -36,7 +36,7 @@ A product claim is done when every clause behind it is done, missing when every 
 | 28 | Open it and edit together | "and keep one copy" | `EDIT-005` partial | partial |
 | 29 | Share out. Collect in. | "Send a link with a password and an expiry" (Contract pack: password on, expires Oct 31, 3 of 10 downloads, opened by priya@acme.example, Revoke) | `SHARE-001` done; `SHARE-007` done | done |
 | 30 | Share out. Collect in. | "and ask for files back without an account" (file request to Vendors / Acme Supply / Onboarding, 2 of 2 received) | `SHARE-002` done | done |
-| 31 | Share out. Collect in. | Site survey.mp4 · 4.2 GB: "Connection dropped at 61%" · "Resumed where it stopped" | `TRANSFER-001` partial; `TRANSFER-002` missing | partial |
+| 31 | Share out. Collect in. | Site survey.mp4 · 4.2 GB: "Connection dropped at 61%" · "Resumed where it stopped" | `TRANSFER-001` partial; `TRANSFER-002` partial | partial |
 | 32 | Every version, kept. | "Restore any earlier version in one click." (Restore v7; "v7 is current again · v8 kept in history") | `VERSION-001` done | done |
 | 33 | Every version, kept. | "A sign-off stays with the exact version that was approved." (v7 signed off by Dana and Priya; v8 not approved) | `CHEST-07` done; `CHEST-08` done | done |
 | 34 | The right version reached everyone. | "The agent checks that everyone has the signed version" (v7 reached Dana, Luis, Priya, accounts@acme.example and the warehouse; the warehouse sent v7) | `AGENT-004` done | done |

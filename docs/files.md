@@ -19,7 +19,7 @@ a trashed one comes back from **My trash**.
 
 Drop files anywhere on a folder page, or press **Choose files**. On a phone the
 same place also offers **Take a photo**. Each file shows its progress as it goes
-up. Large files go up in parts, up to 4 GB per file:
+up. Large files go up in parts, up to 8 GiB per file:
 
 - if the connection drops, the upload waits and continues by itself;
 - if you reload or close the page, the folder lists the upload under

@@ -12,7 +12,7 @@ license, and you run it yourself.
    [Folders and files](/docs/files).
 2. **Upload.** Drop files on a folder, choose them, or take a photo on a
    phone. Large files go up in parts and continue after a dropped connection,
-   up to 4 GB per file.
+   up to 8 GiB per file.
 3. **Share.** Give a colleague or a group a role on a file or folder, make a
    link for anyone with an optional password, expiry and download limit, or
    ask someone outside to upload into a folder with a file request. See

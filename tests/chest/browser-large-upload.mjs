@@ -36,7 +36,8 @@ try{
  await h.api('/people',owner,{action:'invite',email,name:'Survey staff'});
  const staff=await h.signIn(email,true),{personal}=await h.api('/files',staff);
  const executablePath=process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH;
- browser=await chromium.launch({headless:true,executablePath,downloadsPath:h.directory,args:['--use-mock-keychain','--password-store=basic',...(executablePath?['--no-sandbox']:[])]});
+ // The harness uses a self-signed local certificate, including for Chromium's download connection.
+ browser=await chromium.launch({headless:true,executablePath,downloadsPath:h.directory,args:['--ignore-certificate-errors','--use-mock-keychain','--password-store=basic',...(executablePath?['--no-sandbox']:[])]});
  const context=await browser.newContext({ignoreHTTPSErrors:true});
  await context.addCookies(staff.split('; ').map(cookie=>{
   const at=cookie.indexOf('=');
@@ -51,45 +52,59 @@ try{
  });
  const started=opened(),first=[],missing=[];
  let interrupted=true;
- const partPattern='**/api/chest/uploads/*/parts/*';
- await page.route(partPattern,async route=>{
-  const {partSize}=await started;
-  const part=Number(new URL(route.request().url()).pathname.split('/').at(-1));
-  if(interrupted&&(part-1)*partSize>4*1024**3)return route.abort('internetdisconnected');
-  (interrupted?first:missing).push(part);
-  return route.continue();
+ page.on('request',request=>{
+  const part=/^\/api\/chest\/uploads\/[^/]+\/parts\/(\d+)$/.exec(new URL(request.url()).pathname);
+  if(request.method()==='PUT'&&part)(interrupted?first:missing).push(Number(part[1]));
  });
+ const firstReply=page.waitForResponse(r=>r.request().method()==='PUT'&&r.url().endsWith('/parts/1'),{timeout:45_000});
  await input.setInputFiles(path);
  const {id,partSize}=await started,accepted=Math.floor(4*1024**3/partSize)+1;
+ // Intercept just the request that should fail. Part bodies stay out of Playwright's
+ // routing channel for the other 6 GB of browser requests.
+ const network=await context.newCDPSession(page);
+ let blocked=0;
+ network.on('Fetch.requestPaused',async ({requestId})=>{
+  blocked++;
+  await network.send('Fetch.failRequest',{requestId,errorReason:'InternetDisconnected'});
+ });
+ await network.send('Fetch.enable',{patterns:[{urlPattern:`${h.origin}/api/chest/uploads/${id}/parts/${accepted+1}`}]});
+ const firstResponse=await firstReply;
+ assert.equal(firstResponse.status(),200,'Chest accepts the first large upload part');
  const received=accepted*partSize,pct=Math.floor(received*100/size);
  const row=page.locator('.upload-item').filter({hasText:filename});
  await row.getByText(`Connection lost at ${pct}%`,{exact:false}).waitFor({timeout});
- assert.deepEqual(first,firstParts(1,accepted));
- assert.equal((await h.api(`/uploads/${id}`,staff)).received,received);
+ assert.ok(blocked>0);
+ assert.deepEqual(first.filter(part=>part!==accepted+1),firstParts(1,accepted));
+ const held=await h.api(`/uploads/${id}`,staff);
+ assert.equal(held.received,received);
+ assert.deepEqual(held.parts,firstParts(1,accepted));
  assert.ok(!(await h.api(`/spaces/${personal}`,staff)).children.some(item=>item.name===filename));
  console.log(`TRANSFER-002 interrupted after ${received} accepted bytes (${pct}%).`);
 
  await page.reload();
  const waiting=page.locator('[data-waiting]').filter({hasText:filename});
  assert.match(await waiting.innerText(),new RegExp(`${pct}% of .+ received`));
+ await network.send('Fetch.disable');
+ await network.detach();
  interrupted=false;
  const reopened=opened();
  await input.setInputFiles(path);
  const resume=await reopened;
  assert.equal(resume.id,id);
  assert.equal(resume.received,received);
- assert.deepEqual(resume.parts,first);
+ assert.deepEqual(resume.parts,held.parts);
 
- await page.waitForURL('**/app/items/*',{timeout});
+ await row.getByText('Checking every byte',{exact:true}).waitFor({timeout});
  assert.deepEqual(missing,firstParts(accepted+1,Math.ceil(size/partSize)));
+ await page.waitForURL('**/app/items/*',{timeout:600_000});
  const item=new URL(page.url()).pathname.split('/').at(-1);
  const view=await h.api(`/items/${item}`,staff);
  assert.equal(view.versions.length,1);
  assert.equal(view.versions[0].size,size);
  assert.equal(view.versions[0].checksum,original);
  const [download]=await Promise.all([
-  page.waitForEvent('download'),
-  page.locator('.doc-actions').getByRole('link',{name:'Download',exact:true}).click(),
+  page.waitForEvent('download',{timeout}),
+  page.locator('.doc-actions').getByRole('link',{name:'Download',exact:true}).click({noWaitAfter:true}),
  ]);
  assert.equal(await download.failure(),null);
  const downloaded=await download.path();

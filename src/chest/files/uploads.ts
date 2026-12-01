@@ -12,7 +12,8 @@ import { day, name, type FileVersion, type Item } from './model'
 // received survive a lost connection, a reload or a restart: choosing the same file again in the same place resumes
 // the open session and sends only the missing parts. Completion verifies every byte before the file appears.
 export const PART = 8 * 1024 ** 2
-const LARGE_PART = 32 * 1024 ** 2
+// Larger parts must still fit under the staff API's 20 MB request limit.
+const LARGE_PART = 18 * 1024 ** 2
 const MAX = 8 * 1024 ** 3
 type Target = { space: string; parent: string | null; item: string | null }
 export type Upload = Target & { filing?: Item['filing']; owner: string; name: string; size: number; lastModified: number; checksum: string | null; partSize: number; key: string; multipart: string; state: 'open' | 'complete'; result?: { item: string; version: string }; createdAt: string; expiresAt: string }
