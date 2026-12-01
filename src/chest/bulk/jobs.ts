@@ -1,8 +1,9 @@
 import type { Bindings } from '../../auth.server'
-import type { Session } from '../../modules/operator-auth/index.mjs'
+import type { Operator, Session } from '../../modules/operator-auth/index.mjs'
+import { sessionAgent } from '../agent-attribution'
 import { ChestError, insist, now, type Row } from '../model'
-import { get, list } from '../store'
-import { allowed, context, demand, everything, who } from '../files/access'
+import { decode, get, list } from '../store'
+import { allowed, context, demand, everything, who, whoFor, type Who } from '../files/access'
 import { copy, move } from '../files/items'
 import { share } from '../files/shares'
 import { restore, trash } from '../files/trash'
@@ -46,7 +47,11 @@ export async function createJob(env: Bindings, s: Session, input: any) {
  // The destination is explicit: a missing parent means the selected space's root.
  if (input.action === 'move' || input.action === 'copy') { insist(typeof input.space === 'string' && input.space, 'invalid_space'); args.parent = input.parent || null }
  const job = fresh<BulkJob>('bulk-job', { by: s.operator.email, at: now(), action: input.action, input: args, entries, state: 'active' })
- await commit(env, s, [{ row: job }], { audits: [{ action: 'bulk.create', object: job.id, detail: { action: input.action, items: entries.length } }] })
+ const statements = input.action === 'move' && !sessionAgent(s) ? [{
+  sql: 'INSERT INTO chest_bulk_move_authority (job_id,operator_id,operator_version) VALUES (?,?,?)',
+  params: [job.id, s.operator.id, s.operator.version],
+ }] : []
+ await commit(env, s, [{ row: job }], { statements, audits: [{ action: 'bulk.create', object: job.id, detail: { action: input.action, items: entries.length } }] })
  return viewJob(env, s, job)
 }
 export const receipts = (env: Bindings, key: string) => where<BulkReceipt>(env, 'bulk-result', '$.job', key)
@@ -59,19 +64,29 @@ export async function viewJob(env: Bindings, s: Session, job: Row<BulkJob>, cata
  })
  const done = entries.filter(e => e.outcome !== 'pending').length, refused = entries.filter(e => e.outcome === 'refused').length
  const state = job.payload.state === 'cancelled' ? 'cancelled' : done < entries.length ? 'pending' : refused ? 'partial' : job.payload.action === 'download' ? 'ready' : 'complete'
- return { id: job.id, action: job.payload.action, at: job.payload.at, state, total: entries.length, done, refused, succeeded: done - refused, entries }
+ const background = job.payload.action === 'move' && state === 'pending' &&
+  !!await env.DB.prepare('SELECT 1 FROM chest_bulk_move_authority WHERE job_id=? AND operator_id=? AND operator_version=?').bind(job.id, s.operator.id, s.operator.version).first()
+ return { id: job.id, action: job.payload.action, at: job.payload.at, state, background, total: entries.length, done, refused, succeeded: done - refused, entries }
 }
 export async function runJob(env: Bindings, s: Session, key: string, input: any = {}) {
  const job = await ownedJob(env, s, key); insist(job.payload.state === 'active', 'bulk_cancelled', 409)
  const count = input.limit === undefined || input.limit === '' ? 20 : Number(input.limit); insist(Number.isInteger(count) && count >= 1 && count <= 50, 'invalid_bulk_limit')
+ await advanceJob(env, s, job, count, () => who(env, s))
+ return viewJob(env, s, await ownedJob(env, s, key))
+}
+
+async function advanceJob(env: Bindings, s: Session, job: Row<BulkJob>, count: number, currentAccess: () => Promise<Who>) {
+ const key = job.id, recorded = new Set((await receipts(env, key)).map(r => r.payload.index))
  let processed = 0
  for (const [index, entry] of job.payload.entries.entries()) {
+  if (recorded.has(index)) continue
+  if (processed >= count) break
   if (await maybe(env, 'bulk-result', receiptKey(key, index))) continue
-  if (processed++ >= count) break
+  processed++
   const receipt = fresh<BulkReceipt>('bulk-result', { job: key, index, item: entry.item, at: now(), outcome: job.payload.action === 'download' ? 'ready' : 'succeeded' }, receiptKey(key, index))
   const audit = { action: 'bulk.item', object: entry.item, detail: { job: key, index, action: job.payload.action, outcome: receipt.payload.outcome } }
   // A fresh identity/group calculation per item and SQL snapshots prevent a stale queued grant from acting.
-  const w = await who(env, s)
+  const w = await currentAccess()
   try {
    if (job.payload.action === 'download') {
     const c = await context(env, w, entry.item); demand(c, 'download')
@@ -79,9 +94,8 @@ export async function runJob(env: Bindings, s: Session, key: string, input: any 
     await commit(env, s, [{ row: receipt }], { fences: [job, ...c.fences], audits: [audit] })
    } else {
     const fences: Row[] = [job]
-    // Existing tree operations commit all descendants together. A bulk move/copy must not use a permitted
-    // parent as a route around a restricted child's source role or no-download policy.
-    if (job.payload.action === 'move' || job.payload.action === 'copy') {
+    // Move checks each descendant itself. For copy, keep the additional source-tree policy checks.
+    if (job.payload.action === 'copy') {
      const root = await context(env,w,entry.item); demand(root,'manage'); fences.push(...root.fences)
      if(root.chain.at(-1)!.payload.type==='folder') {
       const rows=await spaceItems(env,root.space.id), queue=[entry.item], seen=new Set(queue)
@@ -89,7 +103,7 @@ export async function runJob(env: Bindings, s: Session, key: string, input: any 
        const parent=queue.shift()!
        for(const row of rows.filter(r=>r.payload.parent===parent&&!r.payload.trash)) {
         insist(!seen.has(row.id),'tree_corrupt',503);seen.add(row.id)
-        const child=await context(env,w,row.id);demand(child,'manage');if(job.payload.action==='copy')demand(child,'download');fences.push(...child.fences)
+        const child=await context(env,w,row.id);demand(child,'manage');demand(child,'download');fences.push(...child.fences)
         if(row.payload.type==='folder')queue.push(row.id)
        }
       }
@@ -105,13 +119,56 @@ export async function runJob(env: Bindings, s: Session, key: string, input: any 
   } catch (error) {
    // Read after *every* error. Commit may have succeeded even if its response or subsequent mail failed.
    if (await maybe(env, 'bulk-result', receipt.id)) continue
-   if (!(error instanceof ChestError)) break // uncertain: leave pending; the next explicit run reads receipts first
+   if (!(error instanceof ChestError)) break // uncertain: leave pending for the next run
    const refused = { ...receipt, payload: { ...receipt.payload, outcome: 'refused' as const, reason: error.code } }
    try { await commit(env, s, [{ row: refused }], { fences: [job], audits: [{ ...audit, detail: { ...audit.detail, outcome: 'refused', reason: error.code } }] }) }
    catch { if (!await maybe(env, 'bulk-result', receipt.id)) break }
   }
  }
- return viewJob(env, s, await ownedJob(env, s, key))
+ return processed
+}
+
+export async function sweepBulkMoves(env: Bindings) {
+ // Only new staff moves carry durable authority. Skip cancelled jobs, finished jobs and invalidated accounts.
+ const { results } = await env.DB.prepare(`
+  SELECT job.*, operator.id AS operator_id, operator.role AS operator_role, operator.version AS operator_version
+  FROM chest_bulk_move_authority authority
+  JOIN chest_records job ON job.id = authority.job_id
+  JOIN oa_operators operator ON operator.id = authority.operator_id
+   AND operator.email = json_extract(job.payload, '$.by')
+   AND operator.version = authority.operator_version
+   AND operator.status = 'active'
+  WHERE job.kind = 'bulk-job'
+   AND json_extract(job.payload, '$.action') = 'move'
+   AND json_extract(job.payload, '$.state') = 'active'
+   AND EXISTS (
+    SELECT 1 FROM json_each(job.payload, '$.entries') entry
+    LEFT JOIN chest_records receipt ON receipt.id = 'bulk-result:' || job.id || ':' || entry.key
+    WHERE receipt.id IS NULL
+   )
+  ORDER BY json_extract(job.payload, '$.at'), job.id
+  LIMIT 5
+ `).all<{operator_id: string; operator_role: Operator['role']; operator_version: number}>()
+ let remaining = 20
+ for (const row of results) {
+  const job = decode<BulkJob>(row), { by } = job.payload
+  // Like other standing jobs, this actor has no browser credential. The job revision and active operator
+  // version are checked inside the same transaction as the move and its receipt.
+  const actor = {
+   id: `bulk-move:${job.id}`,
+   kind: 'scheduled bulk move',
+   operator: { id: row.operator_id, email: by, role: row.operator_role },
+   predicate: {
+    sql: `EXISTS(
+     SELECT 1 FROM chest_bulk_move_authority a JOIN oa_operators o ON o.id=a.operator_id AND o.version=a.operator_version
+     WHERE a.job_id=? AND o.id=? AND o.email=? AND o.version=? AND o.status='active'
+    )`,
+    params: [job.id, row.operator_id, by, row.operator_version],
+   },
+  } as unknown as Session
+  remaining -= await advanceJob(env, actor, job, remaining, () => whoFor(env, by))
+  if (remaining <= 0) break
+ }
 }
 export async function cancelJob(env: Bindings, s: Session, key: string) {
  const job = await ownedJob(env, s, key)

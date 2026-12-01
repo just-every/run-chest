@@ -226,6 +226,12 @@
       "name": "0036_android_offline_wipe.sql",
       "sha256": "b6a660932684589f91299f5bdaf2bed20bf601301819183f66ab91bc39c1f67b",
       "sql": "ALTER TABLE chest_device_credentials ADD COLUMN offline_wiped_at TEXT;\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0036_bulk_move_authority.sql",
+      "sha256": "ed87bf83287b171e9d51dab7624ed8667daf18e42147a1a95741f7e0fa0efb42",
+      "sql": "-- A job and its receipts are portable. Authorization to run it is local to the installation.\nCREATE TABLE chest_bulk_move_authority (\n  job_id TEXT PRIMARY KEY REFERENCES chest_records(id) ON DELETE CASCADE,\n  operator_id TEXT NOT NULL REFERENCES oa_operators(id) ON DELETE CASCADE,\n  operator_version INTEGER NOT NULL\n);\n"
     }
   ],
   "compatibilityDate": "2026-09-08",
