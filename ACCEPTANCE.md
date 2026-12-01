@@ -388,8 +388,8 @@ Core · target · **partial** · Rules D-2
 2. Delete versus edit and a case-only rename each keep both sides.
 3. After a permission revocation, the reconnect writes nothing remotely and keeps the local copy.
 
-**Evidence.** `tests/chest/files.mjs`
-**Gap.** The server side keeps the remote version current and files the client bytes as a named conflict; the client offline queue, mode switch and private recovery copy do not exist.
+**Evidence.** `tests/chest/files.mjs`; `tests/chest/browser-sync-repair.mjs`
+**Gap.** The folder companion resolves divergent edits in Sync repair, retains both originals across restart, and refuses a pending choice after revocation. Native pinning, mirror-to-stream switches, moved parents, delete versus edit and case-only renames remain open.
 
 #### SYNC-003 — Sync status and device control
 

@@ -32,7 +32,9 @@ export function conflictBanner(c: Conflict, returnTo: string, canManage: boolean
  const first = (who: string) => esc(who.split(/[\s@]/)[0])
  const keepBoth = canRename ? form(`/items/${c.copy.item}/rename`, hidden('name', c.keepBothName), 'Keep both', returnTo, inline()) : ''
  const keepCurrent = canManage ? form(`/items/${c.copy.item}/trash`, '', `Keep ${first(c.original.by)}’s`, returnTo, inline('btn btn-sm')) : ''
- return `<section class="conflict" aria-label="Sync conflict"><div class="cf-head"><span class="cf-mark" aria-hidden="true">!</span><div><h2>Sync conflict: ${esc(c.original.name)} was edited on two devices</h2><p class="quiet">Choose which version to keep, or keep both.</p></div></div><div class="cf-choices">${copy(c.original)}${copy(c.copy)}<div class="cf-actions">${keepBoth}<a class="btn btn-outline btn-sm" href="/app/items/${esc(c.copy.item)}">Open ${first(c.copy.by)}’s copy</a>${keepCurrent}</div></div></section>`
+ const choose = '<a class="btn btn-sm" href="/app/devices">Choose a version in Sync repair</a>'
+ const hint = c.canChoose ? 'Choose which version becomes current. Both originals stay recoverable.' : 'Choose which version to keep, or keep both.'
+ return `<section class="conflict" aria-label="Sync conflict"><div class="cf-head"><span class="cf-mark" aria-hidden="true">!</span><div><h2>Sync conflict: ${esc(c.original.name)} was edited on two devices</h2><p class="quiet">${hint}</p></div></div><div class="cf-choices">${copy(c.original)}${copy(c.copy)}<div class="cf-actions">${c.canChoose?'':keepBoth}<a class="btn btn-outline btn-sm" href="/app/items/${esc(c.copy.item)}">Open ${first(c.copy.by)}’s copy</a>${c.canChoose?choose:keepCurrent}</div></div></section>`
 }
 export const emptyFolder = (message: string, contribute: boolean) => `<div class="empty-state empty-grid"><span class="empty-icon">${icons.folder}</span><p class="empty-title">${esc(message)}</p><p class="quiet">${contribute ? 'Drop files here, or use New and Upload above.' : 'Files added here appear in this list.'}</p></div>`
 // A folder's or space's own tools (access, sharing, links, file requests, review, members and settings) wait behind

@@ -1,6 +1,6 @@
-// AGENT-003: real file-backed queue, interrupted hydration, scoped resume, independent hashes and retained conflicts.
+// AGENT-003 and SYNC-002: real queue repair, explicit conflict choices and independent byte verification.
 import assert from 'node:assert/strict';
-import {mkdtemp,mkdir,readFile,writeFile,rm} from 'node:fs/promises';
+import {mkdtemp,mkdir,readdir,readFile,writeFile,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {createHash} from 'node:crypto';
@@ -29,7 +29,7 @@ try {
   const space=await h.api('/spaces',owner,{name:`Harbor project ${width}`});
   await h.api(`/spaces/${space.id}/members`,owner,{members:[{principal:h.vars.OWNER_EMAIL,role:'manager'},{principal:email,role:'contributor'}]});
   const folder=await h.api('/items',owner,{space:space.id,type:'folder',name:'Project records'}),files={};
-  const contents={'Plan.txt':'Harbor work plan.\n'.repeat(8000),'Budget.txt':'Approved budget: 25000 USD','Private.txt':'Private project notes'};
+  const contents={'Plan.txt':'Harbor work plan.\n'.repeat(8000),'Budget.txt':'Approved budget: 25000 USD','Schedule.txt':'Monday arrival','Private.txt':'Private project notes'};
   for(const [name,content] of Object.entries(contents))files[name]=await h.api('/items',owner,{parent:folder.id,name,base64:Buffer.from(content).toString('base64')});
   const root=await mkdtemp(join(tmpdir(),'chest-repair-'));roots.push(root);
   let interrupted=false,resumed=false;
@@ -49,10 +49,16 @@ try {
   for(const [name,content] of Object.entries(contents))assert.equal(hash(await readFile(join(root,name))),hash(content));
   let report=(await h.api('/sync-repair',member)).find(r=>r.device===enrolled.device.id);assert.equal(report.state,'verified');
   assert.ok(report.files.every(f=>f.state==='verified'));
+  await h.stop();
   await writeFile(join(root,'Plan.txt'),'Locally revised Harbor plan');
-  await writeFile(join(root,'Budget.txt'),'Offline budget: 27000 USD');
+  const offlineBudget='Offline budget: 27000 USD',remoteBudget='Remote budget: 29000 USD';
+  const offlineSchedule='Wednesday arrival',remoteSchedule='Friday arrival';
+  await writeFile(join(root,'Budget.txt'),offlineBudget);
+  await writeFile(join(root,'Schedule.txt'),offlineSchedule);
   await writeFile(join(root,'Private.txt'),'Private local edit retained');
-  await h.api(`/items/${files['Budget.txt'].id}/versions`,owner,{base64:Buffer.from('Remote budget: 29000 USD').toString('base64')});
+  await h.start();
+  await h.api(`/items/${files['Budget.txt'].id}/versions`,owner,{base64:Buffer.from(remoteBudget).toString('base64')});
+  await h.api(`/items/${files['Schedule.txt'].id}/versions`,owner,{base64:Buffer.from(remoteSchedule).toString('base64')});
   await h.api(`/items/${files['Private.txt'].id}/settings`,owner,{restricted:true});
   await runCompanion({...options,pause:true});
   report=(await h.api('/sync-repair',member)).find(r=>r.device===enrolled.device.id);assert.equal(report.state,'waiting');
@@ -66,10 +72,105 @@ try {
   await page.reload();await shot('repaired');
   report=(await h.api('/sync-repair',member)).find(r=>r.device===enrolled.device.id);
   const plan=report.files.find(f=>f.path==='Plan.txt');assert.equal(plan.state,'verified');assert.equal(plan.localChecksum,hash('Locally revised Harbor plan'));assert.equal(plan.localChecksum,plan.remoteChecksum);
-  const budget=report.files.find(f=>f.path==='Budget.txt');assert.equal(budget.state,'conflicted');assert.ok(budget.conflictItem);
-  assert.equal(await readFile(join(root,'Budget.txt'),'utf8'),'Offline budget: 27000 USD');
-  const remote=await h.fetch(`/api/chest/sync/items/${files['Budget.txt'].id}/content`,{headers:{authorization:`Bearer ${enrolled.token}`}});assert.equal(await remote.text(),'Remote budget: 29000 USD');
-  const preserved=await h.api(`/items/${budget.conflictItem}`,member);assert.equal(preserved.versions[0].checksum,hash('Offline budget: 27000 USD'));
+  const budget=report.files.find(f=>f.path==='Budget.txt');assert.equal(budget.state,'conflicted');assert.ok(budget.conflictItem && budget.picker);
+  const budgetId=files['Budget.txt'].id,scheduleId=files['Schedule.txt'].id;
+  const item=(id,cookie=member)=>h.api(`/items/${id}`,cookie);
+  const originalHash=async(id,version,cookie=member)=>{
+   const response=await h.raw(`/api/chest/items/${id}/bytes/${version}?download=true`,cookie);
+   assert.equal(response.status,200);return hash(Buffer.from(await response.arrayBuffer()));
+  };
+  const before=await item(budgetId),remoteVersion=before.item.current;
+  const offlineVersion=(await item(budget.conflictItem)).versions[0].id;
+  assert.equal(hash(await readFile(join(root,'Budget.txt'))),hash(offlineBudget));
+  const deviceCurrent=await h.fetch(`/api/chest/sync/items/${budgetId}/content`,{headers:{authorization:`Bearer ${enrolled.token}`}});
+  assert.equal(deviceCurrent.status,200);
+  assert.equal(hash(Buffer.from(await deviceCurrent.arrayBuffer())),hash(remoteBudget));
+  assert.equal(await originalHash(budgetId,remoteVersion),hash(remoteBudget));
+  assert.equal(await originalHash(budget.conflictItem,offlineVersion),hash(offlineBudget));
+  const pick=async(name,side)=>{
+   await page.goto(h.origin+'/app/devices');
+   const devicePanel=page.getByRole('heading',{name:`Dana workstation ${width} · Project records`,exact:true}).locator('..');
+   const row=devicePanel.getByRole('listitem').filter({has:page.getByText(name,{exact:true})});
+   const button=row.getByRole('button',{name:'Save conflict choice',exact:true});
+   await row.getByRole('combobox',{name:/^Version to make current/}).selectOption(side);
+   await Promise.all([page.waitForNavigation(),button.click()]);
+   await row.getByText(side==='offline'?'Choice saved: offline copy.':'Choice saved: server version.',{exact:false}).waitFor();
+  };
+  const side=width===1440?'offline':'server',winner=side==='offline'?offlineBudget:remoteBudget;
+  const choice={device:enrolled.device.id,folder:folder.id,revision:report.revision,item:budgetId,remoteVersion,side};
+  await h.api('/sync-repair/conflict',owner,choice,403);
+  await h.api('/sync-repair/conflict',member,{...choice,remoteVersion:'outdated'},409);
+  await pick('Budget.txt',side);await shot('choice');
+  assert.equal((await item(budgetId)).item.current,remoteVersion,'a saved choice waits for the companion');
+  await runCompanion({...options,pause:true});
+  const applyChoice=(id,copy,contents)=>h.fetch('/api/chest/sync/repair/conflict',{method:'POST',headers:{authorization:`Bearer ${enrolled.token}`,'content-type':'application/json'},
+   body:JSON.stringify({folder:folder.id,item:id,copy,localChecksum:hash(contents),localSize:Buffer.byteLength(contents)})});
+  const pausedChoice=await applyChoice(budgetId,budget.conflictItem,offlineBudget);
+  assert.equal(pausedChoice.status,409);
+  assert.equal((await pausedChoice.json()).error,'queue_paused');
+  await page.reload();
+  await Promise.all([page.waitForNavigation(),page.getByRole('button',{name:'Authorize this paused queue to resume',exact:true}).click()]);
+  const laterOfflineBudget='Offline budget: 28000 USD, still being edited';
+  await writeFile(join(root,'Budget.txt'),laterOfflineBudget);
+  const afterLocalEdit=await runCompanion(options);
+  assert.equal(afterLocalEdit.files.find(f=>f.item===budgetId).reason,'local_conflict_changed');
+  assert.equal((await item(budgetId)).item.current,remoteVersion,'a choice cannot replace bytes edited after it was saved');
+  assert.equal(hash(await readFile(join(root,'Budget.txt'))),hash(laterOfflineBudget));
+  await pick('Budget.txt',side);
+  const laterRemoteBudget='Remote budget: 30000 USD, after the choice';
+  let chosenVersion=remoteVersion;
+  if(side==='offline'){
+   let lost=false;
+   await runCompanion({...options,fetch:async(url,init)=>{
+    const response=await transport(url,init);
+    if(!lost && new URL(url).pathname==='/api/chest/sync/repair/conflict' && JSON.parse(init.body).item===budgetId){
+     assert.equal(response.status,200);lost=true;
+     chosenVersion=(await response.json()).resolution.id;
+     throw Error('test lost resolution receipt');
+    }
+    return response;
+   }});
+   assert.ok(lost);
+   assert.equal((await item(budgetId)).item.current,chosenVersion,'the first apply made the chosen original current');
+   await h.api(`/items/${budgetId}/versions`,owner,{base64:Buffer.from(laterRemoteBudget).toString('base64')});
+  }
+  await h.stop();await h.start();await runCompanion(options);
+  await h.stop();await h.start();await runCompanion(options);
+  const after=await item(budgetId);
+  const currentBudget=side==='offline'?laterRemoteBudget:winner;
+  assert.equal(await originalHash(budgetId,after.item.current),hash(currentBudget));
+  assert.equal(await originalHash(budgetId,chosenVersion),hash(winner));
+  assert.equal(await originalHash(budgetId,remoteVersion),hash(remoteBudget));
+  assert.equal(await originalHash(budget.conflictItem,offlineVersion),hash(offlineBudget));
+  assert.equal(after.versions.length,before.versions.length+(side==='offline'?2:0),'a replay never creates an extra version');
+  assert.equal(hash(await readFile(join(root,'Budget.txt'))),hash(currentBudget));
+  const retained=join(root,'.chest-sync','retained');
+  const copies=await Promise.all((await readdir(retained)).map(name=>readFile(join(retained,name))));
+  assert.ok(copies.some(bytes=>hash(bytes)===hash(laterOfflineBudget)),'replacing the working file keeps its prior bytes privately');
+  report=(await h.api('/sync-repair',member)).find(r=>r.device===enrolled.device.id);
+  assert.equal(report.files.find(f=>f.path==='Budget.txt').state,'verified');
+  await page.goto(h.origin+`/app/items/${folder.id}`);
+  assert.equal(await page.getByRole('heading',{name:'Sync conflict: Budget.txt was edited on two devices',exact:true}).count(),0);
+  await page.getByRole('heading',{name:'Sync conflict: Schedule.txt was edited on two devices',exact:true}).waitFor();
+  await shot('remaining-conflict');
+  await page.getByRole('link',{name:'Choose a version in Sync repair',exact:true}).click();
+  await page.getByRole('heading',{name:'Sync repair',exact:true}).waitFor();
+  await pick('Schedule.txt','offline');
+  const laterRemoteSchedule='Saturday arrival';
+  await h.api(`/items/${scheduleId}/versions`,owner,{base64:Buffer.from(laterRemoteSchedule).toString('base64')});
+  const stale=await runCompanion(options);
+  assert.equal(stale.files.find(f=>f.item===scheduleId).reason,'sync_conflict_changed');
+  assert.equal(hash(await readFile(join(root,'Schedule.txt'))),hash(offlineSchedule));
+  await pick('Schedule.txt','offline');
+  const pending=report.files.find(f=>f.path==='Schedule.txt'),scheduleVersion=(await item(scheduleId)).item.current;
+  await h.api(`/items/${scheduleId}/settings`,owner,{restricted:true});
+  const apply=await applyChoice(scheduleId,pending.conflictItem,offlineSchedule);
+  assert.equal(apply.status,403,'a still-enrolled device cannot apply a choice after its file grant is revoked');
+  await h.stop();await h.start();await runCompanion(options);
+  const schedule=await item(scheduleId,owner);
+  assert.equal(schedule.item.current,scheduleVersion);
+  assert.equal(await originalHash(scheduleId,scheduleVersion,owner),hash(laterRemoteSchedule));
+  assert.equal(hash(await readFile(join(root,'Schedule.txt'))),hash(offlineSchedule));
   assert.equal(await readFile(join(root,'Private.txt'),'utf8'),'Private local edit retained');
   assert.equal((await h.api('/sync-repair',owner)).length,0,'a different user gets no local queue telemetry');
   await h.api('/sync-repair/resume',member,{device:enrolled.device.id,folder:folder.id,revision:'outdated'},409);
@@ -78,5 +179,5 @@ try {
   await h.api('/sync-repair/resume',member,{device:enrolled.device.id,folder:folder.id,revision:report.revision},403);
   await context.close();
  }
- console.log('AGENT-003 real interrupted download/restart, durable paused queue, scoped browser authorization, verified hashes, divergent originals and revocation passed at 1440/390');
+ console.log('AGENT-003 and SYNC-002 passed at 1440/390: interrupted hydration, scoped resume, both picker choices, restart checksums and revoked pending choice');
 }finally{await browser?.close();await h.close();for(const root of roots)await rm(root,{recursive:true,force:true})}

@@ -13,7 +13,7 @@ import { bulkExecute } from '../bulk/api'
 import { protectionExecute } from '../upload-protection/service'
 import { removeSuspendedGrant } from './policy-suspensions'
 import { transfersExecute } from '../transfers/service'
-import { repairs, authorizeResume } from '../sync-repair/service'
+import { repairs, authorizeResume, authorizeConflict } from '../sync-repair/service'
 import { linkRepairsExecute } from '../filing/link-repairs'
 import {setQuota,quotaView,quotaPolicyView,saveQuotaPolicy} from '../quota/api'
 import type { Bindings } from '../../auth.server'
@@ -58,7 +58,12 @@ export async function filesExecute(env: Bindings, request: Request, s: Session, 
  const content=await contentExecute(env,s,method,parts,input);if(content!==undefined)return content
  const bulk=await bulkExecute(env,request,s,method,parts,input,url);if(bulk!==undefined)return bulk
  if(parts[0]==='upload-protection')return protectionExecute(env,s,method,parts,input)
- if(parts[0]==='sync-repair') { if(method==='GET'&&!parts[1])return repairs(env,s);if(method==='POST'&&parts[1]==='resume')return authorizeResume(env,s,input);insist(false,'not_found',404) }
+ if(parts[0]==='sync-repair') {
+  if(method==='GET'&&!parts[1])return repairs(env,s)
+  if(method==='POST'&&parts[1]==='resume')return authorizeResume(env,s,input)
+  if(method==='POST'&&parts[1]==='conflict'&&!parts[2])return authorizeConflict(env,s,input)
+  insist(false,'not_found',404)
+ }
  if(parts[0]==='transfers')return transfersExecute(env,request,s,method,parts,input)
  if (!roots.has(parts[0])) return undefined
  if(parts[0]==='link-repairs')return linkRepairsExecute(env,s,method,parts,input)

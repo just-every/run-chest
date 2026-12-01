@@ -30,7 +30,7 @@ export async function admit(env: Bindings, bytes: Uint8Array, filename: string, 
  return { id: v.id, filename: v.filename, checksum: v.checksum, size: v.size, mediaType: v.mediaType, preview: v.preview, text: v.text, parser: v.parser, at: v.at, actor, arrival, name: '', ...extra }
 }
 // A resumable upload passes the version it already admitted, and the operations that close its session in the same batch.
-export type Admitted = { sender?: string; version?: FileVersion; ops?: (row: Row<Item>) => Op[]; fences?: Row[]; audits?: Audit[]; preconditions?: Statement[]; restricted?: boolean }
+export type Admitted = { sender?: string; version?: FileVersion; ops?: (row: Row<Item>) => Op[]; fences?: Row[]; audits?: Audit[]; preconditions?: Statement[]; restricted?: boolean; expectedVersion?: string; conflictSource?: Row<Item> }
 export async function createItem(env: Bindings, s: Session, w: Who, input: any, arrival: Arrival = 'upload', bytes?: Uint8Array, more: Admitted = {}) {
  const p = await place(env, w, input.space, input.parent), parent = folderOf(p), value = name(input.name), at = now()
  unique(await siblings(env, p.space.id, parent), value)
@@ -42,16 +42,18 @@ export async function createItem(env: Bindings, s: Session, w: Who, input: any, 
   const rules=(await list<any>(env,'filing_rule')).some(r=>r.payload.enabled&&r.payload.source===parent&&r.payload.space===p.space.id)
   insist(!automatic&&!rules,'agent_arrival_continuation_unavailable',409)
  }
- if (type === 'file') await protect(env,s,{space:p.space.id,parent,name:value},bytes ?? (more.version ? null : fromBase64(input.base64)),more.version)
+ const source=more.conflictSource, access=source && {restricted:source.payload.restricted,noDownload:source.payload.noDownload,grants:source.payload.grants}
+ if (type === 'file') await protect(env,s,{item:source,space:p.space.id,parent,name:source?.payload.name ?? value},bytes ?? (more.version ? null : fromBase64(input.base64)),more.version)
  if (type === 'file') versions.push(more.version ?? await admit(env, bytes ?? fromBase64(input.base64), value, s.operator.email, arrival, input, input.device ? { device: input.device } : {}))
- const payload: Item = { space: p.space.id, parent, type, name: value, createdBy: s.operator.email, createdAt: at, updatedAt: at, restricted: more.restricted ?? false, noDownload: false, grants: [], trash: null, versions: [], current: null }
+ const payload: Item = { space: p.space.id, parent, type, name: value, createdBy: s.operator.email, createdAt: at, updatedAt: at, restricted: more.restricted ?? false, noDownload: false, grants: [], ...access, trash: null, versions: [], current: null }
  const row = fresh<Item>('item', versions[0] ? await versionPublication(env, p, payload, versions[0], input) : payload)
  await commit(env, s, [{ row }, ...more.ops?.(row) ?? []], { fences: [...p.fences,...more.fences ?? []], preconditions: more.preconditions, changes: [{ item: row.id, space: p.space.id, kind: 'create' }], audits: [{ action: type === 'folder' ? 'folder.create' : arrival === 'created' ? 'file.create' : 'file.upload', object: row.id, detail: { space: p.space.id, parent, version: row.payload.current, arrival } },...more.audits ?? []] })
- if(type === 'file'){const {runArrival}=await import('../filing/rules');return (await runArrival(env,s,w,row,more.sender)).item}
+ if(type === 'file' && arrival !== 'conflict copy'){const {runArrival}=await import('../filing/rules');return (await runArrival(env,s,w,row,more.sender)).item}
  return row
 }
 export async function addVersion(env: Bindings, s: Session, w: Who, key: string, bytes: Uint8Array | null, input: any, arrival: Arrival = 'upload', more: Admitted = {}) {
  const ctx = await context(env, w, key), item = ctx.chain.at(-1)!; demand(ctx, 'contribute'); insist(item.payload.type === 'file', 'not_a_file')
+ insist(more.expectedVersion === undefined || item.payload.current === more.expectedVersion, 'base_version_changed', 409)
  await protect(env,s,{item,space:item.payload.space,parent:item.payload.parent,name:typeof input.filename==='string'?input.filename:item.payload.name},bytes,more.version)
  const v = more.version ?? await admit(env, bytes!, typeof input.filename === 'string' ? name(input.filename, 'filename') : item.payload.name, s.operator.email, arrival, input, input.device ? { device: input.device } : {})
  const row = next(item, await versionPublication(env, ctx, item.payload, v, input))

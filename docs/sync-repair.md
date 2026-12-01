@@ -28,7 +28,22 @@ response bytes with the server's SHA-256 and size. A file is reported
 tracked file use its stored base version in `If-Match`. If that base is stale,
 Chest keeps the current remote version and creates a named conflict copy from
 the local bytes. The companion preserves the local file and reports the conflict
-copy's stable ID for a person to inspect.
+copy for a person to inspect.
+
+In **Sync repair**, open the server file and the preserved conflict copy, then
+choose **Keep the server version current** or **Make the preserved offline copy current**.
+Save the choice and run the companion again. The choice applies to the versions
+shown and uses the device's current access. If either the server version or
+the working file changes while the choice is pending, review the change and
+choose again. If access is removed, the local edit stays on disk. Choices
+on a paused queue wait for resume. The offline choice adds a version to the
+server file. When a choice replaces the working file, the companion keeps its
+prior bytes under `.chest-sync/retained/`. Both originals stay available through
+the server file's version history and the named conflict copy, which starts
+with the source file's restrictions. Files with an approved version
+still require ordinary review before a replacement can become current.
+For conflicts created before this picker was available, recover the originals
+from the named copy and the server file's version history.
 
 Pause transfers with:
 
@@ -59,17 +74,17 @@ bytes are not mistaken for a completed local file. Low free space produces
 verified remote version are retained privately under `.chest-sync/retained/`.
 No automated cache deletion is performed.
 
-Conflicts, revoked access, unsafe paths and uncertain upload outcomes wait for a
-person. The companion never deletes a remote or local file, widens permissions,
-or retries an uncertain content PUT: a lost response may already have committed
-or made a conflict copy. Check the remote version history and conflict item,
-preserve the wanted local bytes and reconcile them deliberately before starting
-with a new local root. Revocation leaves existing local bytes in place; control
-those bytes through the device's ordinary security and retention practices.
+Revoked access, unsafe paths and uncertain upload outcomes wait for a person.
+For an interrupted content upload with no receipt, check the remote version
+history and conflict items, preserve the wanted local bytes and reconcile them
+before starting with a new local root. For a saved conflict choice, rerun the
+companion after an interruption. Chest returns the recorded version of a
+committed choice, even if another edit has since become current. The companion
+verifies that version and reconciles later edits through the normal queue.
 
 This bounded companion handles up to 500 tracked files per folder/root. It does
 not upload newly created local files, propagate local deletion or rename, move
-files after remote path changes, resolve conflicts, clean cache, or provide a
+files after remote path changes, clean cache, or provide a
 backup. Symlinks, hard-linked local files, path traversal, reserved metadata
 names and ambiguous local paths are refused. Existing local permissions are
 preserved; new files are private. A concurrently open editor's prior inode is
