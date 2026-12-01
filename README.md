@@ -28,8 +28,8 @@ link as a credential. Create staff from **People & settings**; with outbound
 email configured they follow the emailed invitation and return through **Sign in**.
 Deactivation revokes their sessions; session inspection also supports individual
 revocation. Local invitations suppress mail. In the browser profile opened
-with the private `RER_OPEN` link, visit `/signin` and choose the invited person
-by name. Space members, groups, Library access and document types are all set
+with the private `RER_OPEN` link, sign out and choose the invited person by
+name at `/signin`. Space members, groups, Library access and document types are all set
 with ordinary forms.
 
 **Files.** Team spaces with viewer, commenter, contributor, content manager and
@@ -101,7 +101,7 @@ destination at the recorded source revision. Full local archives include origina
 all versions, metadata, portable people/groups/roles/grants, responsibilities,
 review decisions, evidence, trash, audit and import custody. Authentication
 sessions, development credentials and provider secrets are excluded. New exports
-keep sharing and request definitions with their URLs disabled.
+keep sharing and request definitions as history and disable their original URLs.
 Run setup after restore to create new local credentials, then invite
 staff again using the same portable email identities. Old credentials cannot
 open the restored installation. Keep archives under `exports/`, outside served

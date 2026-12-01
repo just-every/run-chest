@@ -93,6 +93,13 @@ try{
   const choices=mixedLibrary.match(/<select name="collection"[^>]*>(.*?)<\/select>/s)?.[1];
   assert.ok(choices?.includes('Supplier certificates'));
   assert.ok(!choices.includes('Customer evidence'));
+  await h.api(`/documents/${doc.id}/grants`,owner,{grants:[{principal:'outsider@example.test',role:'editor'}],private:true});
+  const directEditor=await (await h.raw(`/app/documents/${doc.id}`,stranger)).text();
+  const filingChoices=directEditor.match(/<select name="collection"[^>]*>(.*?)<\/select>/s)?.[1];
+  assert.match(filingChoices,/Supplier certificates/);
+  assert.match(filingChoices,/Customer evidence/);
+  await h.api(`/documents/${doc.id}/filing`,stranger,{...filing(),collection:destination.id});
+  await h.api(`/documents/${doc.id}/grants`,owner,{grants:[],private:false});
   await h.api(`/collections/${collection.id}/grant`,owner,{action:'remove',principal:editors.id,role:'editor'});
   await h.api(`/collections/${destination.id}/grants`,owner,{grants:[{principal:'outsider@example.test',role:'reader'}]});
   await h.api(`/documents/${doc.id}/filing`,member,filing(),404);

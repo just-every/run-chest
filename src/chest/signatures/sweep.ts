@@ -11,9 +11,9 @@ const day = 86_400_000
 export async function settle(env: Bindings, key: string) {
  const row = await getRequest(env, key)
  if (row.payload.status !== 'pending' || !row.payload.expires || Date.parse(row.payload.expires) > Date.now()) return row
- const waiting = row.payload.signers.filter(s => s.state === 'invited' || s.state === 'viewed' || s.state === 'waiting')
+ const waiting = row.payload.signers.filter(s => s.tokenHash && (s.state === 'invited' || s.state === 'viewed' || s.state === 'waiting'))
  const closed = await mutate(env, key, async r => r.payload.status !== 'pending' ? null : { payload: { ...r.payload, status: 'expired', outcome: { at: now(), status: 'expired' }, events: [...r.payload.events, event('expired', SYSTEM, { detail: `expired ${r.payload.expires}` })] }, audits: [{ action: 'signature.expire', object: r.payload.item, detail: { request: key } }], by: 'chest:signing' })
- if (closed.payload.status === 'expired' && row.payload.status === 'pending') { await tell(env, closed.payload, key, 'expired'); for (const s of waiting) await cancelled(env, closed.payload, key, s, 'expired') }
+ if (closed.payload.status === 'expired' && row.payload.signers.some(s => s.tokenHash)) { await tell(env, closed.payload, key, 'expired'); for (const s of waiting) await cancelled(env, closed.payload, key, s, 'expired') }
  return closed
 }
 // Due reminders: one per invited signer per cadence; completed, declined, voided and expired requests send none.
@@ -22,7 +22,7 @@ export async function sweepSignatures(env: Bindings) {
  for (const key of ids) {
   const row = await settle(env, key), p = row.payload
   if (p.status !== 'pending' || !p.reminderDays) continue
-  const due = p.signers.filter(s => (s.state === 'invited' || s.state === 'viewed') && Date.parse(s.remindedAt ?? s.invitedAt ?? p.sentAt ?? p.createdAt) + p.reminderDays! * day <= Date.now())
+  const due = p.signers.filter(s => s.tokenHash && (s.state === 'invited' || s.state === 'viewed') && Date.parse(s.remindedAt ?? s.invitedAt ?? p.sentAt ?? p.createdAt) + p.reminderDays! * day <= Date.now())
   if (!due.length) continue
   const requester = p.preparedBy?.label ?? personName((await maybe<Person>(env, 'person', p.createdBy))?.payload.name, p.createdBy)
   for (const signer of due) {

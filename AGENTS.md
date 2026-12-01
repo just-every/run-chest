@@ -25,7 +25,8 @@ import runtime. Preserve migrations already applied by an owner.
 
 Local runs suppress mail: the email-link path is proven by `tests/chest/flows.mjs`
 against the built Worker with mail received at the provider edge. Check local
-staff access through the dev-gated `/signin` chooser using the invited identity.
+staff access by signing out in a dev-gated browser profile, then choosing the
+invited identity at `/signin`.
 Never print dev keys, sign-in URLs, cookies or private settings.
 Stop `dev`/`preview` before build, verification and transfer. No provider accounts
 are needed for local product work. Real deployment and external mail are separate
@@ -51,7 +52,8 @@ fresh clone with `CHEST_TEST_CHECKOUT=1`; never use that switch on owner data.
 No donor tests are copied. Keep tests small, public-door based and adversarial.
 Do not introduce mock application code or AI stubs. Phase two is unimplemented.
 
-Before heavy work check `sysctl -n vm.loadavg`; above 36 do light work and recheck.
+Before heavy work check `sysctl -n vm.loadavg` or the first value in
+`/proc/loadavg` on Linux. Above 36 do light work and recheck.
 Use `nice -n 15`, at most two workers and one heavy job at a time across agents.
 Stop all owned servers and browsers. Do not read or print global secret files.
 No automatic public release, repository visibility change or provider deployment.

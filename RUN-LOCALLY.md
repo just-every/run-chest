@@ -60,6 +60,11 @@ rer setup --owner-email you@example.com
 rer dev
 ```
 
+If the installer succeeds and the shell cannot find `rer`, add its printed
+binary directory to your `PATH` (usually `$HOME/.local/bin`). If automatic
+acquisition of pinned Node or pnpm fails, use the npm fallback printed by the
+command with the exact versions in `package.json`, then retry.
+
 Commands that run project work select the exact Node version declared by the
 project. They use an exact matching installed runtime or a checksum-verified
 copy cached at `~/.rer/node/node-vVERSION-PLATFORM-ARCH/`; when needed on
@@ -114,7 +119,7 @@ below their own floor, described next.
 
 Missing non-interactive setup answers exit 3 and name the manifest fields.
 Read `rer-setup.json` and pass a private, mode-0600 JSON object keyed by those
-names using `rer setup --answers PATH --non-interactive`,
+names using `rer setup --answers PATH --non-interactive` with a checkout-relative path,
 for example `{"OWNER_EMAIL":"owner@example.com"}`. Secret values stay in
 private inputs and never go in command arguments. A setup rerun with the saved
 owner and origin preserves existing owner/data and exact private settings.
@@ -138,8 +143,8 @@ after the application health check. With dev identity it then prints
 checkout's dev key in its fragment: opening it signs the browser in through a
 real dev session, and the key is removed from the address bar and kept only as a
 host-only cookie. Treat that line as a credential and open it only on this
-computer. The product name reads **Chest Dev**. Use `/signin` in that browser
-profile to switch to an invited teammate or one of the dev personas such as
+computer. The product name reads **Chest Dev**. Use **Sign out** in that browser
+profile, then choose an invited teammate or one of the dev personas such as
 `member@dev.localhost`. [Check a teammate's access](docs/access.md#check-a-teammates-access)
 
 Dev and preview are managed servers. In a terminal the first dev invocation

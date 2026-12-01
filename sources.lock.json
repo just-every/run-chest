@@ -201,7 +201,7 @@
       "executable": false
     },
     "AGENTS.md": {
-      "sha256": "0ef03ff1f5392d61f28aff23f4d5240636a11c1c7d65c7b3853326af759f0f64",
+      "sha256": "2752d4e87ab42892432efc02ff9f459988cb84e4e6545e7c0d89ed18c995a3d8",
       "executable": false
     },
     "ARCHIVE.md": {
@@ -241,7 +241,7 @@
       "executable": false
     },
     "docs/access.md": {
-      "sha256": "7d57be631d761601b5cac3e295f0249a1375a1d7adfbdd62d7aa8e1006e0e302",
+      "sha256": "90b3f89ccf25227df2994e910d64becb06097f16ed76354b3692dd630cf5ca55",
       "executable": false
     },
     "docs/administration.md": {
@@ -265,7 +265,7 @@
       "executable": false
     },
     "docs/backup-and-restore.md": {
-      "sha256": "b6ca0aacf77cbbf5930f181882faca2066aadfb31eb28eb156da6ab0a78377ea",
+      "sha256": "2392407e906ea6dba06e9f773adda378cc4cba67c41fd5aa5aef31269ae7fb0f",
       "executable": false
     },
     "docs/bulk.md": {
@@ -381,7 +381,7 @@
       "executable": false
     },
     "docs/set-up.md": {
-      "sha256": "2f041c051a7df91ffcb882e0d691ab96801861e0511884b7da143a6966879dc5",
+      "sha256": "8c5cc5f4ad5488a8e591495a0ec7c860113643e1bf493c2670686f438c174025",
       "executable": false
     },
     "docs/sharing.md": {
@@ -405,7 +405,7 @@
       "executable": false
     },
     "docs/upgrading.md": {
-      "sha256": "f25ddef88a99c325ff74eca32c0ff975359ab172ff9c008cbb07a3df57d72a0e",
+      "sha256": "a67e3c08748306e29058418a353a116b943ab16763a4bc9fd67b8fefdb8ad4a1",
       "executable": false
     },
     "docs/upload-protection.md": {
@@ -433,7 +433,7 @@
       "executable": false
     },
     "examples/brightpath-physio/README.md": {
-      "sha256": "a99a6e0fe52527eedf16f493ce5f2d8a0bf4c6ea48d5ad5ab3e14d9b1edced2d",
+      "sha256": "d27fb8ba988709e59fbe23210190fdad0272a495a39ed214dc6835e3bd7df8ed",
       "executable": false
     },
     "LICENSE": {
@@ -597,7 +597,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "acdd131058fd89687cb12a6d052cde7f22d4fae32140cc40904912b0099fb905",
+      "sha256": "427e67070d4e75789c5275cf246de500247a7c1b5403b66d5152f9463af2eae4",
       "executable": false
     },
     "packaging.json": {
@@ -981,7 +981,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "8d575daaf5d61b8dfbbf3f7a75558e4dae82d534d85fd50ce844b4c1f07e349c",
+      "sha256": "9fa5bffb3880c045b8a5b3606f4895efe8c90bb2c9f8a3eeac12fd0d6b11fec9",
       "executable": false
     },
     "release-history/0.2.0.json": {
@@ -1009,7 +1009,7 @@
       "executable": false
     },
     "RUN-LOCALLY.md": {
-      "sha256": "7ab7eb31230f43ce19217647f18c618b380ef9f1dd72073b2f93ca1ff43d17f8",
+      "sha256": "06478c8be20a59691e02c00997027e0e279dc51387c864040634808b7aa9678b",
       "executable": false
     },
     "scripts/backup/accounting-journal.mjs": {
@@ -1869,7 +1869,7 @@
       "executable": false
     },
     "scripts/portability/policy.mjs": {
-      "sha256": "1da4cba942e42391dd57d9b25a6f0f4f236c6b8f8b9af6e60ec4ea31a7bfbd48",
+      "sha256": "618a5a0f1fba2606429defabf59765a259d222c2e3ce2198775bc379fe98b972",
       "executable": false
     },
     "scripts/portability/remote-bindings.mjs": {
@@ -2521,7 +2521,7 @@
       "executable": false
     },
     "src/chest/files/link-policy.ts": {
-      "sha256": "22064e4dea726e861570d15a89399465301f2cdda0ee9b1684f13a8c0a17ea72",
+      "sha256": "1153b4d7de09dd44aec700f2009f14a98fe0b48d21b8b9dd075ad583fa97603b",
       "executable": false
     },
     "src/chest/files/link-snapshots.ts": {
@@ -2533,7 +2533,7 @@
       "executable": false
     },
     "src/chest/files/links.ts": {
-      "sha256": "048cdefd0006f384db3b35baade96711865b58cfe9f5ffa2522d8bd21124f010",
+      "sha256": "76d18588c4a3f81281d1dc552618073684c96d512f924671f9abfc66153efae5",
       "executable": false
     },
     "src/chest/files/member-link-controls.ts": {
@@ -3373,7 +3373,7 @@
       "executable": false
     },
     "src/chest/signatures/sweep.ts": {
-      "sha256": "e978e4baa277612199e8f5ab5baf55de92c47307fa51b4880c49c0034f4f4358",
+      "sha256": "54a1237d419490e40eb6543e1d7092cf7b96810feac7d08d7d34433db6b8c31e",
       "executable": false
     },
     "src/chest/signatures/ui-sheet.ts": {
@@ -3425,7 +3425,7 @@
       "executable": false
     },
     "src/chest/ui-document.ts": {
-      "sha256": "c336fb1be646595373b70dbd276ed03c656f0f10131b14b4db0a776c64c3da65",
+      "sha256": "eb2d841448664d8fd9295f81774a8ae12917a88c8f88bbc46a6b0aba43fc59f0",
       "executable": false
     },
     "src/chest/ui-fields.ts": {
@@ -6233,7 +6233,7 @@
       "executable": false
     },
     "tests/chest/first-run.mjs": {
-      "sha256": "7e47e07abd801658a33ad1e58517b3bf3ecf6cd29d454bbe6b5765f8a2fb9344",
+      "sha256": "74cea26690cbbd4b0c6a55b2000b247a0298a25a7fc37f8a961f43f372b9ead9",
       "executable": false
     },
     "tests/chest/fixtures.mjs": {
@@ -6241,7 +6241,7 @@
       "executable": false
     },
     "tests/chest/flows.mjs": {
-      "sha256": "fd9375d4fed2f46753c733f148eb3c1409b1168c6fa4d6b7555b42d924731381",
+      "sha256": "a123c1221c22fd643aa72bbf98488d987aeba698d9eabf04ab5d25a6c93cb600",
       "executable": false
     },
     "tests/chest/governance.mjs": {
@@ -6293,7 +6293,7 @@
       "executable": false
     },
     "tests/chest/journey.mjs": {
-      "sha256": "83fce31e937b8317318f5a7400608c7411869725ea887151f586e4d93ed33832",
+      "sha256": "726ec43451422c809c2ab032cb6418870588972636cc161a7f27adf69c54f38e",
       "executable": false
     },
     "tests/chest/link-discussions.mjs": {
@@ -6417,7 +6417,7 @@
       "executable": false
     },
     "tests/chest/portable-link-policy.test.mjs": {
-      "sha256": "f64ca32ef329b79bff20f5d0292dc4c672e29bebc94f4d82389c55cc88dd82d2",
+      "sha256": "b837c6334a4536ef6f145a1ecea3a7f92ab93c64582b9298c65cd20b94831c8d",
       "executable": false
     },
     "tests/chest/quota.mjs": {
@@ -6437,7 +6437,7 @@
       "executable": false
     },
     "tests/chest/restore.mjs": {
-      "sha256": "3bf708f06c40755a778e3b3e91a3242e69e737bedbab6f3b5142bc240502ee39",
+      "sha256": "9d85dadadaabf2278afb72a333958019945dc442fc15e240a460f748ec76e80f",
       "executable": false
     },
     "tests/chest/restriction-flow.mjs": {
@@ -6545,7 +6545,7 @@
       "executable": false
     },
     "verification.json": {
-      "sha256": "cc614ccfd2cad75a4562036cc414e30626e62d21cc6866653f0c749a35642942",
+      "sha256": "0a00428525baf6b5fc472ba3540bb569c33bff4e02d5727d9eff6559d393b29f",
       "executable": false
     },
     "vite.config.ts": {

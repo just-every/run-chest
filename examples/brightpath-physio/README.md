@@ -16,8 +16,9 @@ git apply --check examples/brightpath-physio/installed-brand.patch
 git apply examples/brightpath-physio/installed-brand.patch
 install -m 600 examples/brightpath-physio/branding.answers.json .brightpath-answers.json
 rer setup --answers .brightpath-answers.json --non-interactive \
-  --owner-email owner@brightpath.example --owner-name 'Asha Malik'
-rer dev
+  --owner-email owner@brightpath.example --owner-name 'Asha Malik' &&
+  rm .brightpath-answers.json &&
+  rer dev
 ```
 
 Finish setup with the private owner link. Check `/` and `/signin` in a signed-out
@@ -50,12 +51,16 @@ Keep the local answer file and private settings out of the business commit.
    The relationship is the site category used on the Library row, in Library
    search and in the full installation archive. Search for **Headingley clinic**
    in the Library to find the first record by category. Searching `BP-EQ-014`
-   finds it by its typed field. Approve the first version as its assigned reviewer
-   and submit a replacement with different contents to exercise both versions.
+   finds it by its typed field. Assign Asha as reviewer and approve the first
+   version as Asha. Submit a replacement with different contents and leave it
+   pending. The approved pointer stays on the first version. A Library reader
+   can download both versions, so grant that role only to staff who may see
+   pending originals as well.
 3. Under **Files → Links → Link policy**, choose **Whole organization**. Set
    **Links for anyone**, **Organization links** and **Discoverable organization
    links** to **No**, and **Default audience for new links** to **Only people
-   already given access**. Save. Brightpath uses named access across its clinics.
+   already given access**. Set **External sharing** to **No** and save.
+   Brightpath uses named staff access across its clinics.
    Check with a synthetic file in **My files** that a new link uses the restricted
    audience and that making an anyone link is refused.
 4. Invite **Erin Shaw** at `erin.shaw@brightpath.example`, then grant **reader**

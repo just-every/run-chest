@@ -78,7 +78,7 @@ export async function openLink(env: Bindings, s: Session, secret: string,input:a
 // restricted, expired and policy-blocked links so each can still be revoked without changing anyone's grants.
 export async function describeMemberLink(env: Bindings, link: Row<Link>, space: string | undefined) {
  const p=space?await creatorLinkPolicy(env,link.payload.createdBy,space):null, expires=link.payload.expires ?? null
- return {id:link.id,...link.payload,password:!!link.payload.password,tokenHash:undefined,expires,summary:memberLinkSummary(link.payload),state:expires && Date.parse(expires)<=Date.now()?'expired':link.payload.limit!=null&&(link.payload.downloads??0)>=link.payload.limit?'limit reached':'active',unavailable:!space,policyBlocked:!!p && link.payload.audience==='organisation' && (!p.rules.allowOrganisation || link.payload.discoverable && !p.rules.allowDiscovery)}
+ return {id:link.id,...link.payload,password:!!link.payload.password,tokenHash:undefined,expires,summary:memberLinkSummary(link.payload),state:!link.payload.tokenHash?'inactive':expires && Date.parse(expires)<=Date.now()?'expired':link.payload.limit!=null&&(link.payload.downloads??0)>=link.payload.limit?'limit reached':'active',unavailable:!space,policyBlocked:!!p && link.payload.audience==='organisation' && (!p.rules.allowOrganisation || link.payload.discoverable && !p.rules.allowDiscovery)}
 }
 export async function linksForItem(env: Bindings, item: string, space: string) {
  return Promise.all((await where<Link>(env,'link','$.item',item)).map(link=>describeMemberLink(env,link,space)))
@@ -86,5 +86,5 @@ export async function linksForItem(env: Bindings, item: string, space: string) {
 
 export function memberLinkSummary(link:Link){
  const date=link.expires?`Expires ${new Date(link.expires).toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'UTC'})}`:'No expiry'
- return `${date} · ${link.downloads??0}${link.limit!=null?' of '+link.limit:''} downloads${link.password?' · password':''}${link.versionMode?' · '+link.versionMode+' versions':''}${link.download===false?' · preview only':''}`
+ return `${!link.tokenHash?'Inactive · ':''}${date} · ${link.downloads??0}${link.limit!=null?' of '+link.limit:''} downloads${link.password?' · password':''}${link.versionMode?' · '+link.versionMode+' versions':''}${link.download===false?' · preview only':''}`
 }

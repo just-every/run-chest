@@ -5,13 +5,39 @@ import {join} from 'node:path';
 import {readArchive} from '@runeditrun/rer/modules/portability';
 import {command,serving,key,devSession} from './local.mjs';
 async function archive(path){const data=await readFile(path),records=[];for await(const record of readArchive(new ReadableStream({start(c){c.enqueue(data);c.close()}})))records.push(record);return records}
-export async function restoreJourney({root,target,port,oldCookie,expected,oldMemberCookie,reviewerEmail,reviewerPersona,custody}){
+async function api(origin,cookie,path,input){
+ const result=await fetch(origin+'/api/chest'+path,{headers:{cookie,...(input===undefined?{}:{origin,'content-type':'application/json'})},...(input===undefined?{}:{method:'POST',body:JSON.stringify(input)})});
+ assert.equal(result.status,200,path);return result.json();
+}
+export async function makeSharingProof(origin,owner,staff){
+ const {personal:space}=await api(origin,owner,'/files');
+ const folder=await api(origin,owner,'/items',{space,type:'folder',name:'Archive request destination'});
+ const file=await api(origin,owner,'/items',{space,name:'Archive sharing control.txt',base64:Buffer.from('Archive sharing control').toString('base64')});
+ const expires=new Date(Date.now()+7*86400000).toISOString().slice(0,10);
+ const org=await api(origin,owner,`/items/${file.id}/links`,{audience:'organisation',discoverable:true,expires});
+ const pub=await api(origin,owner,`/items/${file.id}/public-links`,{expires});
+ const request=await api(origin,owner,`/items/${folder.id}/file-requests`,{title:'Archive request'});
+ assert.equal((await api(origin,staff,'/search?q=Archive%20sharing')).count,1);
+ for(const sharing of [pub,request])assert.equal((await fetch(sharing.url)).status,200,'source capability works');
+ return {org,pub,request};
+}
+export async function restoreJourney({root,target,port,oldCookie,expected,oldMemberCookie,reviewerEmail,reviewerPersona,custody,sharing}){
  await command(root,['export','--output','public/exposure.rer'],{refuse:true});
  await command(root,['export','--output','exports/complete.rer']);const before=await archive(join(root,'exports/complete.rer'));
  const graph=before.filter(r=>r.kind==='part').flatMap(r=>r.items).filter(i=>i.kind==='row'&&i.table==='chest_records').map(i=>({...i.row,payload:JSON.parse(i.row.payload)}));
  assert.deepEqual(graph.find(r=>r.id===custody.group.id).payload,custody.group.payload);
  assert.deepEqual(graph.find(r=>r.id===custody.trash.id).payload,custody.trash.payload);assert.equal(custody.trash.payload.trash,true);
  assert.deepEqual(graph.find(r=>r.id===custody.imported.id).payload,custody.imported.payload);assert.equal(custody.imported.payload.private,true);assert.ok(custody.imported.payload.source);
+ for(const link of [sharing.org,sharing.pub]){
+  const saved=graph.find(r=>r.id===link.link.id).payload;
+  assert.equal(saved.expires,link.link.expires);
+  assert.equal(saved.downloads,link.link.downloads);
+  assert.equal(saved.tokenHash,'');
+ }
+ const savedRequest=graph.find(r=>r.id===sharing.request.request.id).payload;
+ assert.equal(savedRequest.title,sharing.request.request.title);
+ assert.equal(savedRequest.tokenHash,'');
+ assert.ok(savedRequest.closedAt);
  assert.ok(expected.payload.versions.some(v=>v.state==='submitted'));assert.ok(expected.payload.approved);
  assert.ok(before[0].objects.length>0);assert.ok(before[0].excludedTables.some(n=>n==='oa_sessions'));assert.ok(before[0].excludedTables.includes('chest_device_credentials'),'sync device credentials never leave the installation');assert.ok(before[0].tables.some(t=>t.name==='chest_records'));
  // A filename change, JSON spacing and a long prefix must not publish private data.
@@ -45,6 +71,11 @@ export async function restoreJourney({root,target,port,oldCookie,expected,oldMem
  const memberCookie=await devSession(origin,devKey,reviewerPersona);assert.equal((await fetch(origin+'/api/chest/documents/'+expected.id,{headers:{cookie:memberCookie,'x-rer-dev-key':devKey}})).status,200);
  assert.equal((await fetch(origin+'/api/chest/documents/'+custody.trash.id,{headers:{cookie:memberCookie,'x-rer-dev-key':devKey}})).status,404);
  assert.equal((await fetch(origin+'/api/chest/documents/'+custody.imported.id,{headers:{cookie:memberCookie,'x-rer-dev-key':devKey}})).status,404);
+ assert.equal((await api(origin,memberCookie,'/search?q=Archive%20sharing')).count,0);
+ const oldMemberLink=new URL(sharing.org.url).pathname.split('/s/')[1];
+ const opened=await fetch(origin+'/api/chest/links/open',{method:'POST',headers:{cookie:memberCookie,origin,'content-type':'application/json'},body:JSON.stringify({token:oldMemberLink})});
+ assert.equal(opened.status,404);
+ for(const link of [sharing.pub,sharing.request])assert.equal((await fetch(origin+new URL(link.url).pathname)).status,404,'old public capability is refused');
 
  }finally{await server.stop()}
  console.log('CHEST-12 passed: real RER export, public-asset refusal, corrupt/nonempty refusal, fresh clone restore, complete semantic/byte equality and old credential refusal');

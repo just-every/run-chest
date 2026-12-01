@@ -18,9 +18,9 @@ Each person's row shows their email, role and status, with two actions:
 - **Inspect sessions** lists their sign-ins, and you can revoke one at a time.
 
 Local invitations save the identity with mail delivery suppressed. With the
-server running, open `/signin` in the browser profile where you opened the
-private `RER_OPEN` link and choose the invited person by name. Use the same
-page to switch back to the owner. Confirm what the invited person can reach.
+server running, sign out in the browser profile where you opened the private
+`RER_OPEN` link. Choose the invited person by name at `/signin`. Sign out again
+when you need to return to the owner. Confirm what the invited person can reach.
 [Check a teammate's access](/docs/access#check-a-teammates-access)
 
 On a hosted Chest the invitation arrives by email. [Host Chest on Cloudflare](/docs/hosting)

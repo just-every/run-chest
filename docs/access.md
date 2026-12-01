@@ -48,11 +48,11 @@ actual email. Leave their installation role as ordinary staff. Give them a
 are separate from Library grants.
 
 For a local check, open the owner run's private `RER_OPEN` link in a separate
-browser profile on the same computer. In that profile, open `/signin` with the
-app still running and select **Sign in as** for the actual invited teammate.
+browser profile on the same computer. In that profile, use **Sign out** in the
+app rail. At `/signin`, select **Sign in as** for the invited teammate.
 The chooser uses the local gate established by the private link. The `member`
 shortcut selects a development persona with a different email and different
-grants. Return to `/signin` to choose the owner again. RER's `--as` command
+grants. Sign out again to choose the owner. RER's `--as` command
 can wait for a signed persona entry that this pinned Chest runtime does not
 redeem. Use the sign-in chooser if `--as` stops before announcing `RER_READY`.
 

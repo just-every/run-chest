@@ -2,9 +2,11 @@ One export holds your whole Chest in one file: team spaces, folders and files,
 every original and version, people, groups, roles and grants, the
 Library's document types, typed fields, relationships and review decisions,
 completed work, trash, the audit trail, move-in history and saved sharing policy.
-The local archive excludes sign-in sessions, private setup configuration and
-credentials. New exports keep sharing-link and file-request definitions for
-history, with their original URLs disabled. Keep the exact adapted source
+The native archive excludes sign-in sessions and private setup configuration.
+New exports preserve sharing and request definitions, original expiry and
+download or upload history. They remove access digests, password proofs,
+signer PIN credentials and related session credentials. Restored links and
+file requests are inactive. Keep the exact adapted source
 commit and your private setup information separately. Branding written to `src/branding.json`
 and any edited wording or style files are part of that source commit.
 
@@ -16,15 +18,17 @@ command; see [Back up a hosted Chest](#back-up-a-hosted-chest) below.
 
 Stop all writers, including dev and preview, then export into the `exports`
 folder inside your Chest folder. Use a new archive filename for each backup.
+Commit the source and branding you are running before recording the commit.
 
 ```sh
-rer dev --stop
-rer preview --stop
-umask 077
-mkdir -p exports
-rer export --output exports/library.rer --json > exports/library.export.jsonl
-git rev-parse HEAD > exports/library.source-commit
-sha256sum exports/library.rer > exports/library.sha256
+rer dev --stop &&
+  rer preview --stop &&
+  git diff --quiet HEAD &&
+  (umask 077
+   mkdir -p exports &&
+     rer export --output exports/library.rer --json > exports/library.export.jsonl &&
+     git rev-parse HEAD > exports/library.source-commit &&
+     sha256sum exports/library.rer > exports/library.sha256)
 ```
 
 Export and restore take time in proportion to your files: on a busy computer,
@@ -60,8 +64,8 @@ Copy the archive and checksum into the new checkout's `exports` folder as privat
 regular files. Verify the copy before running `rer import`.
 
 ```sh
-sha256sum -c exports/library.sha256
-rer import --input exports/library.rer --yes --json > exports/library.import.jsonl
+sha256sum -c exports/library.sha256 &&
+  rer import --input exports/library.rer --yes --json > exports/library.import.jsonl
 ```
 
 RER reads the whole archive and checks every part before it restores anything.
@@ -86,10 +90,12 @@ rer dev
 ```
 
 Old sign-in links and sessions do not open the restored Chest.
-For an archive made before exports disabled sharing URLs, keep the recovery
-copy private and revoke any old sharing links and close file requests before
-reopening access. If you still have the source installation, you can upgrade it
-and make a new export instead.
+Current native import refuses archives whose records still carry the old link
+or session authority (`staged_validation`). If the source installation is
+available, upgrade it and make a fresh export. Otherwise recover using the
+recorded older revision on an isolated machine, with no staff or public
+access. Stop it, upgrade the recovery copy and export again before restoring
+into the current revision. Keep that legacy archive under owner custody.
 
 Before returning to work, finish first-run setup and check Library and Files
 counts, search for a known business field or relationship, and download the

@@ -14,6 +14,7 @@ your private configuration store.
    the release you intend to adopt. Substitute your target tag for `v0.2.4`.
 
    ```sh
+   git switch -c upgrade-rehearsal SAVED_SOURCE_COMMIT
    git remote add upstream https://github.com/just-every/run-chest.git
    git fetch upstream tag v0.2.4
    git merge --no-ff --no-commit v0.2.4
@@ -37,8 +38,10 @@ your private configuration store.
 
 Use [Backup and restore](/docs/backup-and-restore) to restore the archive into
 an empty copy of the **previous adapted revision**, with its original runtime
-pins. Reapply setup there and confirm the owner and a scoped colleague can
-work. Stop the rehearsal server. Check out the tested merge commit in that
+pins. Keep rehearsal access private. Reapply setup there and confirm the owner
+and a scoped colleague can work. Stop the rehearsal server. The rehearsal clone
+can be cloned locally so that the new recovery copy has both Git revisions.
+Check out the tested merge commit in that
 same rehearsal checkout, then run `rer install` and `rer dev` so the normal
 forward migrations run against the restored store. If you made an archive
 while staff were still working, quiesce writers and take a new backup before
@@ -55,4 +58,5 @@ install and start steps. For a hosted installation, follow its separate
 If an upgrade stops after migrations begin, keep that store for diagnosis.
 Restore the pre-upgrade archive into a new empty copy of the previous adapted
 revision, reapply private setup, and check access and originals there before
-resuming work.
+resuming work. For backups produced by older editions, follow the legacy
+archive isolation steps in the restore guide before returning a copy to use.

@@ -24,6 +24,7 @@
         "node tests/chest/link-repairs.mjs",
         "node tests/chest/duplicate-reconciliation.mjs",
         "node tests/chest/backup-archive.mjs",
+        "node --test tests/chest/portable-link-policy.test.mjs",
         "node tests/chest/erasure.mjs",
         "node tests/chest/erasure-archive.mjs"
       ]
@@ -185,6 +186,7 @@
     "tests/chest/new-files.mjs": [],
     "tests/chest/office.mjs": [],
     "tests/chest/open-source.mjs": [],
+    "tests/chest/portable-link-policy.test.mjs": [],
     "tests/chest/organisation.mjs": [],
     "tests/chest/ownership.mjs": [],
     "tests/chest/quota.mjs": [],
