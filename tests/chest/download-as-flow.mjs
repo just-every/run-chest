@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { request as httpRequest } from 'node:http';
 import { pathToFileURL } from 'node:url';
 import { chromium, expect } from '@playwright/test';
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
@@ -14,6 +15,22 @@ const markers = { 1: 'Harbor renewal agreement', 2: 'Current replacement agreeme
 const sourceName = 'Accord été.docx';
 const filename = (number, format) => `Accord été - version ${number}.${format}`;
 const b64 = bytes => Buffer.from(bytes).toString('base64');
+
+async function forwardConversion(url, request) {
+ const body = Buffer.from(await request.arrayBuffer());
+ return new Promise((resolve, reject) => {
+  const outgoing = httpRequest(url, { method: 'POST', headers: {
+   'content-type': request.headers.get('content-type'), 'content-length': body.length,
+  } }, response => {
+   const chunks = [];
+   response.on('data', chunk => chunks.push(chunk));
+   response.on('error', reject);
+   response.on('end', () => resolve(new Response(Buffer.concat(chunks), { status: response.statusCode })));
+  });
+  outgoing.on('error', reject);
+  outgoing.end(body);
+ });
+}
 
 async function checkContent(bytes, number, format) {
  let text;
@@ -31,15 +48,17 @@ async function checkContent(bytes, number, format) {
 // The regular suite replaces only the provider edge. The live journey uses the same
 // public route and browser actions with real Collabora output.
 export async function downloadAsFlow({ browserProof = false, collaboraUrl } = {}) {
- const provider = collaboraUrl ?? 'https://synthetic-chest-export.test';
+ const provider = 'https://synthetic-chest-export.test';
  const original = docx(), replacement = unzipSync(original);
  replacement['word/document.xml'] = strToU8(strFromU8(replacement['word/document.xml']).replace(markers[1], markers[2]));
  const currentBytes = zipSync(replacement);
  let conversions = 0, beforeConvert;
  const h = await harness({ bindings: { COLLABORA_URL: provider }, edge: async request => {
   const url = new URL(request.url);
-  if (url.origin !== new URL(provider).origin) return;
+  if (url.origin !== provider) return;
   const format = url.pathname.split('/').at(-1);
+  const forward = () => forwardConversion(new URL(url.pathname, collaboraUrl), request);
+  if (format === 'png') return collaboraUrl ? forward() : new Response(await readFile('tests/chest/scan-nda.png'));
   assert.ok(Object.hasOwn(mediaTypes, format));
   assert.equal(url.pathname, `/cool/convert-to/${format}`);
   assert.equal(request.method, 'POST');
@@ -50,7 +69,7 @@ export async function downloadAsFlow({ browserProof = false, collaboraUrl } = {}
   assert.deepEqual(bytes, Buffer.from(number === 1 ? original : currentBytes));
   conversions++;
   if (beforeConvert) { const change = beforeConvert; beforeConvert = undefined; await change(); }
-  if (collaboraUrl) return fetch(request.url, { method: request.method, headers: Object.fromEntries(request.headers), body: await request.arrayBuffer() });
+  if (collaboraUrl) return forward();
   if (format === 'odt') return new Response(zipSync({ mimetype: strToU8(odtType), 'content.xml': strToU8(`<text>${markers[number]}</text>`) }));
   const pdf = await PDFDocument.create();
   pdf.addPage().drawText(markers[number]);
@@ -80,7 +99,7 @@ export async function downloadAsFlow({ browserProof = false, collaboraUrl } = {}
   const expectedAudit = [];
   for (const [number, version] of [[1, retained], [2, undefined]]) for (const format of ['pdf', 'odt']) {
    const response = await h.raw(path(format, version), viewer);
-   assert.equal(response.status, 200, response.status === 200 ? '' : await response.text());
+   assert.equal(response.status, 200, response.status === 200 ? '' : `version ${number} as ${format}: ${await response.text()}`);
    assert.equal(response.headers.get('cache-control'), 'no-store');
    assert.equal(response.headers.get('content-type'), mediaTypes[format]);
    assert.equal(response.headers.get('content-disposition'), `attachment; filename*=UTF-8''${encodeURIComponent(filename(number, format))}`);
@@ -155,6 +174,6 @@ export async function downloadAsFlow({ browserProof = false, collaboraUrl } = {}
  }
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
  await downloadAsFlow({ browserProof: process.argv.includes('--browser'), collaboraUrl: process.env.CHEST_COLLABORA_URL });
 }
