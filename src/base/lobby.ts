@@ -11,6 +11,7 @@ import { admitted, baseOwnerClaim, setupState, type ClaimRead, type SetupState }
 import { ink } from './theme-frame'
 
 interface LobbyBindings { DB: D1Database; AUTH_ORIGIN: string }
+type LobbyIdentity = EditionIdentity & { lobbyDescription?: string }
 
 // Every colour, face and radius is the seed's declared --rer-* token, each with
 // a readable neutral when the theme cannot load.
@@ -45,12 +46,12 @@ const accentStyle = (identity: EditionIdentity) => identity.accentColor ? `:root
  * as ?login_hint= so the sign-in form opens with it filled in. The local
  * request host enables local persona guidance, even without a sole owner email.
  */
-export function lobbyHtml(identity: EditionIdentity, state: SetupState, loginHint?: string, local = false, signedIn = false): string {
+export function lobbyHtml(identity: LobbyIdentity, state: SetupState, loginHint?: string, local = false, signedIn = false): string {
   checkIdentity(identity)
   const claimed = state === 'claimed', product = escape(identity.product)
   const branded = identity.deployment !== identity.product
   const name = escape(identity.deployment)
-  const description = branded ? `<p class="line">${escape(identity.purpose.replaceAll('{deployment}', () => identity.deployment))}</p>` : ''
+  const description = branded ? `<p class="line">${escape(identity.lobbyDescription ?? identity.purpose.replaceAll('{deployment}', () => identity.deployment))}</p>` : ''
   const line = claimed ? signedIn ? 'You’re signed in. Continue to your workspace.' : 'The owner is set up. Sign in to continue.' : `This ${name} is waiting for its owner.`
   const action = claimed ? signedIn ? `<a class="btn" href="/app">Open app${ARROW}</a>` : `<a class="btn" href="${escape(identity.signInPath)}${loginHint ? `?login_hint=${encodeURIComponent(loginHint)}` : ''}">Sign in${ARROW}</a>` : `<a class="btn" href="/setup">Finish setup${ARROW}</a>`
   const ownerHelp = claimed && local && !signedIn ? '<p class="credit">Choose a local persona on the sign-in page, or run <code>rer dev --as owner</code> from the project folder.</p>' : ''
@@ -86,7 +87,7 @@ async function localOwnerEmail(db: D1Database, origin: string): Promise<string |
  * Returns null for every other path and when the edition keeps its own page
  * at / (installedHome: 'page').
  */
-export async function lobbyResponse(request: Request, bindings: LobbyBindings, identity: EditionIdentity, claimed: ClaimRead = baseOwnerClaim, session?: (request: Request) => Promise<unknown>): Promise<Response | null> {
+export async function lobbyResponse(request: Request, bindings: LobbyBindings, identity: LobbyIdentity, claimed: ClaimRead = baseOwnerClaim, session?: (request: Request) => Promise<unknown>): Promise<Response | null> {
   if (new URL(request.url).pathname !== '/' || identity.installedHome !== 'lobby') return null
   const base = { 'cache-control': 'no-store', 'referrer-policy': 'no-referrer', 'x-content-type-options': 'nosniff', 'x-rer-document': 'lobby' }
   // Another origin or Host gets the app's ordinary document 404.

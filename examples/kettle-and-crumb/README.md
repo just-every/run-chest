@@ -12,9 +12,9 @@ if needed. Run these commands at the checkout root:
 
 ```sh
 rer install
-chest_answers_dir="$(mktemp -d)"
-install -m 600 examples/kettle-and-crumb/setup.json "$chest_answers_dir/answers.json"
-rer setup --owner-email wholesale@kettle-and-crumb.example --answers "$chest_answers_dir/answers.json" --non-interactive
+mkdir -m 700 -p .seed
+install -m 600 examples/kettle-and-crumb/setup.json .seed/adoption-answers.json
+rer setup --owner-email wholesale@kettle-and-crumb.example --answers .seed/adoption-answers.json --non-interactive
 rer dev
 ```
 
@@ -31,7 +31,7 @@ also use the installation name and colour. The setup command changes
    named **Café account code**.
 2. From **Library → Upload a document**, choose that collection and type. Set
    **Title** to **Country sourdough allergen sheet**, pick the local owner for
-   both **Owner** and **Reviewer** in this one-person example, and enter
+   both **Responsible owner** and **Reviewer** in this one-person example, and enter
    **AKL-042** in **Café account code**. Upload the [sample sheet](allergen-sheet.txt).
    The café code is stored as record metadata. It is absent from the file and
    title so that a search for it exercises the new field.
@@ -46,10 +46,10 @@ also use the installation name and colour. The setup command changes
 
 ## Keep deliveries scoped to each café
 
-In **Links → Link policy**, select **Organization**, set **Links for anyone**
+In **Links → Link policy**, select **Whole organization**, set **Links for anyone**
 to **Blocked**, and select **Only people already given access** as the default
 audience. Save the policy. To try this on a synthetic delivery, upload a copy
 of the sheet to **My files** and open its sharing panel. New links default to
-people with access and the anyone option is blocked. For delivery to a café
-manager, use a named guest link addressed to that manager. This example runs
-with local mail off.
+people with access. An attempt to make an anyone link is refused. For delivery
+to a café manager, use **Named external guests · verify email** and enter the
+manager's work address. This example runs with local mail off.

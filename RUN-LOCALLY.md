@@ -77,35 +77,6 @@ this computer set differently (each distinct pin keeps its own copy), and about
 a checkout on another volume than your home folder, where pnpm cannot clone
 packages from its store.
 
-### When runtime downloads fail
-
-The shell installer puts the launcher in `$HOME/.local/bin`. Add that directory
-to this shell's PATH before using `rer`. The checkout pins Node 22.20.0 and
-pnpm 10.12.4 in `package.json`. On a machine with npm registry access, use
-these pins if the launcher's direct runtime downloads fail:
-
-```sh
-chest_toolchain="$(mktemp -d)"
-npm install --prefix "$chest_toolchain" --no-save node@22.20.0 pnpm@10.12.4
-export PATH="$chest_toolchain/node_modules/.bin:$HOME/.local/bin:$PATH"
-node --version
-pnpm --version
-rer install
-```
-
-Run the remaining commands in the same shell, or add that temporary toolchain
-to PATH again in each new shell.
-
-### Setup completes its work but exits with a cleanup error
-
-Run containers with an init process that reaps orphaned children, for example
-`docker run --init`. In a container that was already started without an init,
-run setup under a Linux subreaper such as `tini -s -- rer setup ...`.
-Without one, the temporary Worker can exit and remain as a zombie. RER 0.2.134
-reports `Your application is running locally failed (Error)` even after claiming
-the owner. Retry setup under the subreaper with the same answers. Setup
-preserves the existing database.
-
 After `RER_READY`, a seed with dev identity prints `RER_SIGNED_IN EMAIL` and
 `RER_OPEN URL`: open that URL on this computer and the app opens signed in as
 the owner, at `/setup` until first-run is finished; the legacy `rer dev --login`
@@ -143,8 +114,9 @@ below their own floor, described next.
 
 Missing non-interactive setup answers exit 3 and name the manifest fields.
 Read `rer-setup.json` and pass a private, mode-0600 JSON object keyed by those
-names using `rer setup --answers PATH --non-interactive`,
-for example `{"OWNER_EMAIL":"owner@example.com"}`. Secret values stay in
+names using `rer setup --answers .seed/answers.json --non-interactive`.
+Use a relative path inside the checkout.
+For example, the file can contain `{"OWNER_EMAIL":"owner@example.com"}`. Secret values stay in
 private inputs and never go in command arguments. A setup rerun with the saved
 owner and origin preserves existing owner/data and exact private settings.
 Conflicting saved identity or origin reports an actionable recovery path.
@@ -303,6 +275,42 @@ The first-party command profile is optional for independently authored
 projects. They may keep their own runtime, tools, installer, commands and
 provider choices. RER executes only their declared operations and does not
 impose Base pins, aliases or state layout.
+
+## Troubleshoot local setup
+
+### When runtime downloads fail
+
+The shell installer puts the launcher in `$HOME/.local/bin`. Add that directory
+to this shell's PATH before using `rer`. The checkout pins Node 22.20.0 and
+pnpm 10.12.4 in `package.json`. On a machine with npm registry access, use
+these pins if the launcher's direct runtime downloads fail:
+
+```sh
+chest_toolchain="$(mktemp -d)"
+npm install --prefix "$chest_toolchain" --no-save node@22.20.0 pnpm@10.12.4
+export PATH="$chest_toolchain/node_modules/.bin:$HOME/.local/bin:$PATH"
+node --version
+pnpm --version
+rer install
+```
+
+Run the remaining commands in the same shell, or add that temporary toolchain
+to PATH again in each new shell.
+
+### Setup completes its work but exits with a cleanup error
+
+Run containers with an init process that reaps orphaned children, for example
+`docker run --init`. In a container that was already started without an init,
+run setup under a Linux subreaper such as `tini -s -- rer setup ...`.
+Without one, the temporary Worker can exit and remain as a zombie. RER 0.2.134
+reports `Your application is running locally failed (Error)` even after claiming
+the owner. Retry setup under the subreaper with the same answers. Setup
+preserves the existing database.
+
+The same container issue can make `rer dev --stop` report a syntax error after
+the listener has closed. Check `/health` at the `RER_READY` address to confirm
+the app has stopped. For the next run, start the container with an init or run
+both the launch and stop from a shell supervised by the same subreaper.
 
 ## The front door (opt-in)
 

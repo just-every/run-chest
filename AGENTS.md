@@ -10,6 +10,8 @@ CONTRACT.md change, run `node src/base/contract-docs.mjs write`, then
 generated, so never edit them by hand. Rulings live in RULINGS.md and history
 in CHANGELOG.md. Regenerate the edition lock last with
 `node scripts/edition-authoring/cli.mjs lock`, then run its `check` command.
+After editing `rer-setup.json`, update `setup.sha256` in `rer-project.json`
+to the file's SHA-256 and run `rer check --profile first-party`.
 
 ```sh
 curl -fsSL https://runeditrun.com/install.sh | sh

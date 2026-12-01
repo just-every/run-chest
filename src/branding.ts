@@ -5,7 +5,7 @@ export const branding: { name: string; primaryColor: string; purpose?: string } 
 
 const customTheme = '/chest-brand.css'
 const color = branding.primaryColor
-const hasCustomColor = /^#[a-f\d]{6}$/i.test(color) && color !== '#181818'
+const hasCustomColor = /^#[a-f\d]{6}$/i.test(color) && (branding.name !== 'Chest' || color !== '#181818')
 export const brandTheme = hasCustomColor ? customTheme : '/rer-theme.css'
 
 export function brandStyles(request: Request): Response | null {

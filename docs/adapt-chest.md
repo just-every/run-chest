@@ -16,13 +16,14 @@ object with these keys:
 | `PRIMARY_COLOR` | Primary actions on installed pages. Supply a six-digit hex colour. |
 | `APP_PURPOSE` | Optional public description under the Lobby wordmark when the installation has its own name |
 
-Copy your answers template into an owner-only file and run the following
-from the checkout. Pass owner email separately and let setup generate the
-local credentials.
+Copy your answers template into an owner-only file and pass its path
+relative to the checkout. Chest ignores `.seed/` in Git. Pass owner email
+separately and let setup generate the local credentials.
 
 ```sh
-chmod 600 /path/to/answers.json
-rer setup --owner-email owner@example.com --answers /path/to/answers.json --non-interactive
+mkdir -m 700 -p .seed
+install -m 600 path/to/answers-template.json .seed/adoption-answers.json
+rer setup --owner-email owner@example.com --answers .seed/adoption-answers.json --non-interactive
 rer dev
 ```
 
@@ -53,7 +54,8 @@ Open **Links → Link policy** as owner and choose the organization, a space,
 or a creator group. **Default audience for new links** preselects an audience
 when making a new link. **Links for anyone → Blocked** stops that audience on
 new and existing links, and also blocks file requests at that scope. Use
-**Named guest** for a specific external recipient, or grant access to an
-invited staff member by name. External email verification needs outbound mail.
+**Named external guests · verify email** for a specific external recipient,
+or grant access to an invited staff member by name. External email verification
+needs outbound mail.
 See [guest collaboration](guest-collaboration.md) for which access and expiry
 controls apply to named recipients.
