@@ -109,6 +109,8 @@ try {
  assert.equal(downloaded.status,200);assert.equal(await downloaded.text(),'Current signed agreement');
  await checkPending('serving the complete approved version leaves the checklist open');
  await receive(matching.path,guestCookie);
+ await h.stop();
+ await h.start();
  const accepted=await getGuest();
  assert.equal(accepted.state,'accepted');
  assert.equal(accepted.evidence[0].recipients[0].deliveryReceipt,'confirmed');
@@ -116,7 +118,21 @@ try {
  assert.equal((await h.api(guestEndpoint+'/remind',owner,{})).state,'accepted');
  assert.equal((await h.fetch('/api/chest'+guestEndpoint,{headers:{cookie:guestCookie}})).status,401,'guest verification grants no checklist access');
 
+ const alternate=await delivery([guest]);
+ await receive(alternate.path,await startDelivery(alternate.path,await verify(alternate.path,guest)));
+ const mixed=await h.api('/collection',owner,{title:'Staff and vendor sign-off',folder:folder.id,recipients:[recipientEmail],guestRecipients:[guest],requirements:[requirements[0]]});
+ const mixedEndpoint=`/collection/${mixed.id}`;
+ const staffView=await h.api(mixedEndpoint,recipient);
+ assert.equal(staffView.guestRecipients,undefined);
+ assert.deepEqual(staffView.evidence[0].recipients.map(p=>p.email),[recipientEmail]);
+ await h.api(`/spaces/${space.id}/members`,owner,{members:members.filter(m=>m.principal!==recipientEmail)});
+ const missingStaff=await h.api(mixedEndpoint,owner);
+ assert.equal(missingStaff.state,'open');
+ assert.equal(missingStaff.evidence[0].recipients.find(p=>p.email===guest).deliveryReceipt,'confirmed','staff access loss leaves the guest evidence visible');
+
  await h.api(`/transfers/${matching.id}/revoke`,owner,{});
+ assert.equal((await getGuest()).state,'accepted','another live verified receipt still satisfies the requirement');
+ await h.api(`/transfers/${alternate.id}/revoke`,owner,{});
  const reopened=await getGuest();
  assert.equal(reopened.state,'open');
  assert.equal(reopened.evidence[0].state,'mismatch');

@@ -54,7 +54,7 @@ export async function inspect(env:Bindings,row:Row<Checklist>) {
    const confirmed=!!version&&confirmations.some(c=>!c.payload.invalidatedAt&&c.payload.requirement===r.id&&c.payload.item===r.item&&c.payload.version===r.version&&c.payload.recipient===email&&c.payload.checksum===version.checksum&&c.payload.permission===a.permission)
    recipients.push({email,access:a.access,permission:a.permission,confirmed:a.access&&reasons.length===0&&confirmed})
   }
-  if(recipients.some(r=>!r.access))reasons.push('An approved recipient no longer has download access; propose a new delivery for owner review')
+  const staffAccessLost=recipients.some(r=>!r.access)
   const transfer=r.item?(await where<Event>(env,'transfer-event','$.item',r.item)).filter(t=>t.payload.version===r.version&&audience.has(t.payload.actor)):[]
   for(const email of guests){
    let deliveryReceipt:NonNullable<Evidence['recipients'][number]['deliveryReceipt']>='pending'
@@ -70,6 +70,7 @@ export async function inspect(env:Bindings,row:Row<Checklist>) {
    }
    recipients.push({email,access:deliveryReceipt==='confirmed',permission:null,confirmed:deliveryReceipt==='confirmed',deliveryReceipt})
   }
+  if(staffAccessLost)reasons.push('An approved recipient no longer has download access; propose a new delivery for owner review')
   const state=reasons.length||recipients.some(r=>r.deliveryReceipt==='unavailable')?'mismatch':recipients.every(r=>r.confirmed)?'accepted':'awaiting_confirmation'
   evidence.push({requirement:r,state,reasons,submission:matching?.id??null,approval:version?.review?.state==='approved'?{actor:version.review.actor??version.review.reviewer,at:version.review.at??''}:null,confirmations:confirmations.filter(c=>c.payload.requirement===r.id),transfer,recipients,candidates})
  }

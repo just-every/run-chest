@@ -277,7 +277,7 @@
       "executable": false
     },
     "docs/collections.md": {
-      "sha256": "a2653f2a96de2bb80867b0aab1e3e12f8ea4b1e4d056acdaaaaf8e41d14e940b",
+      "sha256": "3e965eea3078eaebccc7483396d9620a4b7bed9a2943ad3978f1c6cab8dfcbac",
       "executable": false
     },
     "docs/content-security.md": {
@@ -2345,7 +2345,7 @@
       "executable": false
     },
     "src/chest/collection/evidence.ts": {
-      "sha256": "0ec7433909e573d47576b12d010f9cc559e17b25ce210ad02339afcbe5b02168",
+      "sha256": "7581a7d365db6a31f1aa0a2fdac852428409eb3b53fa289e7dfc3dce1687a353",
       "executable": false
     },
     "src/chest/collection/index.ts": {
@@ -3389,11 +3389,11 @@
       "executable": false
     },
     "src/chest/transfers/model.ts": {
-      "sha256": "5584a254084e64a7763a853b9a109f2cefc8837e9bc94696ec2d1c32364047c0",
+      "sha256": "add2229a4b01da28444b35fca1f439a188ea0c5f18588f7f03dca2302da25367",
       "executable": false
     },
     "src/chest/transfers/public.ts": {
-      "sha256": "f7ce49e4e7fc898717bd028cb32996e42cc2f380dbacd9d4c8c3df2feec80a9b",
+      "sha256": "09e5ee74a5e21909dff5af797c72fb25486deb09fb3a488e76031cdebae7a0c4",
       "executable": false
     },
     "src/chest/transfers/service.ts": {
@@ -6021,7 +6021,7 @@
       "executable": false
     },
     "tests/chest/backup-archive.mjs": {
-      "sha256": "7398721312f1733bc00d6b754e88c8279ecb45b7392337584800049332761887",
+      "sha256": "aa9657c1b617876326575942c4b205d452e80c1707684975afb7a10223a6da86",
       "executable": false
     },
     "tests/chest/backup-sandbox.mjs": {
@@ -6061,7 +6061,7 @@
       "executable": false
     },
     "tests/chest/browser-collection.mjs": {
-      "sha256": "59b5adcf1359acef8d8b9c5d01605a330489677bbff9af470533c5b47352b6e5",
+      "sha256": "0c3c598d36080c058acc0a30bff56eca4ed88df6a520d238b764f19f3a90abc9",
       "executable": false
     },
     "tests/chest/browser-custody.mjs": {
@@ -6185,7 +6185,7 @@
       "executable": false
     },
     "tests/chest/collection.mjs": {
-      "sha256": "35bc974a69ceabeac24263b6e9e3252f4280b24f9f11607c31ed521f3091a975",
+      "sha256": "1c5a399627a1dba71baa6d2831b05609ac375d8d2f0eb77e16e30423fc91bb3a",
       "executable": false
     },
     "tests/chest/content-security-flow.mjs": {
