@@ -36,16 +36,16 @@ export async function collaboraSetupFlow(stage) {
   const executablePath = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH;
   browser = await chromium.launch({ headless: true, ...(executablePath ? { executablePath } : {}), args: ['--use-mock-keychain', '--password-store=basic'] });
 
-  const signIn = async as => {
+ const signIn = async (as, width = 1440) => {
    const cookie = await devSession(origin, devKey, as);
-   const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+   const context = await browser.newContext({ viewport: { width, height: 1000 } });
    await context.addCookies(cookie.split('; ').map(pair => {
     const split = pair.indexOf('=');
     return { name: pair.slice(0, split), value: pair.slice(split + 1), url: origin };
    }));
    return context.newPage();
   };
-  const a = await signIn('owner'), b = await signIn('member');
+  const a = await signIn('owner'), b = await signIn('member', 390);
   await a.goto(origin + '/setup');
   await a.getByRole('checkbox').check();
   await a.getByRole('button', { name: 'Finish setup' }).click();
@@ -60,6 +60,11 @@ export async function collaboraSetupFlow(stage) {
   const settings = (await json(a, origin, '/administration/editor')).settings;
   assert.equal(settings.edition, 'CODE');
   assert.equal(settings.enabled, true);
+  const subscription = await a.request.post(origin + '/api/chest/administration/editor', {
+   headers: { origin }, data: { ...settings, edition: 'subscription', annualUsd: 100, confirm: true },
+  });
+  assert.equal(subscription.status(), 409);
+  assert.equal((await subscription.json()).error, 'bundled_editor_requires_code');
   stage('owner confirmed CODE and its local limits during browser setup');
 
   const space = await json(a, origin, '/spaces', { name: 'Harbor operations' });
@@ -74,6 +79,11 @@ export async function collaboraSetupFlow(stage) {
   const initial = await item();
   assert.equal(initial.item.name, 'Untitled spreadsheet.xlsx');
   assert.deepEqual(initial.versions.map(v => [v.actor, v.arrival]), [[owner, 'created']]);
+  const builtInSave = await a.request.post(origin + '/api/chest' + itemPath + '/office', {
+   headers: { origin }, data: { version: initial.item.current },
+  });
+  assert.equal(builtInSave.status(), 409);
+  assert.equal((await builtInSave.json()).error, 'collabora_is_default');
   await b.goto(origin + fileLink);
   assert.equal(await b.getByRole('button', { name: 'Open in Collabora Online' }).count(), 0);
   await json(a, origin, '/spaces/' + space.id + '/members', {
@@ -122,6 +132,7 @@ export async function collaboraSetupFlow(stage) {
    assert.equal(strings.item(index)?.textContent, expected);
   }
   assert.equal(edited.id, id);
+  assert.deepEqual((await json(a, origin, '/spaces/' + space.id)).children.map(child => child.id), [id]);
   stage('two local identities saved both edits to one spreadsheet');
 
   execFileSync('docker', ['stop', container], { stdio: 'ignore' });
@@ -138,6 +149,20 @@ export async function collaboraSetupFlow(stage) {
   await a.goto(origin + '/app/administration/costs');
   await a.getByRole('alert').filter({ hasText: outage }).waitFor();
   stage('editor outage is shown on the file and in Administration; retained bytes are unchanged');
+
+  await server.stop();
+  server = undefined;
+  await writeFile(answers, JSON.stringify({ OWNER_EMAIL: owner, CHEST_LOCAL_EDITOR: 'skip' }), { mode: 0o600 });
+  await command(root, ['setup', '--answers', answers, '--non-interactive', '--port', String(port)]);
+  server = await serving(root, 'dev', port);
+  const recovered = await signIn('owner');
+  await recovered.goto(origin + '/app/administration/costs');
+  await recovered.getByRole('status').filter({ hasText: 'Collabora Online is reachable' }).waitFor();
+  assert.deepEqual((await json(recovered, origin, '/administration/editor')).settings, settings);
+  await recovered.goto(origin + '/app/spaces/' + space.id);
+  await recovered.getByRole('link', { name: 'Untitled spreadsheet.xlsx', exact: true }).click();
+  await connected(recovered);
+  stage('keeping the current setup restarted CODE and preserved the confirmed default');
  } finally {
   await browser?.close();
   try { await server?.stop(); }

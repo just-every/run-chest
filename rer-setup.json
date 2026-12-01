@@ -57,7 +57,7 @@
       "options": [
         {
           "value": "skip",
-          "label": "Skip local editor installation"
+          "label": "Keep the current setup"
         },
         {
           "value": "collabora",

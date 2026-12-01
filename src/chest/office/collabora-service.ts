@@ -23,4 +23,5 @@ export async function collaboraAvailable(env: Bindings) {
 }
 
 export const bundledCollabora = (env: Bindings) => env.AUTH_LOCAL === 'true' && !env.RER_DEMO &&
- env.AUTH_ORIGIN === env.CHEST_LOCAL_COLLABORA_ORIGIN && !!env.CHEST_LOCAL_COLLABORA_URL
+ env.AUTH_ORIGIN === env.CHEST_LOCAL_COLLABORA_ORIGIN && !!env.CHEST_LOCAL_COLLABORA_URL &&
+ (!env.COLLABORA_URL || env.COLLABORA_URL === env.CHEST_LOCAL_COLLABORA_URL)

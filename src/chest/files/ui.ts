@@ -40,7 +40,7 @@ import { quotaPage, quotasPage } from '../quota/ui'
 import { readOffice } from '../office/service'
 import { extensionOf } from '../office/create-model'
 import { bundledCollabora, collaboraAvailable } from '../office/collabora-service'
-import { editorSettings } from '../administration/editor-capacity'
+import { editorSettings, editorSettingsForProvider } from '../administration/editor-capacity'
 import { moveInPage } from './ui-movein'
 import { zoned } from './zone'
 import { linkPolicies } from './link-policy'
@@ -110,7 +110,7 @@ async function destinations(env: Bindings, w: Awaited<ReturnType<typeof who>>) {
 async function browser(env: Bindings, s: Session, w: Awaited<ReturnType<typeof who>>, space: string, parent: string | null, ids: string[], url: URL) {
  const { rows, conflicts } = await folderRows(env, s, w, space, parent, ids), pick = url.searchParams.get('file'), show = ['files', 'folders'].includes(url.searchParams.get('show') ?? '') ? url.searchParams.get('show')! : ''
  const selected = pick && rows.some(r => r.id === pick && r.type === 'file') ? await itemView(env, s, w, pick) : null
- const defaultCollabora = !!env.COLLABORA_URL && !!(await editorSettings(env))?.payload.enabled
+ const defaultCollabora = bundledCollabora(env) && !!(await editorSettingsForProvider(env))?.payload.enabled
  return { rows, conflicts, defaultCollabora, agent: await agentData(env, s, w, ids), selected: selected ? { ...selected, members: await members(env, w, pick!) } : null, show }
 }
 // Who reaches an item through its space: the space's members, unless the item or a folder above it is restricted.
@@ -150,19 +150,22 @@ export async function filesPage(env: Bindings, request: Request, s: Session, url
    if (parts[3] === 'compare') return { body: comparisonPage(await compareVersions(env, w, parts[2], url.searchParams.get('left'), url.searchParams.get('right'))) }
    const d = await itemView(env, s, w, parts[2]), returnTo = `/app/items/${d.id}`
    const filename = d.versions.find(v=>v.id===d.item.current)?.filename
-   const configured = d.can.download && filename && extensionOf(filename) && (await editorSettings(env))?.payload.enabled
+   const bundled = bundledCollabora(env)
+   const settings = d.can.download && filename && extensionOf(filename) ? (await editorSettings(env))?.payload : null
+   const configured = settings?.enabled && (!env.COLLABORA_URL || !!settings.bundled === bundled)
    const defaultEditor = configured ? await collaboraAvailable(env) ? 'collabora' : 'unavailable' : null
    const navigation = request.headers.get('sec-fetch-site')
-   const openEditor = defaultEditor === 'collabora' && url.searchParams.get('open') === 'collabora' &&
+   const openEditor = bundled && defaultEditor === 'collabora' && url.searchParams.get('open') === 'collabora' &&
     navigation !== 'cross-site' && navigation !== 'same-site'
-   const officeEdit = url.searchParams.get('edit') === '1' && d.can.download && !defaultEditor ? await readOffice(env, w, parts[2], undefined, true, url.searchParams.get('mode')==='suggest') : null
+   const bundledDefault = !!settings?.bundled && !!configured
+   const officeEdit = url.searchParams.get('edit') === '1' && d.can.download && !bundledDefault ? await readOffice(env, w, parts[2], undefined, true, url.searchParams.get('mode')==='suggest') : null
    const selectedThread = url.searchParams.get('thread')
    if (selectedThread && d.comments.some(c => c.id === selectedThread && c.resolved && c.anchor?.kind === 'pdf')) {
     return { redirect: `${returnTo}?comment=${encodeURIComponent(selectedThread)}#comment-${encodeURIComponent(selectedThread)}` }
    }
    const folder = d.item.type === 'folder' ? await browser(env, s, w, d.space.id, d.id, d.children.map(c => c.id), url) : null
    const creation = folder && d.can.contribute ? { ...await listTemplates(env, s, w, { parent: d.id }), defaultCollabora: folder.defaultCollabora } : null
-   return { body: itemPage({ ...d, focusComment: url.searchParams.get('comment'), annotationNavigation: pdfNavigation(d.unresolvedPdf, url.searchParams.get('thread')), folder, members: await members(env, w, d.id), creation, officeEdit, defaultEditor, openEditor, autoStart:openEditor||bundledCollabora(env), me: s.operator.email, ownerRole: s.operator.role === 'owner', templateAdmin: await canAdmin(env, s, 'service-settings'), manage: url.searchParams.has('manage') }, { people, groups, destinations: await destinations(env, w) }), bar: d.item.type === 'folder' ? bar(itemCrumbs(d), creation, { parent: d.id }, returnTo, d.can.contribute, d.can.share ? '?manage#share' : undefined) : { crumbs: itemCrumbs(d), new: d.can.contribute ? undefined : null, upload: d.can.contribute ? '#upload' : null, share: d.can.share ? '#share' : undefined } }
+   return { body: itemPage({ ...d, focusComment: url.searchParams.get('comment'), annotationNavigation: pdfNavigation(d.unresolvedPdf, url.searchParams.get('thread')), folder, members: await members(env, w, d.id), creation, officeEdit, defaultEditor, bundledDefault, openEditor, autoStart:bundled, me: s.operator.email, ownerRole: s.operator.role === 'owner', templateAdmin: await canAdmin(env, s, 'service-settings'), manage: url.searchParams.has('manage') }, { people, groups, destinations: await destinations(env, w) }), bar: d.item.type === 'folder' ? bar(itemCrumbs(d), creation, { parent: d.id }, returnTo, d.can.contribute, d.can.share ? '?manage#share' : undefined) : { crumbs: itemCrumbs(d), new: d.can.contribute ? undefined : null, upload: d.can.contribute ? '#upload' : null, share: d.can.share ? '#share' : undefined } }
   }
   catch (e) { if (e instanceof ChestError && e.code === 'access_required') return { body: requestAccessPage(parts[2]) }; throw e }
  }

@@ -8,7 +8,7 @@ import { join } from 'node:path';
 // networking. Keep its listener and its allowed Chest origin local and exact.
 export async function prepareLocalCollabora(context) {
  const { root, input, vars, origin, store, signal } = context;
- if (input.CHEST_LOCAL_EDITOR !== 'collabora') return;
+ if (vars.COLLABORA_URL || input.CHEST_LOCAL_EDITOR !== 'collabora' && !vars.CHEST_LOCAL_COLLABORA_URL) return;
  const app = new URL(origin);
  if (app.protocol !== 'http:' || !['127.0.0.1', 'localhost'].includes(app.hostname) || !app.port) {
   await store.step('Local Collabora needs a direct loopback address. Run setup with --host 127.0.0.1 --port PORT');

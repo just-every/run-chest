@@ -54,6 +54,8 @@ const words: Record<string, string> = {
  editor_sharing_off: 'In this space only managers share. Ask a manager to share it.',
  download_restricted: 'Downloads are turned off for your role here.',
  collabora_unavailable: 'Collabora Online is unavailable. Return to the file to download the original.',
+ bundled_editor_requires_code: 'The bundled Collabora service uses the CODE edition.',
+ collabora_is_default: 'Open this file in Collabora Online to make changes.',
  trash_refused: 'Your role here does not allow moving this to trash.',
  name_taken: 'Something with that name is already here. Choose another name.',
  invalid_name: 'That name cannot be used. Names cannot be empty or contain slashes.',

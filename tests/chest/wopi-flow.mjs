@@ -22,6 +22,16 @@ export async function wopiFlow({browserProof=false}={}){
   assert.equal((await call(staff,'POST','/contents',{'X-WOPI-Lock':lock},changed('Staff edit'))).status,200);
   const guestEdit=changed('Guest edit');assert.equal((await call(guest,'POST','/contents',{'X-WOPI-Lock':lock},guestEdit)).status,200);
   let view=await h.api(`/items/${file.id}`,owner);assert.equal(view.versions.length,3);assert.equal(view.versions[0].actor,'writer@outside.test');assert.equal(view.versions[1].actor,h.vars.OWNER_EMAIL);assert.equal((await(await call(staff)).json()).Version,view.item.current);
+  const pinned=await h.api(`/items/${file.id}/links`,owner,{audience:'guests',guests:['pinned@outside.test'],role:'commenter',versionMode:'pinned',version:file.payload.current});
+  const pinnedBase=new URL(pinned.url).pathname,pinnedChallenge=await post(pinnedBase+'/verify',{email:'pinned@outside.test'});
+  const pinnedId=(await pinnedChallenge.text()).match(/name="challenge" value="([^"]+)"/)[1],pinnedPin=h.mails.at(-1).text.match(/PIN is (\d{6})/)[1];
+  const pinnedVerified=await post(pinnedBase+'/pin',{email:'pinned@outside.test',challenge:pinnedId,pin:pinnedPin});
+  assert.equal(pinnedVerified.status,303);
+  const pinnedCookie=pinnedVerified.headers.getSetCookie()[0].split(';')[0],pinnedPage=await h.fetch(pinnedBase+'/guest/'+file.id,{headers:{cookie:pinnedCookie}});
+  assert.equal(pinnedPage.status,200);
+  const pinnedHtml=await pinnedPage.text();
+  assert.ok(!pinnedHtml.includes('Open in Collabora Online'));
+  assert.deepEqual([...pinnedHtml.matchAll(/\?version=([^"]+)"/g)].map(match=>match[1]),[file.payload.current]);
   assert.equal((await call(guest,'POST','/contents',{'X-WOPI-Lock':lock},guestEdit)).status,200);assert.equal((await h.api(`/items/${file.id}`,owner)).versions.length,3,'identical retry invents no version');
   await h.api('/content-security/policy',owner,{enabled:true,sensitiveGroups:[],confirm:true});assert.equal((await call(staff,'GET','/contents')).status,403,'an already-open editor cannot read an unscanned retained version');assert.equal((await call(staff,'POST','/contents',{'X-WOPI-Lock':lock},changed('Quarantine bypass'))).status,403);await h.api('/content-security/scan',owner,{item:file.id});assert.equal((await call(staff,'GET','/contents')).status,200);
   await h.sql("UPDATE chest_records SET payload=json_set(payload,'$.at',CAST(? AS INTEGER)) WHERE kind='member-link-session' AND json_extract(payload,'$.link')=?",Date.now()-13*3600000,link.link.id);assert.equal((await call(guest,'GET','/contents')).status,401,'an open editor cannot outlive password admission');assert.equal((await call(guest,'POST','/contents',{'X-WOPI-Lock':lock},changed('Expired password'))).status,401);

@@ -1,7 +1,7 @@
 import { createBusinessSettings } from './modules/business-settings/index.ts'
 import { assertDomainSession } from './chest/organisation/domains'
 import { firstRunResponse } from './base/setup'
-import { editorSettings } from './chest/administration/editor-capacity'
+import { editorSettingsForProvider } from './chest/administration/editor-capacity'
 import { bundledCollabora } from './chest/office/collabora-service'
 import { fontDocumentResponse } from './base/font-response'
 import { createOperatorAuth, createAuthHandler, createSignInHandler, AuthError, devGate, devNotFound, type AuthConfig } from './modules/operator-auth/index.mjs'
@@ -115,7 +115,7 @@ export async function authResponse(request: Request, original: Bindings): Promis
  if (url.pathname === '/setup' || url.pathname === '/app' || url.pathname.startsWith('/app/')) {
   const setup = await firstRunResponse(request, env, operatorAuth(env), { theme })
   if (url.pathname === '/setup' && request.method === 'POST' && setup?.headers.get('location') === '/app' &&
-      bundledCollabora(env) && !await editorSettings(env)) {
+      bundledCollabora(env) && !await editorSettingsForProvider(env)) {
    setup.headers.set('location', '/app/setup/editor')
   }
   if (setup) return setup

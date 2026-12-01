@@ -26,6 +26,7 @@ import { publicPage } from '../files/ui-public'
 import { policy } from '../ui-shell'
 import { failure } from '../api'
 import { bundledCollabora, collaboraAvailable, collaboraOrigin } from './collabora-service'
+import { guestUsesWorkingVersions } from '../files/link-snapshots'
 import { extensionOf } from './create-model'
 type Editor={item:string;email:string;tokenHash:string;expires:number;staff?:{session:string;kind:Session['kind']};guest?:{link:string;session:string;admission?:string}}
 type Lock={item:string;lock:string;version:string;expires:number}
@@ -58,7 +59,7 @@ async function editorAuthority(env:Bindings,request:Request,item:string){
  const [row]=await where<Editor>(env,'editor-session','$.tokenHash',await tokenHash(token));insist(row&&row.payload.item===item&&row.payload.expires>Date.now(),'editor_session_expired',401)
  let s:Session
  if(row.payload.guest){
-  const link=await maybe<PublicLink>(env,'public-link',row.payload.guest.link);insist(link,'guest_grant_revoked',403);const r=await resolveLinkRecord(env,link);insist(!('refused' in r),'guest_grant_revoked',403)
+  const link=await maybe<PublicLink>(env,'public-link',row.payload.guest.link);insist(link&&guestUsesWorkingVersions(link.payload),'guest_grant_revoked',403);const r=await resolveLinkRecord(env,link);insist(!('refused' in r),'guest_grant_revoked',403)
   const guest=await maybe<GuestSession>(env,'guest-session',row.payload.guest.session),identity=await guestIdentityForSession(env,r,guest??undefined);insist(identity,'guest_pin_required',403)
   const admission=row.payload.guest.admission?await maybe(env,'member-link-session',row.payload.guest.admission):null
   s=(await guestAuthorityForIdentity(env,r,identity,admission)).s
