@@ -37,6 +37,18 @@ function scannedPdf(pages){
  parts.push(Buffer.from(`xref\n0 ${objects.length+1}\n0000000000 65535 f \n${offsets.map(n=>String(n).padStart(10,'0')+' 00000 n \n').join('')}trailer\n<< /Size ${objects.length+1} /Root 1 0 R >>\nstartxref\n${at}\n%%EOF\n`));
  return Buffer.concat(parts);
 }
+// A phone can store sideways pixels and record the display rotation in EXIF.
+function phoneReceipt(bytes){
+ const {width,height,data}=jpegJs.decode(bytes,{useTArray:true}),pixels=Buffer.alloc(data.length);
+ for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+  const from=(y*width+x)*4,to=((width-1-x)*height+y)*4;
+  pixels.set(data.subarray(from,from+4),to);
+ }
+ const rotated=Buffer.from(jpegJs.encode({width:height,height:width,data:pixels},90).data);
+ // APP1 with one big-endian TIFF directory entry for orientation 6 (90° clockwise).
+ const exif=Buffer.from('ffe100224578696600004d4d002a00000008000101120003000000010006000000000000','hex');
+ return Buffer.concat([rotated.subarray(0,2),exif,rotated.subarray(2)]);
+}
 const people={},mgr={principal:'ana@example.test',role:'manager'};
 async function staff(instance=h,sessions=people){
  assert.equal((await instance.raw('/auth/bootstrap',null,{token:instance.vars.SETUP_TOKEN,displayName:'Owner'})).status,303);sessions.owner=await instance.signIn(instance.vars.OWNER_EMAIL);
@@ -218,7 +230,7 @@ await check('SEARCH-001 local English and Spanish scans with current access',asy
   invoice.addPage([sheet.width,sheet.height]).drawImage(sheet,{x:0,y:0,width:sheet.width,height:sheet.height});
   const originals=[
    {name:'Invoice.pdf',bytes:await invoice.save(),source:'scan',code:'en',language:'English',phrase:'Replacement spindle bearings'},
-   {name:'Receipt.jpg',bytes:await readFile('tests/chest/ocr-receipt.jpg'),source:'photo',code:'es',language:'Spanish',phrase:'Lápices de madera'},
+   {name:'Receipt.jpg',bytes:phoneReceipt(await readFile('tests/chest/ocr-receipt.jpg')),source:'photo',code:'es',language:'Spanish',phrase:'Lápices de madera'},
   ];
   const query=phrase=>`q=${encodeURIComponent(phrase.toUpperCase())}`;
   const searchAs=(who,phrase)=>scans.api(`/search?${query(phrase)}`,who);
@@ -230,11 +242,20 @@ await check('SEARCH-001 local English and Spanish scans with current access',asy
    assert.equal(item.payload.versions[0].text,'','admission found no searchable text');
    const {version,reading}=await settled(`/items/${item.id}/reading`,owner,scans);
    assert.equal(version,item.payload.current);
+   original.version=version;
    assert.equal(reading.state,'done',reading.pages[0]?.problem??reading.problem);
    assert.match(reading.parser,/^tesseract\.js-core@/);
    assert.equal(reading.method,'read by local OCR');
    assert.deepEqual(reading.pages.map(p=>[p.n,p.source,p.language]),[[1,source,code]]);
    assert.ok(reading.pages[0].confidence>0&&reading.pages[0].confidence<=1);
+   if(source==='photo'){
+    const image=await scans.raw(`/api/chest/items/${item.id}/pages/${version}/1`,ben);
+    assert.equal(image.status,200);
+    const {width,height}=jpegJs.decode(Buffer.from(await image.arrayBuffer()));
+    assert.deepEqual([width,height],[980,960],'the reading copy follows the phone orientation');
+    const originalBytes=await scans.raw(`/api/chest/items/${item.id}/bytes/${version}?download=true`,ben);
+    assert.deepEqual(Buffer.from(await originalBytes.arrayBuffer()),bytes);
+   }
    const html=await (await scans.raw(`/app/items/${item.id}`,ben)).text();
    assert.match(html,/aria-label="Text inside"/);
    assert.match(html,new RegExp(`Page 1 · ${source} · \\d+ characters · ${language} · \\d+% sure`));
@@ -247,7 +268,7 @@ await check('SEARCH-001 local English and Spanish scans with current access',asy
    assert.equal((await searchAs(dee,phrase)).count,0);
   }
   await scans.api(`/groups/${group.id}/members`,owner,{action:'remove',email:'ben@example.test'});
-  for(const {id,name,phrase} of originals){
+  for(const {id,name,phrase,version} of originals){
    const revoked=await searchAs(ben,phrase);
    assert.equal(revoked.count,0);
    assert.deepEqual(revoked.results,[]);
@@ -257,7 +278,14 @@ await check('SEARCH-001 local English and Spanish scans with current access',asy
    assert.match(html,/No accessible file matches/);
    assert.ok(!html.includes(name)&&!html.includes('ft-snippet'));
    await scans.api(`/items/${id}/reading`,ben,undefined,403);
+   assert.equal((await scans.raw(`/api/chest/items/${id}/pages/${version}/1`,ben)).status,403);
    assert.ok((await searchAs(owner,phrase)).results[0].snippet.includes(phrase));
+  }
+  await scans.stop();await scans.start();
+  for(const {id,phrase,version} of originals){
+   assert.equal((await searchAs(ben,phrase)).count,0);
+   assert.equal((await searchAs(owner,phrase)).results[0].matchedVersion,version);
+   assert.equal((await scans.api(`/items/${id}/reading`,owner)).reading.method,'read by local OCR');
   }
  } finally { await scans.close(); }
 });

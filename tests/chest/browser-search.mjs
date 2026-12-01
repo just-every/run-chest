@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
-import {mkdir} from 'node:fs/promises';
+import {mkdir,readFile} from 'node:fs/promises';
 import {chromium} from '@playwright/test';
 import {harness} from './harness.mjs';
 import {rtf,rtfPhrase,privateRtf,symbolRtf,symbolPhrase} from './rtf-fixtures.mjs';
 import {tooltips} from './tooltip-proof.mjs';
 import {pdf} from './fixtures.mjs';
-const h=await harness({now:'2026-10-27T02:00:00.000Z'}),b64=x=>Buffer.from(x).toString('base64');let browser;
+const h=await harness({now:'2026-10-27T02:00:00.000Z',bindings:{CHEST_LOCAL_OCR:'true'}}),b64=x=>Buffer.from(x).toString('base64');let browser;
 try{
  await mkdir('test-results',{recursive:true});await h.raw('/auth/bootstrap',null,{token:h.vars.SETUP_TOKEN,displayName:'Alex Morgan'});const cookie=await h.signIn(h.vars.OWNER_EMAIL);await h.fetch('/setup',{method:'POST',headers:{cookie,origin:h.origin,'content-type':'application/x-www-form-urlencoded'},body:'confirm=yes'});
  const space=await h.api('/spaces',cookie,{name:'Harbor operations'}),folder=await h.api('/items',cookie,{space:space.id,type:'folder',name:'Supplier agreements'});
@@ -13,11 +13,13 @@ try{
 
  await h.api('/people',cookie,{action:'invite',email:'reader@example.test',name:'Reader'});const reader=await h.signIn('reader@example.test',true);await h.api(`/spaces/${space.id}/members`,cookie,{members:[{principal:h.vars.OWNER_EMAIL,role:'manager'},{principal:'reader@example.test',role:'viewer'}]});
  const rich=await h.api('/items',cookie,{parent:folder.id,name:'Rich original.bin',base64:b64(rtf())});
- const settle=async id=>{for(let i=0;i<80;i++){const r=await h.api(`/items/${id}/reading?work=1`,cookie);if(!['queued','reading'].includes(r.reading?.state))return r.reading;await new Promise(r=>setTimeout(r,100))}assert.fail('RTF extraction did not finish')};await settle(rich.id);
+ const settle=async id=>{for(let i=0;i<80;i++){const r=await h.api(`/items/${id}/reading?work=1`,cookie);if(!['queued','reading'].includes(r.reading?.state))return r.reading;await new Promise(r=>setTimeout(r,100))}assert.fail('File extraction did not finish')};await settle(rich.id);
  const displayed=await h.api('/items',cookie,{parent:folder.id,name:'Displayed RTF.bin',base64:b64(privateRtf)});await settle(displayed.id);
  const symbol=await h.api('/items',cookie,{parent:folder.id,name:'Symbol RTF.bin',base64:b64(symbolRtf)});await settle(symbol.id);
  const broken=await h.api('/items',cookie,{parent:folder.id,name:'Broken RTF.rtf',base64:b64(String.raw`{\rtf1 incomplete`)});await settle(broken.id);
  const bounded=await h.api('/items',cookie,{parent:folder.id,name:'Bounded RTF.rtf',base64:b64(String.raw`{\rtf1 `+'x'.repeat(900_001)+'}')});await settle(bounded.id);
+ const receipt=await h.api('/items',cookie,{parent:folder.id,name:'Receipt.jpg',base64:b64(await readFile('tests/chest/ocr-receipt.jpg'))});
+ const ocr=await settle(receipt.id);assert.equal(ocr.state,'done',ocr.pages[0]?.problem);
  browser=await chromium.launch({headless:true,...(process.env.CHEST_CHROMIUM_PATH?{executablePath:process.env.CHEST_CHROMIUM_PATH}:{}),args:['--no-sandbox','--use-mock-keychain','--password-store=basic']});
  for(const width of [1440,390]){
   const context=await browser.newContext({viewport:{width,height:1000},ignoreHTTPSErrors:true});await context.addCookies(cookie.split('; ').map(c=>{const i=c.indexOf('=');return {name:c.slice(0,i),value:c.slice(i+1),url:h.origin}}));const p=await context.newPage();
@@ -44,6 +46,16 @@ try{
   if(width===1440){await h.api(`/items/${rich.id}/versions`,cookie,{base64:b64(rtf('Jade river current revision'))});await settle(rich.id)}
   await p.getByRole('main').getByRole('searchbox').fill(rtfPhrase);await p.getByLabel('Version',{exact:false}).selectOption('any');await p.getByRole('button',{name:'Apply filters',exact:true}).click();await p.getByText('Earlier version 1',{exact:false}).waitFor();await snap('rtf-retained');
   for(const [item,label,visible] of [[rich,'rtf-reading','text of the RTF document'],[broken,'rtf-failed','At byte'],[bounded,'rtf-truncated','Partially indexed: the first 900,000 characters']]){await p.goto(h.origin+`/app/items/${item.id}`);await p.getByText(visible,{exact:false}).waitFor();if(item===rich)await tooltips(p,width,'rtf-reading');await snap(label)}
+  await p.goto(h.origin+'/app/files/search');
+  await p.getByRole('main').getByRole('searchbox').fill('LÁPICES DE MADERA');
+  await p.getByRole('button',{name:'Apply filters',exact:true}).click();
+  await p.locator('.ft-snippet').filter({hasText:'Lápices de madera'}).waitFor();
+  await p.getByRole('main').getByRole('link',{name:'Receipt.jpg',exact:true}).click();
+  const textInside=p.getByRole('region',{name:'Text inside'});
+  await textInside.getByText(/Page 1 · photo · \d+ characters · Spanish · \d+% sure/).waitFor();
+  await textInside.getByText('Read the text',{exact:true}).click();
+  await textInside.getByText(/Lápices de madera/).waitFor();
+  await snap('ocr-provenance');
   await context.close();
  }
 
