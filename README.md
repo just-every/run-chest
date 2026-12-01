@@ -61,10 +61,11 @@ owner moves Library records to trash or restores them; trash retains all
 originals and history. Library originals are limited to 8 MB.
 
 PDF and raster previews use browser viewers. UTF-8 text is served as sandboxed
-plain text. Other formats, including Office files, download; there is no
-in-browser editor and no desktop or phone sync app yet (**Sync devices** says
-so and points to browser and phone uploads). HTML and SVG never render as
-active content.
+plain text. In [Files](docs/files.md), staff with download access can play and
+seek through H.264 MP4 and MP3 files in compatible browsers. See
+[Office files](docs/office.md) for document, spreadsheet and presentation
+previews. **Sync devices** points to browser and phone uploads while desktop
+and phone sync apps are pending. HTML and SVG are served as sandboxed plain text.
 
 ## Move-in and recovery
 

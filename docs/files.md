@@ -30,6 +30,13 @@ up. Large files go up in parts, up to 4 GB per file:
 
 A file's page takes a new version the same way.
 
+## Play a video or audio file
+
+Open an H.264 MP4 or MP3 from **Files** to play it and move to any point
+using the browser's playback controls. The player opens the current version
+and requires download access. If the browser cannot play the file, use
+**Download** to open the original in another player.
+
 ## Find a file
 
 The search field on **Files** and on every space looks through file names and

@@ -70,7 +70,7 @@ function mediaPanel(d: any, v: any) {
  if (v?.preview !== 'video' && v?.preview !== 'audio') return ''
  const tag = v.preview, title = tag === 'video' ? 'Video preview' : 'Audio preview'
  const src = `/api/chest/items/${esc(v.sourceItem || d.id)}/bytes/${esc(v.id)}`
- return `<section class="card media-preview"><h2 class="section-title">${title}</h2><${tag} controls preload="metadata"${tag === 'video' ? ' playsinline' : ''} aria-label="${title} of ${esc(d.item.name)}" src="${src}"></${tag}></section>`
+ return `<section class="card media-preview"><h2 class="section-title">${title}</h2><${tag} controls preload="metadata"${tag === 'video' ? ' playsinline' : ''} aria-label="${title} of ${esc(d.item.name)}" src="${src}"></${tag}><p role="status" data-media-error hidden></p></section>`
 }
 function version(v: any, d: any, returnTo: string, named: (email: string) => string) {
  const current = v.id === d.item.current, base = `/api/chest/items/${v.sourceItem || d.id}/bytes/${v.id}`

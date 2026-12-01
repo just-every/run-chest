@@ -717,8 +717,8 @@ Core · target · **partial** · Rules D-1
 3. Revoking access while a preview is open denies fresh pages and ranges.
 4. Corrupt and malicious files and a renderer outage show the exact failure, and the original stays downloadable to an authorized user.
 
-**Evidence.** `tests/chest/office.mjs`; `tests/chest/browser-preview.mjs` through `tests/chest/browser-files.mjs` (H.264 MP4 and MP3 playback and midpoint seek at desktop and phone widths, with fresh ranges refused after download revocation); `tests/chest/archive-preview.mjs`; `docs/office.md`
-**Gap.** DOCX, XLSX and PPTX previews, bounded ZIP directory listings and seekable H.264 MP4 and MP3 file previews exist; advanced Office layouts, themes and charts, Google formats, iWork, EML/MSG, the rest of the image, audio and video matrix, transcoding, full-matrix page and thumbnail checks and processor-outage acceptance remain.
+**Evidence.** `tests/chest/office.mjs`; `tests/chest/browser-preview.mjs` through `tests/chest/browser-files.mjs` (H.264 MP4 and MP3 playback and midpoint seek at desktop and phone widths, fresh ranges refused after download revocation and restart, and a damaged MP4 still downloadable); `tests/chest/archive-preview.mjs`; `docs/office.md`
+**Gap.** DOCX, XLSX and PPTX previews, bounded ZIP directory listings and seekable H.264 MP4 and MP3 file previews exist; advanced Office layouts, themes and charts, Google formats, iWork, EML/MSG, the rest of the image, audio and video matrix, transcoding, full-matrix page, thumbnail and corrupt-file checks and processor-outage acceptance remain.
 
 #### PREVIEW-002 — Previews for creative and CAD formats
 

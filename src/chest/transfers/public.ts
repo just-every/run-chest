@@ -1,4 +1,5 @@
 import { meterOriginal } from '../administration/egress'
+import { byteRange } from '../blobs'
 import { assertContent } from '../content-security/scan'
 import { activity } from '../content-security/activity'
 import type { Bindings } from '../../auth.server'
@@ -16,13 +17,6 @@ async function ticket(env:Bindings,request:Request,pkg:string,actor:string) {
  const token=(request.headers.get('cookie')??'').split(/;\s*/).find(c=>c.startsWith('chest_delivery='))?.slice(15)??''
  const [row]=await where<Ticket>(env,'transfer-session','$.tokenHash',await tokenHash(token))
  return row?.payload.transfer===pkg&&row.payload.actor===actor?row:null
-}
-function rangeOf(header:string|null,size:number):[number,number]|null {
- if(!header)return [0,size-1]
- const m=/^bytes=(\d*)-(\d*)$/.exec(header);if(!m||!m[1]&&!m[2])return null
- if(!m[1]){const n=Number(m[2]);return Number.isSafeInteger(n)&&n>0?[Math.max(0,size-n),size-1]:null}
- const start=Number(m[1]),end=m[2]?Math.min(size-1,Number(m[2])):size-1
- return Number.isSafeInteger(start)&&Number.isSafeInteger(end)&&start>=0&&start<size&&end>=start?[start,end]:null
 }
 async function open(env:Bindings,request:Request,r:Resolved,pkg:any,base:string,actor:string) {
  const active=await ticket(env,request,pkg.id,actor),files=await reachable(env,r)
@@ -62,7 +56,7 @@ async function bytes(env:Bindings,request:Request,r:Resolved,pkg:any,actor:strin
  const session=await ticket(env,request,pkg.id,actor);insist(session,'download_session_required',403)
  const file=await fileThrough(env,r,key);insist(file,'download_refused',403)
  const v=publicVersion(file.row,r.link.payload);insist(v,'version_not_found',404)
- const rangeHeader=request.headers.get('range'),range=rangeOf(rangeHeader,v.size)
+ const rangeHeader=request.headers.get('range'),range=byteRange(rangeHeader,v.size)
  if(!range)return new Response(null,{status:416,headers:{'content-range':`bytes */${v.size}`,'cache-control':'no-store'}})
  const etag=`"${v.checksum}"`;if(request.headers.has('if-range')&&request.headers.get('if-range')!==etag)return new Response(null,{status:412,headers:{etag}})
  await assertContent(env,v.checksum)
