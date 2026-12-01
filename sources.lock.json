@@ -6081,7 +6081,7 @@
       "executable": false
     },
     "tests/chest/browser-files.mjs": {
-      "sha256": "0f28dfc360be10d68405df7e5a07f78bf7cd6fac33fbdf7d35881e4011b232e3",
+      "sha256": "d7245b270262e2270c06ffe0abaca502240284890b938cce9cfa94300dd5224b",
       "executable": false
     },
     "tests/chest/browser-flow.mjs": {
@@ -6133,7 +6133,7 @@
       "executable": false
     },
     "tests/chest/browser-scan-fields.mjs": {
-      "sha256": "6cf6fb41c8f1210049bed6d10a37b3bb63eecb3957172d0ff22bed166040f3ba",
+      "sha256": "2f2c7ae3e877ff0e3255ab43aca8c673d1f47b813aab007480b239ed15045ceb",
       "executable": false
     },
     "tests/chest/browser-search.mjs": {
