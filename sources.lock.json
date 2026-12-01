@@ -6157,7 +6157,7 @@
       "executable": false
     },
     "tests/chest/browser-sync-repair.mjs": {
-      "sha256": "93fa64aaaef75a30d430c292384ee7680425e282b3379a5aeb5c45ee817396eb",
+      "sha256": "8a30a64ac706e9e2add108d005b046e6a0f294706e0e93dc65cc7795aa0d7132",
       "executable": false
     },
     "tests/chest/browser-transfers.mjs": {

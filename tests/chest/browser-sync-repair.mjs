@@ -82,6 +82,9 @@ try {
   const before=await item(budgetId),remoteVersion=before.item.current;
   const offlineVersion=(await item(budget.conflictItem)).versions[0].id;
   assert.equal(hash(await readFile(join(root,'Budget.txt'))),hash(offlineBudget));
+  const deviceCurrent=await h.fetch(`/api/chest/sync/items/${budgetId}/content`,{headers:{authorization:`Bearer ${enrolled.token}`}});
+  assert.equal(deviceCurrent.status,200);
+  assert.equal(hash(Buffer.from(await deviceCurrent.arrayBuffer())),hash(remoteBudget));
   assert.equal(await originalHash(budgetId,remoteVersion),hash(remoteBudget));
   assert.equal(await originalHash(budget.conflictItem,offlineVersion),hash(offlineBudget));
   const pick=async(name,side)=>{
