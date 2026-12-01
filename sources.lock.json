@@ -6197,7 +6197,7 @@
       "executable": false
     },
     "tests/chest/collabora-setup-flow.mjs": {
-      "sha256": "f99fe4d7c35138a0fb1386a193a9bde7890e07c85b1208f25b83bbecf064c38b",
+      "sha256": "dd43477e454f57c1f0f4352308eab52c3d080c6df963e1076cfcf21d3dcd21da",
       "executable": false
     },
     "tests/chest/collection.mjs": {

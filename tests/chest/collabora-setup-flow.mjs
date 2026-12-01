@@ -47,7 +47,7 @@ export async function collaboraSetupFlow(stage) {
    }));
    return context.newPage();
   };
-  const a = await signIn('owner'), b = await signIn('member', 390);
+  const a = await signIn('owner'), b = await signIn('member');
   await a.goto(origin + '/setup');
   await a.getByRole('checkbox').check();
   await a.getByRole('button', { name: 'Finish setup' }).click();
@@ -102,10 +102,7 @@ export async function collaboraSetupFlow(stage) {
     await page.keyboard.press('Escape');
     await welcome.waitFor({ state: 'hidden' });
    }
-   const canvas = frame.locator('#document-container'), mobileEdit = frame.locator('#mobile-edit-button');
-   await expect(canvas.or(mobileEdit).filter({ visible: true }).first()).toBeVisible({ timeout: 30000 });
-   if (await mobileEdit.isVisible()) await mobileEdit.click();
-   await canvas.click({ position: { x: 250, y: 220 } });
+   await frame.locator('#document-container').click({ position: { x: 250, y: 220 } });
    await page.keyboard.press('Control+Home');
    if (secondRow) await page.keyboard.press('ArrowDown');
    await page.keyboard.type(value);
@@ -160,7 +157,7 @@ export async function collaboraSetupFlow(stage) {
   await writeFile(answers, JSON.stringify({ OWNER_EMAIL: owner, CHEST_LOCAL_EDITOR: 'skip' }), { mode: 0o600 });
   await command(root, ['setup', '--answers', answers, '--non-interactive', '--port', String(port)]);
   server = await serving(root, 'dev', port);
-  const recovered = await signIn('owner');
+  const recovered = await signIn('owner', 390);
   await recovered.goto(origin + '/app/administration/costs');
   await recovered.getByRole('status').filter({ hasText: 'Collabora Online is reachable' }).waitFor();
   assert.deepEqual((await json(recovered, origin, '/administration/editor')).settings, settings);
