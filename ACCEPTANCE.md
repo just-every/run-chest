@@ -743,11 +743,11 @@ Core · target · **partial** · From SEARCH-001, CHEST-21 · Rules D-1, D-2
 1. A fixture per listed format with a distinctive phrase (a scanned English invoice, a scanned Spanish receipt, a spreadsheet, a Google document, an MSG with a DOCX attachment) is found, and an encrypted PDF shows as unread.
 2. A word only inside an uploaded PDF and inside a PDF from a file request finds both.
 3. A member outside a space finds nothing inside its files, and the owner's same search finds them.
-4. OCR provenance shows the version, language and confidence.
+4. On a fresh local install with no AI account, an English invoice PDF and a Spanish receipt photo are searchable by text visible only in their images. **Text inside** shows page, language and confidence for the uploaded version.
 5. A group revoked before the index refreshes leaks no snippet, count or autocomplete through the UI or API.
 
 **Evidence.** `tests/chest/reading.mjs`; `tests/chest/files.mjs`; `tests/chest/search.mjs`; `tests/chest/browser-search.mjs`; `tests/chest/scan-fields.mjs`
-**Gap.** Legacy Office, iWork, Google export and EML/MSG extraction are missing, and native RTF displayed text is delivered; all other non-RTF matrix acceptance remains unproved, and OCR is unavailable on RER Managed until an egress relay exists.
+**Gap.** Local OCR is proved for an English image-only PDF and Spanish JPEG, including page provenance and immediate group revocation of hits and snippets. Native RTF displayed text is delivered. Legacy Office, iWork, Google export and EML/MSG extraction are missing, the full format and language matrix remains unproved, and OCR is unavailable on RER Managed until an egress relay exists.
 
 #### SEARCH-003 — Search filters
 

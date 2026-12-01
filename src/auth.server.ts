@@ -35,6 +35,7 @@ export interface Bindings {
  DB: D1Database
  AUTH_ORIGIN: string
  AUTH_LOCAL?: string
+ CHEST_LOCAL_OCR?: string
  RER_DEV_ORIGIN?: string
  /** Local runtimes only: the checkout's key gate and dev identity switch. Deploy refuses both. */
  RER_DEV_KEY?: string

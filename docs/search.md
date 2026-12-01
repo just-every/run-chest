@@ -25,9 +25,9 @@ no explicit dates are given. Results return `matchedVersion`, `versionLabel`,
 
 File categories use detected content. PDF signatures still identify PDFs renamed
 as text files; Office packages are categorized after their text is read. Unknown
-binary formats stay Other. OCR requires the installation's reader key; unread
-content and unsupported formats are described on each file page. The complete
-format and native-app targets remain partial in the contract.
+binary formats stay Other. Local OCR makes English and Spanish scans searchable
+without a reader key. The file page describes any unread content or unsupported
+format. The complete format and native-app targets remain partial in the contract.
 
 ## Confirm values read from scans
 

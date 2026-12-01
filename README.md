@@ -47,8 +47,8 @@ file requests that let anyone upload into a folder. **Links** lists what is
 shared too widely, with **Make private**.
 
 **Search and reading.** Search covers file names and the words inside PDFs and
-Word, Excel, PowerPoint and OpenDocument files, read in the Worker, and scans
-and photos, read by an AI model with the owner's own key. Every result follows
+Word, Excel, PowerPoint and OpenDocument files. A local install also reads
+English and Spanish scans and photos with bundled OCR. Every result follows
 current access.
 
 **The Library.** For records that need sign-off: create a collection and a

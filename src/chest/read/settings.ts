@@ -10,10 +10,8 @@ import { SAMPLE_PNG, SAMPLE_TEXT } from './sample'
 import { requeue } from './jobs'
 import { askPolicy } from './ask-policy'
 import { scanPolicy } from './scan-policy'
-// Reading scans uses the installation's own AI model key. The owner enters it on People & settings; it is sealed at
-// rest and never sent back to a browser. PDF text layers are read without any key. RER Managed hosting has no
-// outbound connection for seed integrations yet, so there the card says so in one plain line. The key lives in its
-// own table, which archives exclude like other credentials.
+// The owner enters the AI model key on People & settings. It is sealed at rest, never sent back to a
+// browser and excluded from archives. The bundled OCR reader for local installs needs no key.
 const PURPOSE = 'ai-reader-key'
 export type ReaderSetting = { provider: Provider; endpoint: string; model: string; workspace: string; keySealed: string; keyHint: string; updatedBy: string; updatedAt: string }
 const saved = async (env: Bindings): Promise<ReaderSetting | null> => { const r: any = await env.DB.prepare('SELECT * FROM chest_reader WHERE id=1').first(); return r ? { provider: r.provider, endpoint: r.endpoint, model: r.model, workspace: r.workspace, keySealed: r.key_sealed, keyHint: r.key_hint, updatedBy: r.updated_by, updatedAt: r.updated_at } : null }
@@ -24,11 +22,12 @@ async function asOwner(env: Bindings, s: Session, statement: D1PreparedStatement
 }
 export const MANAGED_LINE = 'Not available yet on RER Managed hosting: it has no outbound connection for AI providers. PDF text is still read; scans and photos are read on a self-hosted install.'
 export const managed = (env: Bindings) => String(env.MAIL_PROVIDER) === 'rer'
+export const localOcr = (env: Bindings) => env.AUTH_LOCAL === 'true' || env.CHEST_LOCAL_OCR === 'true'
 export type ReaderState = { config: ReaderConfig } | { unavailable: string } | { missing: string }
 export async function readerState(env: Bindings): Promise<ReaderState> {
  if (managed(env)) return { unavailable: MANAGED_LINE }
  const row = await saved(env)
- if (!row) return { missing: 'Scans and photos need an AI model key. The owner adds one under Reading scans on People & settings.' }
+ if (!row) return { missing: localOcr(env) ? 'Field proposals need an AI model key. The owner adds one under Reading scans on People & settings.' : 'Scans and photos need an AI model key. The owner adds one under Reading scans on People & settings.' }
  const key = await unseal(env.SESSION_SECRET, PURPOSE, row.keySealed)
  if (!key) return { missing: 'The saved AI key cannot be opened on this installation; the owner adds it again under Reading scans.' }
  const { provider, endpoint, model, workspace } = row
@@ -36,7 +35,7 @@ export async function readerState(env: Bindings): Promise<ReaderState> {
 }
 export async function readerView(env: Bindings) {
  const row = await saved(env), state = await readerState(env)
- return { saved: row ? (({ keySealed, ...rest }) => rest)(row) : null, unavailable: 'unavailable' in state ? state.unavailable : null, missing: 'missing' in state ? state.missing : null, defaults: DEFAULTS, askPolicy: (await askPolicy(env))?.payload ?? null, scanPolicy: (await scanPolicy(env))?.payload ?? null }
+ return { saved: row ? (({ keySealed, ...rest }) => rest)(row) : null, unavailable: 'unavailable' in state ? state.unavailable : null, missing: 'missing' in state ? state.missing : null, localOcr: localOcr(env), defaults: DEFAULTS, askPolicy: (await askPolicy(env))?.payload ?? null, scanPolicy: (await scanPolicy(env))?.payload ?? null }
 }
 const optional = (v: unknown, name: string, max: number) => { if (v === undefined || v === null || v === '') return ''; insist(typeof v === 'string' && v.length <= max && !/[\x00-\x1f]/.test(v), `invalid_${name}`); return v.trim() }
 export async function saveReader(env: Bindings, s: Session, input: any) {

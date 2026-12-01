@@ -1,5 +1,5 @@
 import * as UTIF from 'utif2'
-import { dimensions, fit, type Raster } from './raster'
+import { dimensions, fit, orientRgba, type Raster } from './raster'
 
 export class TiffProblem extends Error {}
 type Tags = Record<string, number[]>
@@ -103,14 +103,7 @@ export async function tiff(bytes: Uint8Array, page: number): Promise<Raster> {
    rgba[i + 3] = 255
   }
   const small = fit({ width, height, channels: 4, data: rgba }), orientation = first(274, 1)
-  if (orientation === 1) return small
   if (orientation < 1 || orientation > 8) throw bad()
-  const rotated = new Uint8Array(small.data.length), w = small.width, h = small.height, swap = orientation >= 5
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-   const xx = [2, 3, 7, 8].includes(orientation) ? w - 1 - x : x, yy = [3, 4, 6, 7].includes(orientation) ? h - 1 - y : y
-   const dest = swap ? (xx * h + yy) * 4 : (yy * w + xx) * 4
-   rotated.set(small.data.subarray((y * w + x) * 4, (y * w + x) * 4 + 4), dest)
-  }
-  return { width: swap ? h : w, height: swap ? w : h, channels: 4, data: rotated }
+  return orientRgba(small, orientation)
  } catch (e) { throw e instanceof TiffProblem ? e : bad() }
 }
