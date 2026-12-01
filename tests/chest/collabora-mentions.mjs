@@ -36,14 +36,8 @@ export async function collaboraMentionJourney(h, owner, browser, stage) {
    await page.getByText('Editor connected. Restores are checked automatically.').waitFor({timeout:60000});
    const frame = page.frameLocator('iframe[name=chest-collabora]');
    const welcome = frame.locator('.iframe-welcome-wrap');
-   if (await welcome.isVisible()) {
-    await page.keyboard.press('Escape');
-    if (await welcome.isVisible()) {
-     const box = await frame.locator('.iframe-welcome-content').boundingBox();
-     assert.ok(box); await page.mouse.click(box.x + box.width - 28, box.y + 26);
-    }
-    await welcome.waitFor({state:'hidden'});
-   }
+   // CODE can show its welcome slide after reporting that the document loaded.
+   await page.addLocatorHandler(welcome, () => frame.frameLocator('iframe[name=iframe-welcome-form]').locator('#welcome-close').click());
    const mobileEdit = frame.locator('#mobile-edit-button');
    if (await mobileEdit.isVisible()) await mobileEdit.click();
    const mobile = width === 390;

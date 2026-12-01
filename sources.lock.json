@@ -6185,7 +6185,7 @@
       "executable": false
     },
     "tests/chest/collabora-mentions.mjs": {
-      "sha256": "98a0159cfbc5621ec6cc1ba256f41b184d6882352427385bef4965c01412f0a0",
+      "sha256": "dd057c1dc58e278cc15c84f73b3adeb09cf6a77e9a45436c9dc00b0a957fe807",
       "executable": false
     },
     "tests/chest/collection.mjs": {
