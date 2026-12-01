@@ -1097,7 +1097,7 @@ The CHEST-10 reviewer duty combines with any role from commenter up and adds no 
 1. A burst of high-entropy rewrites through the API pauses the token before any current version changes, and the alert names it.
 2. A legitimate edit from another source continues while paused.
 3. The one-action restore returns each file to its pre-incident SHA-256, with suspect versions kept as quarantined history.
-4. A mass rename to a new extension is detected.
+4. A burst of file renames to new extensions through sync holds the triggering rename before publication, and a scoped security admin sees the affected files and paused device.
 5. A deliberate false positive is released and uploads resume with no loss.
 
 #### SECURITY-005 — Client-side ransomware protection
@@ -2402,7 +2402,7 @@ ADMIN-006 runtime source is judged from commit 9d951ccdecac60aea1be5f560119bf2cd
 | `SECURITY-001` | Encryption and secret custody | target | partial | `tests/chest/reading.mjs`; `tests/chest/files.mjs`; `tests/chest/upgrade.mjs`; `tests/chest/restore.mjs` | Transport and owner-storage encryption proof, installation-wide rotation and recovery, runtime-log canaries and the stale-grant race across every mutation door remain, and so does device-cache encryption on desktop and mobile (SYNC-008, MOBILE-002). |
 | `SECURITY-002` | Malware scanning and classification | target | done | `tests/chest/content-security-flow.mjs`; `tests/chest/integrations.mjs`; `tests/chest/wopi-flow.mjs`; `docs/content-security.md` |  |
 | `SECURITY-004` | Mass-activity alerts | target | done | `tests/chest/content-security-flow.mjs` |  |
-| `SECURITY-003` | Server-side ransomware protection | target | partial | `tests/chest/browser-upload-protection.mjs`; `docs/upload-protection.md` | Mass rename detection, complete ordinary-version quarantine history and large-original release remain. |
+| `SECURITY-003` | Server-side ransomware protection | target | partial | `tests/chest/browser-upload-protection.mjs`; `tests/chest/rename-protection-flow.mjs`; `docs/upload-protection.md` | Complete ordinary-version quarantine history and large-original release remain. |
 | `SECURITY-005` | Client-side ransomware protection | target | missing |  | No native client exists. |
 | `GOVERN-001` | Retention, legal hold and discovery providers | target | missing |  | No delivered workflow (R-22). |
 | `AUDIT-001` | Complete, durable action history | target | done | `tests/chest/audit.mjs`; `tests/chest/browser-audit.mjs` |  |

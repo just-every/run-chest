@@ -1,5 +1,26 @@
 import { card, esc, form, hidden, stamp, bytes } from '../ui-shared'
-export function protectionPage(rows:any[]){
+
+function changeView(c:any) {
+ const label = c.item ? `<a class="link" href="/app/items/${esc(c.item)}">${esc(c.name)}</a>` : esc(c.name)
+ const description = c.kind === 'rename' && c.before ? `${esc(c.before)} → ${label}` : label
+ const size = c.kind === 'rename' ? '' : ` · ${bytes(c.size)}`
+ const state = c.state === 'observed' ? 'Renamed before the pause' : esc(c.state)
+ return `<li><strong>${description}</strong>${size} · ${state}<p>${esc(c.reasons.join('; '))}</p>${c.checksum?`<p>SHA-256 <code>${esc(c.checksum)}</code></p>`:''}${c.outcome?`<p>${esc(c.outcome)}</p>`:''}</li>`
+}
+
+export function protectionPage(rows:any[]) {
  const back='/app/upload-protection'
- return `<div class="page-head"><h1>Upload protection</h1><p class="lede">Suspect browser and API originals are held before replacing a current version. Each session or device pauses independently.</p></div><p><a class="link" href="/app/files">Back to Files</a></p><p class="quiet">Detection checks for content that suddenly looks scrambled, a file that no longer looks like its type, or a ransom-note filename. It is a warning to review, not a malware verdict. Signed clients and mass-rename detection are not available yet.</p>${rows.length?rows.map(r=>card(r.paused?'Uploads paused':'Upload source resumed',`<p>${esc(r.actor)} · ${r.device?'device '+esc(r.device):'browser session'} · first detected ${stamp(r.detectedAt)}</p><p class="quiet">Other sessions and devices remain independent. Held originals are retained privately; no preview or download link exposes their bytes.</p><ul class="events">${r.changes.map((c:any)=>`<li><strong>${c.item?`<a class="link" href="/app/items/${esc(c.item)}">${esc(c.name)}</a>`:esc(c.name)}</strong> · ${bytes(c.size)} · ${esc(c.state)}<p>${esc(c.reasons.join('; '))}</p>${c.checksum?`<p>SHA-256 <code>${esc(c.checksum)}</code></p>`:''}${c.outcome?`<p>${esc(c.outcome)}</p>`:''}</li>`).join('')}</ul>${r.paused?`<p>Keep originals leaves every current version unchanged. Release publishes held replacements only when the reviewed source is still current and you can still edit it. Resume is a separate action after every held change is resolved.</p>${r.changes.some((c:any)=>c.state==='held')?form('/upload-protection/'+r.id,hidden('action','keep'),'Keep originals',back,{buttonClass:'btn btn-outline'})+form('/upload-protection/'+r.id,hidden('action','release'),'Release held replacements',back,{buttonClass:'btn btn-outline'}):form('/upload-protection/'+r.id,hidden('action','resume'),'Resume this upload source',back)}`:`<p>Resumed ${stamp(r.resumedAt)}</p>`}`)).join(''):'<p class="quiet">No suspect uploads detected.</p>'}`
+ const panels = rows.map(r => {
+  const held = r.changes.filter((c:any) => c.state === 'held')
+  const hasRename = held.some((c:any) => c.kind === 'rename')
+  const controls = held.length
+   ? form('/upload-protection/'+r.id,hidden('action','keep'),hasRename?'Discard held changes':'Keep originals',back,{buttonClass:'btn btn-outline'})
+     +form('/upload-protection/'+r.id,hidden('action','release'),hasRename?'Release held changes':'Release held replacements',back,{buttonClass:'btn btn-outline'})
+   : form('/upload-protection/'+r.id,hidden('action','resume'),'Resume this upload source',back)
+  return card(r.paused?'Uploads paused':'Upload source resumed',`
+   <p>${esc(r.actor)} · ${r.device?'device '+esc(r.deviceName??r.device):'browser session'} · first detected ${stamp(r.detectedAt)}</p>
+   <ul class="events">${r.changes.map(changeView).join('')}</ul>
+   ${r.paused?`<p>Release applies held changes when the file still matches the reviewed state and you can still edit it. Resolve held changes before resuming this source.</p>${controls}`:`<p>Resumed ${stamp(r.resumedAt)}</p>`}`)
+ })
+ return `<div class="page-head"><h1>Upload protection</h1><p class="lede">Chest holds suspect uploads and extension changes before publication. Other sessions and devices can keep working.</p></div><p><a class="link" href="/app/files">Back to Files</a></p><p class="quiet">Detection looks for scrambled content, lost file signatures, ransom-note filenames, and bursts of file extension changes.</p>${panels.join('') || '<p class="quiet">No suspect changes detected.</p>'}`
 }
