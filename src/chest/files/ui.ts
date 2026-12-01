@@ -152,7 +152,9 @@ export async function filesPage(env: Bindings, request: Request, s: Session, url
    const filename = d.versions.find(v=>v.id===d.item.current)?.filename
    const configured = d.can.download && filename && extensionOf(filename) && (await editorSettings(env))?.payload.enabled
    const defaultEditor = configured ? await collaboraAvailable(env) ? 'collabora' : 'unavailable' : null
-   const openEditor = defaultEditor === 'collabora' && url.searchParams.get('open') === 'collabora'
+   const navigation = request.headers.get('sec-fetch-site')
+   const openEditor = defaultEditor === 'collabora' && url.searchParams.get('open') === 'collabora' &&
+    navigation !== 'cross-site' && navigation !== 'same-site'
    const officeEdit = url.searchParams.get('edit') === '1' && d.can.download && !defaultEditor ? await readOffice(env, w, parts[2], undefined, true, url.searchParams.get('mode')==='suggest') : null
    const selectedThread = url.searchParams.get('thread')
    if (selectedThread && d.comments.some(c => c.id === selectedThread && c.resolved && c.anchor?.kind === 'pdf')) {

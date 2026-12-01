@@ -43,7 +43,7 @@ for (const host of document.querySelectorAll('[data-collabora]')) {
   }
  });
  async function check() {
-  if (!started || (!loaded && !host.hasAttribute('data-auto-start')) || stopped || checking || pending) return;
+  if (!started || (!loaded && !host.hasAttribute('data-auto-start')) || stopped || checking) return;
   checking = true;
   try {
    const response = await fetch(host.dataset.state, {headers: {authorization: 'Bearer ' + token}, cache: 'no-store'});
@@ -62,7 +62,7 @@ for (const host of document.querySelectorAll('[data-collabora]')) {
     offline = false;
     status.textContent = 'Collabora Online is reachable again. Check the editor before closing any unsaved work.';
    }
-   if (!loaded) return;
+   if (!loaded || pending) return;
    if (state.restore !== notified) {
     notified = state.restore; pending = true;
     status.textContent = 'A version was restored. Collabora is reconciling the change. If it reports unsaved work, keep that work before reopening the editor.';

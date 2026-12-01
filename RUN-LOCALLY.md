@@ -298,12 +298,12 @@ and version history. Staff with access can join the same file in their own
 browser sessions.
 
 Collabora runs separately from Chest. Setup prints its container name. To stop
-the editor, use `docker stop CONTAINER`. A subsequent `rer setup` with the same
-address starts it again, keeping the confirmed editor settings. If you move
-Chest to a different direct address, rerun setup at that address to update the
-editor's WOPI allowlist. **Administration → Costs** shows whether the editor is
-reachable. The file page still offers its retained originals for download
-during an outage.
+the editor, use `docker stop CONTAINER`. After stopping Chest dev or preview,
+`rer setup` at the same address starts Collabora again and keeps the confirmed
+editor settings. If you move Chest to a different direct address, rerun setup
+there to update the editor's WOPI allowlist. Use **Administration → Costs** to
+check reachability or confirm the bundled editor later. The file page still
+offers its retained originals for download during an outage.
 
 ## The front door (opt-in)
 

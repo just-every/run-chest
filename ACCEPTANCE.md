@@ -791,8 +791,8 @@ Core · target · **partial**
 1. `rer install` and `rer setup` deploy the editor, and after the owner confirms it, office files open in it by default.
 2. Stopping the editor service names the outage on the file and in the console, and the original still downloads.
 
-**Evidence.** `services/collabora/compose.yaml`; `tests/chest/collabora-live.mjs`
-**Gap.** Installer and default-provider packaging remain; the live runs use a configured CODE service.
+**Evidence.** `services/collabora/compose.yaml`; `services/collabora/local.yaml`; `tests/chest/collabora-live.mjs`; `tests/chest/collabora-setup-flow.mjs`
+**Gap.** Local setup provisions the pinned CODE service and the owner's confirmation makes it the default for opening and creating Office files. The fresh-checkout journey covers two local spreadsheet editors, a stopped service, and exact retained downloads. Independent subscription lapse and the full format matrix remain unproved.
 
 #### EDIT-005 — Co-authoring sessions
 

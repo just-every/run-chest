@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Local setup can install the pinned Collabora CODE service. After owner confirmation, opening or creating an Office file uses Collabora. Chest reports editor outages on the file and in Administration while keeping retained originals available.
+
 ## 0.2.3 — 2026-11-30
 
 Release carries the site bundle.
