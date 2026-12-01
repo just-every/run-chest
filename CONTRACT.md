@@ -2335,7 +2335,7 @@ ADMIN-006 runtime source is judged from commit 9d951ccdecac60aea1be5f560119bf2cd
 | `SYNC-008` | macOS and Windows clients | target | missing |  | No native client exists. |
 | `SYNC-009` | Supported platforms and managed install | target | missing |  | No client exists. Notarization and Authenticode receipts are R-4; Jamf and Intune runs are R-5. |
 | `SYNC-010` | Windows 10 22H2 | target | missing |  | No client exists. |
-| `SYNC-002` | Offline edits and lossless conflicts | target | partial | `tests/chest/files.mjs` | The server side keeps the remote version current and files the client bytes as a named conflict; the client offline queue, mode switch and private recovery copy do not exist. |
+| `SYNC-002` | Offline edits and lossless conflicts | target | partial | `tests/chest/files.mjs`; `tests/chest/browser-sync-repair.mjs` | The folder companion preserves divergent edits, and its Sync repair picker selects the current copy while retaining both originals. Native pinning, mirror-to-stream switches, delete versus edit and case-only renames remain open. |
 | `SYNC-003` | Sync status and device control | target | partial | `tests/chest/files.mjs` | The device list, last contact, revoke and deactivation exist; client states and wipe do not. |
 | `SYNC-011` | Storage-limit refusals in the client | target | missing |  | No native client exists. |
 | `SYNC-012` | Proxy and bandwidth settings | target | missing |  | No client exists. |

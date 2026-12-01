@@ -30,7 +30,7 @@ export async function admit(env: Bindings, bytes: Uint8Array, filename: string, 
  return { id: v.id, filename: v.filename, checksum: v.checksum, size: v.size, mediaType: v.mediaType, preview: v.preview, text: v.text, parser: v.parser, at: v.at, actor, arrival, name: '', ...extra }
 }
 // A resumable upload passes the version it already admitted, and the operations that close its session in the same batch.
-export type Admitted = { sender?: string; version?: FileVersion; ops?: (row: Row<Item>) => Op[]; fences?: Row[]; audits?: Audit[] }
+export type Admitted = { sender?: string; version?: FileVersion; ops?: (row: Row<Item>) => Op[]; fences?: Row[]; audits?: Audit[]; expectedVersion?: string }
 export async function createItem(env: Bindings, s: Session, w: Who, input: any, arrival: Arrival = 'upload', bytes?: Uint8Array, more: Admitted = {}) {
  const p = await place(env, w, input.space, input.parent), parent = folderOf(p), value = name(input.name), at = now()
  unique(await siblings(env, p.space.id, parent), value)
@@ -52,6 +52,7 @@ export async function createItem(env: Bindings, s: Session, w: Who, input: any, 
 }
 export async function addVersion(env: Bindings, s: Session, w: Who, key: string, bytes: Uint8Array | null, input: any, arrival: Arrival = 'upload', more: Admitted = {}) {
  const ctx = await context(env, w, key), item = ctx.chain.at(-1)!; demand(ctx, 'contribute'); insist(item.payload.type === 'file', 'not_a_file')
+ insist(more.expectedVersion === undefined || item.payload.current === more.expectedVersion, 'base_version_changed', 409)
  await protect(env,s,{item,space:item.payload.space,parent:item.payload.parent,name:typeof input.filename==='string'?input.filename:item.payload.name},bytes,more.version)
  const v = more.version ?? await admit(env, bytes!, typeof input.filename === 'string' ? name(input.filename, 'filename') : item.payload.name, s.operator.email, arrival, input, input.device ? { device: input.device } : {})
  const row = next(item, await versionPublication(env, ctx, item.payload, v, input))

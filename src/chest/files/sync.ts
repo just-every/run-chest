@@ -4,8 +4,10 @@ import { get } from '../store'
 import { ChestError, insist, type Row } from '../model'
 import { allowed, context, demand, everything, who, type Entry } from './access'
 import { addVersion, bytes, createItem, move, rename, siblings } from './items'
+import { fresh } from './repo'
 import { trash } from './trash'
 import type { Item } from './model'
+import { conflictKey, type SyncConflict } from '../sync-repair/model'
 // The sync protocol a desktop or mobile client speaks with its device credential: enumerate what the person can see,
 // read the ordered change journal from a cursor, hydrate original bytes (ranges allowed), and send new files, new
 // versions, renames, moves and deletions. A save based on an outdated version keeps both: the remote version stays
@@ -52,10 +54,15 @@ const conflictName = (name: string, device: string, taken: Set<string>) => {
 export async function upload(env: Bindings, s: Session, key: string, request: Request) {
  const w = await who(env, s), base = request.headers.get('if-match'), body = new Uint8Array(await request.arrayBuffer()), device = (s as any).device as string
  const ctx = await context(env, w, key), item = ctx.chain.at(-1)!; demand(ctx, 'contribute'); insist(item.payload.type === 'file', 'not_a_file'); insist(base, 'base_version_required', 428)
- if (base === item.payload.current) return { conflict: false, item: (await addVersion(env, s, w, key, body, { device }, 'sync client')).id }
+ if (base === item.payload.current) return { conflict: false, item: (await addVersion(env, s, w, key, body, { device }, 'sync client', { expectedVersion: base })).id }
  insist(item.payload.versions.some(v => v.id === base), 'unknown_base_version', 409)
  const deviceName = (await get<{ name: string }>(env, 'device', device)).payload.name
- const copy = await createItem(env, s, w, { space: item.payload.space, parent: item.payload.parent, name: conflictName(item.payload.name, deviceName, new Set((await siblings(env, item.payload.space, item.payload.parent)).map(r => r.payload.name.toLowerCase()))), device }, 'conflict copy', body)
+ const copy = await createItem(env, s, w, { space: item.payload.space, parent: item.payload.parent, name: conflictName(item.payload.name, deviceName, new Set((await siblings(env, item.payload.space, item.payload.parent)).map(r => r.payload.name.toLowerCase()))), device }, 'conflict copy', body, {
+  fences: ctx.fences,
+  ops: row => [{ row: fresh<SyncConflict>('sync-conflict', {
+   owner: s.operator.email, device, item: key, offlineVersion: row.payload.current!,
+  }, conflictKey(row.id)) }],
+ })
  return { conflict: true, current: item.payload.current, kept: copy.id }
 }
 export async function create(env: Bindings, s: Session, url: URL, request: Request) {

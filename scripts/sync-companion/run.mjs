@@ -75,16 +75,19 @@ export async function runCompanion(options) {
     if (state.paused) return { paused: true, files: reportFiles(state) };
 
     for (const record of state.files) {
-      if (record.state !== 'queued') continue;
+      const resolving = record.state === 'conflicted' && record.conflictItem;
+      if (record.state !== 'queued' && !resolving) continue;
       try {
         // Refresh current access/version immediately before each transfer. Earlier
         // tree snapshots and cached authorization never grant a later operation.
         const current = (await remoteFiles()).find(item => item.id === record.item);
         if (!current || !current.download) throw new SyncError('access_or_scope_changed', 403);
         if (current.problem || current.path !== record.path) throw new SyncError(current.problem ?? 'remote_path_changed');
-        await synchronize(disk, api, record, current, save, remoteFiles);
+        if (resolving) await resolveConflict(disk, api, record, state.folder, save, remoteFiles);
+        else await synchronize(disk, api, record, current, save, remoteFiles);
       } catch (error) {
         if (record.inflight) status(record, 'conflicted', 'upload_outcome_uncertain');
+        else if (resolving) status(record, 'conflicted', reasonFor(error));
         else status(record, 'failed', reasonFor(error));
       }
       await save();
@@ -149,11 +152,35 @@ async function synchronize(disk, api, record, remote, save, remoteFiles) {
     local = await measure(disk, record);
     if (!local || local.checksum !== version.checksum) { status(record, 'queued', 'local_changed_after_upload'); return; }
   }
+  await verifyAndInstall(disk, api, record, version, local, save);
+}
+
+async function resolveConflict(disk, api, record, folder, save, remoteFiles) {
+  const local = await measure(disk, record);
+  if (!local) throw new SyncError('local_file_missing');
+  const result = await api.applyConflict({ folder, item: record.item, copy: record.conflictItem,
+    localChecksum: local.checksum, localSize: local.size });
+  if (result?.resolution === null) return;
+  const current = (await remoteFiles()).find(item => item.id === record.item);
+  if (!current?.download) throw new SyncError('access_or_scope_changed', 403);
+  if (current.problem || current.path !== record.path) throw new SyncError(current.problem ?? 'remote_path_changed');
+  const version = versionOf(current), chosen = result?.resolution;
+  if (chosen?.id !== version.id || chosen.checksum !== version.checksum || chosen.size !== version.size) {
+    throw new SyncError('sync_conflict_changed');
+  }
+  await verifyAndInstall(disk, api, record, version, local, save);
+  delete record.conflictItem;
+}
+
+async function verifyAndInstall(disk, api, record, version, local, save) {
   if (!local || local.checksum !== version.checksum || local.size !== version.size) {
     const staging = await download(disk, api, record, version, save);
     local = await disk.install(record.path, staging, local);
     delete record.transfer;
-  } else await verifyRemote(api, record.item, version);
+  } else {
+    await verifyRemote(api, record.item, version);
+    local = await measure(disk, record);
+  }
   if (!local || local.checksum !== version.checksum || local.size !== version.size) throw new SyncError('local_checksum_mismatch');
   record.baseVersion = version.id; record.baseChecksum = version.checksum;
   record.localChecksum = local.checksum; record.localSize = local.size;
