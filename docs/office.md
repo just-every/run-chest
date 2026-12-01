@@ -1,6 +1,6 @@
 # Office files in Chest
 
-With the [bundled local editor confirmed during setup](../RUN-LOCALLY.md#add-browser-co-editing), open a Word, Excel, PowerPoint or OpenDocument file from its folder to co-edit in Collabora Online. Use **Back to file** for Chest's preview and version history. If the editor is unavailable, the file page and **Administration → Costs** show the outage and retained originals remain downloadable.
+With the [bundled local editor confirmed during setup](/docs/getting-started#add-browser-co-editing), open a Word, Excel, PowerPoint or OpenDocument file from its folder to co-edit in Collabora Online. Use **Back to file** for Chest's preview and version history. If the editor is unavailable, the file page and **Administration → Costs** show the outage and retained originals remain downloadable.
 
 Chest's preview renders Word text, tables, basic run formatting and embedded raster pictures in the installation. Workbooks show each sheet, resolved shared strings and saved cell values. Slides follow the presentation's relationship order, with text, basic shapes, tables and embedded raster pictures.
 

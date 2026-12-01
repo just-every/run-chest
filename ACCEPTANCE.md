@@ -808,8 +808,8 @@ Core · target · **partial** · From EDIT-001 · Register R-8
 5. Tables, formulas and comments round-trip in all three formats and open intact in LibreOffice and validate against the ECMA-376 schemas.
 6. Editing a review-gated file leaves its approved version unchanged.
 
-**Evidence.** `tests/chest/collabora-live.mjs`; `tests/chest/wopi-flow.mjs`; `tests/chest/office.mjs`; `docs/office.md`
-**Gap.** DOCX co-editing by staff and a verified guest is proven with real CODE; XLSX and PPTX co-authoring and the formula and presentation round trips remain. Licensed desktop Office round trips are R-8.
+**Evidence.** `tests/chest/collabora-live.mjs`; `tests/chest/collabora-setup-flow.mjs`; `tests/chest/wopi-flow.mjs`; `tests/chest/office.mjs`; `docs/office.md`
+**Gap.** Real CODE proves DOCX co-editing by staff and a verified guest, and XLSX co-editing by two local staff. Guest XLSX and PPTX co-authoring, and the formula and presentation round trips, remain. Licensed desktop Office round trips are R-8.
 
 #### EDIT-006 — Editor capacity and cost
 
