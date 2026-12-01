@@ -62,9 +62,11 @@ originals and history. Library originals are limited to 8 MB.
 
 PDF and raster previews use browser viewers. UTF-8 text is served as sandboxed
 plain text. Other formats, including Office files, download; there is no
-in-browser editor and no desktop or phone sync app yet (**Sync devices** says
-so and points to browser and phone uploads). HTML and SVG never render as
-active content.
+in-browser editor and no native sync app yet. The command-line companion backs
+up a computer folder to **My files** and restores it to a path you choose.
+**Sync devices** shows its last successful backup. See
+[computer folder backup](docs/sync-repair.md#back-up-a-computer-folder).
+HTML and SVG never render as active content.
 
 ## Move-in and recovery
 

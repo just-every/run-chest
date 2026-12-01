@@ -8,16 +8,22 @@ import { safeRelative } from './tree.mjs';
 const noFollow = constants.O_NOFOLLOW ?? 0;
 const hash = () => createHash('sha256');
 
-export async function openDisk(rootPath) {
+export async function openDisk(rootPath, { create = true } = {}) {
   if (typeof rootPath !== 'string' || !rootPath) throw new SyncError('local_root_required');
   const requested = resolve(rootPath);
-  await fs.mkdir(requested, { recursive: true, mode: 0o700 });
-  if ((await fs.lstat(requested)).isSymbolicLink()) throw new SyncError('unsafe_local_root');
+  if (create) await fs.mkdir(requested, { recursive: true, mode: 0o700 });
+  if (!(await fs.lstat(requested)).isDirectory()) throw new SyncError('unsafe_local_root');
   const root = await fs.realpath(requested), originalRoot = await fs.stat(root);
 
-  async function path(relative, { parents = false } = {}) {
-    const parts = safeRelative(relative), rootNow = await fs.lstat(root);
+  async function checkRoot() {
+    const rootNow = await fs.lstat(root);
     if (!rootNow.isDirectory() || rootNow.isSymbolicLink() || rootNow.ino !== originalRoot.ino || rootNow.dev !== originalRoot.dev) throw new SyncError('local_root_changed');
+    return root;
+  }
+
+  async function path(relative, { parents = false } = {}) {
+    const parts = safeRelative(relative);
+    await checkRoot();
     let cursor = root;
     for (let i = 0; i < parts.length; i++) {
       cursor = join(cursor, parts[i]);
@@ -35,12 +41,12 @@ export async function openDisk(rootPath) {
     return cursor;
   }
 
-  async function directory(relative) {
+  async function directory(relative, privateDirectory = true) {
     const p = await path(relative, { parents: true });
     try { await fs.mkdir(p, { mode: 0o700 }); } catch (e) { if (e.code !== 'EEXIST') throw e; }
     const stat = await fs.lstat(p);
-    if (!stat.isDirectory() || stat.isSymbolicLink() || (process.getuid && stat.uid !== process.getuid())) throw new SyncError('unsafe_cache_directory');
-    await fs.chmod(p, 0o700);
+    if (!stat.isDirectory() || (privateDirectory && process.getuid && stat.uid !== process.getuid())) throw new SyncError('unsafe_cache_directory');
+    if (privateDirectory) await fs.chmod(p, 0o700);
   }
   await directory('.chest-sync');
   await directory('.chest-sync/transfers');
@@ -48,7 +54,7 @@ export async function openDisk(rootPath) {
 
   async function openFile(relative, flags = constants.O_RDONLY) {
     const p = await path(relative);
-    const handle = await fs.open(p, flags | noFollow, 0o600);
+    const handle = await fs.open(p, flags | noFollow | (constants.O_NONBLOCK ?? 0), 0o600);
     const stat = await handle.stat();
     if (!stat.isFile() || stat.nlink !== 1) { await handle.close(); throw new SyncError('unsafe_local_file'); }
     return handle;
@@ -72,6 +78,29 @@ export async function openDisk(rootPath) {
       if (before.size !== after.size || before.mtimeMs !== after.mtimeMs || before.ctimeMs !== after.ctimeMs || size !== after.size) throw new SyncError('local_file_changed_during_read');
       return { checksum: digester.digest('hex'), size, ...(includeBytes ? { bytes: Buffer.concat(chunks) } : {}) };
     } finally { await handle.close(); }
+  }
+
+  async function scan() {
+    const entries = [];
+    async function walk(relative = '') {
+      const location = relative ? await path(relative) : await checkRoot();
+      for (const entry of await fs.readdir(location, { withFileTypes: true })) {
+        if (!relative && entry.name === '.chest-sync') continue;
+        const name = relative ? relative + '/' + entry.name : entry.name;
+        safeRelative(name);
+        if (entry.isDirectory()) {
+          entries.push({ path: name, type: 'folder' });
+          await walk(name);
+        } else {
+          if (!entry.isFile()) throw new SyncError('unsafe_local_file');
+          const actual = await inspect(name);
+          if (!actual) throw new SyncError('local_tree_changed');
+          entries.push({ path: name, type: 'file', ...actual });
+        }
+      }
+    }
+    await walk();
+    return entries;
   }
 
   async function atomic(relative, body) {
@@ -173,7 +202,12 @@ export async function openDisk(rootPath) {
     }
     return inspect(relative);
   }
-  return { root, path, inspect, lock, load, freeBytes, transferName, receive, install,
+  async function discardTransfer(relative) {
+    checkTransfer(relative);
+    await fs.unlink(await path(relative)).catch(error => { if (error.code !== 'ENOENT') throw error; });
+  }
+  return { root, path, inspect, scan, lock, load, freeBytes, transferName, receive, install, discardTransfer,
+    makeFolder: relative => directory(relative, false),
     save: state => atomic('.chest-sync/state.json', JSON.stringify(state, null, 2) + '\n'),
   };
 }

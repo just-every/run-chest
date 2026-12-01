@@ -34,15 +34,31 @@ export function client({ origin, token, allowHttp = false, fetch: fetchImpl = gl
     try { return await (await request(path, options)).json(); }
     catch (error) { if (error instanceof SyncError) throw error; throw new SyncError('invalid_server_response'); }
   }
+  const send = (method, body) => ({ method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  const query = params => {
+    const entries = Object.entries(params).filter(([, value]) => value !== undefined);
+    return entries.length ? '?' + new URLSearchParams(entries) : '';
+  };
   return {
     origin: url.origin,
-    tree: (page) => json('/tree' + (page ? '?' + new URLSearchParams({ cursor: String(page.cursor), after: page.after }) : '')),
+    tree: (page, backup) => json('/tree' + query({ ...page, backup })),
     policy: folder => json(`/repair?folder=${encodeURIComponent(folder)}`),
     report: body => json('/repair', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }),
-    hydrate: (item, version, offset = 0) => request(`/items/${encodeURIComponent(item)}/content?version=${encodeURIComponent(version)}`,
+    hydrate: (item, version, offset = 0, backup) => request(`/items/${encodeURIComponent(item)}/content` + query({ version, backup }),
       { headers: offset ? { range: `bytes=${offset}-` } : {} }),
     upload: (item, base, body) => json(`/items/${encodeURIComponent(item)}/content`, {
       method: 'PUT', headers: { 'if-match': base, 'content-type': 'application/octet-stream' }, body,
+    }),
+    enrolBackup: (source, name) => json('/backups', send('POST', { source, name })),
+    completeBackup: (folder, cursor) => json(`/backups/${encodeURIComponent(folder)}/complete`, send('POST', { cursor })),
+    createBackupItem: (backup, parent, name, type, body) => json('/items' + query({ backup, parent, name, type }), {
+      method: 'POST', headers: { 'content-type': 'application/octet-stream' }, body,
+    }),
+    updateBackupItem: (backup, item, revision, body) => json(`/items/${encodeURIComponent(item)}/content` + query({ backup }), {
+      method: 'PUT', headers: { 'if-match': revision, 'content-type': 'application/octet-stream' }, body,
+    }),
+    trashBackupItem: (backup, item, revision) => json(`/items/${encodeURIComponent(item)}` + query({ backup }), {
+      method: 'DELETE', headers: { 'if-match': revision },
     }),
   };
 }

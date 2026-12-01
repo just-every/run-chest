@@ -9,10 +9,16 @@ import { eraseReading } from '../read/jobs'
 // Trash is self-service and reversible (CHEST-13): whoever trashed an item restores it while they still hold the role
 // that let them trash it; space managers restore anything in their space and admins restore across spaces without
 // opening content. Trashed originals and history stay until a manager (or a personal area's owner) erases them.
-export async function trash(env: Bindings, s: Session, w: Who, key: string) {
+export async function trash(env: Bindings, s: Session, w: Who, key: string, backup?: { revision: string; fences: Row[] }) {
  const ctx = await context(env, w, key), item = ctx.chain.at(-1)!; demand(ctx, 'manage')
+ if (backup) insist(item.revision === backup.revision, 'backup_item_changed', 409)
  const rows=await spaceItems(env,item.payload.space),seen=new Set<string>();let affected=1;const count=(parent:string)=>{for(const row of rows)if(row.payload.parent===parent&&!row.payload.trash&&!seen.has(row.id)){seen.add(row.id);affected++;if(row.payload.type==='folder')count(row.id)}};if(item.payload.type==='folder')count(item.id)
- await commit(env, s, [{ row: next(item, { ...item.payload, trash: { by: s.operator.email, at: now(), role: ctx.state.role! } }), previous: item }], { fences: ctx.fences, changes: [{ item: key, space: ctx.space.id, kind: 'trash' }], audits: [{ action: 'item.trash', object: key, detail: { outcome: 'trashed', role: ctx.state.role,items:affected } }] })
+ if (backup) insist(affected === 1, 'backup_folder_not_empty', 409)
+ const preconditions = backup && item.payload.type === 'folder' ? [{
+  sql: "INSERT INTO chest_assert(ok) SELECT NOT EXISTS(SELECT 1 FROM chest_records WHERE kind='item' AND json_extract(payload,'$.space')=? AND json_extract(payload,'$.parent')=? AND json_extract(payload,'$.trash') IS NULL)",
+  params: [ctx.space.id, key],
+ }] : []
+ await commit(env, s, [{ row: next(item, { ...item.payload, trash: { by: s.operator.email, at: now(), role: ctx.state.role! } }), previous: item }], { fences: [...ctx.fences, ...backup?.fences ?? []], preconditions, changes: [{ item: key, space: ctx.space.id, kind: 'trash' }], audits: [{ action: 'item.trash', object: key, detail: { outcome: 'trashed', role: ctx.state.role,items:affected } }] })
  return get<Item>(env, 'item', key)
 }
 // The person's state on a trashed item as if it were not trashed: roles still come from the space and the path.
