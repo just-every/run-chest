@@ -173,7 +173,7 @@
       "executable": false
     },
     ".github/workflows/verify.yml": {
-      "sha256": "19e6ededc3d00343a726c79584262f09c4ffc7315bd7dcef664e78bf35eb522d",
+      "sha256": "3ea2f6936fd625d16ba287201402fcafc4d3f35ffb502694b45aa38ccbd85b04",
       "executable": false
     },
     ".gitignore": {
@@ -1945,7 +1945,7 @@
       "executable": false
     },
     "scripts/verify-plan.mjs": {
-      "sha256": "45fe2ab9c5cbc72d0186bf77fab32c985605caae6ecee50676dd618612c3e78f",
+      "sha256": "0c71d1c5482206596bacc2a9eab5f9998b91052da707d0b0a7996e7ba07520a2",
       "executable": false
     },
     "SEED-COMMAND-CONTRACT.md": {
