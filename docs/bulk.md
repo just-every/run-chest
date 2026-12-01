@@ -16,4 +16,4 @@ On a shared folder page, choose **Download folder ZIP** to download the original
 
 BULK-001 remains **partial**. The public-door test exercises a 200-file selection, five no-download exclusions, 197-success/three-refusal move and share results, restart and concurrent continuation. Native desktop and mobile selection, arbitrary huge trees and autonomous server-side execution remain open.
 
-BULK-002 covers guest folder archives. The public-door test verifies a 6 GB download over a named guest link. File-request recipient archives remain open.
+BULK-002 covers guest folder archives. The public-door test verifies a 6 GB download over a named guest link using Python 3’s standard ZIP reader and temporary disk space for the stored original and downloaded archive. File-request recipient archives remain open.

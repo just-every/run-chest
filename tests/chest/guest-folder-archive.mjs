@@ -6,6 +6,7 @@ import {createWriteStream} from 'node:fs';
 import {stat} from 'node:fs/promises';
 import {join} from 'node:path';
 import {pipeline} from 'node:stream/promises';
+import {unzipSync} from 'fflate';
 import {harness} from './harness.mjs';
 
 const h = await harness();
@@ -21,6 +22,24 @@ try {
  const space = (await h.api('/files', owner)).personal;
  const mkdir = (name, parent) => h.api('/items', owner, {space, parent, name, type: 'folder'});
  const write = (parent, name, text) => h.api('/items', owner, {parent, name, base64: Buffer.from(text).toString('base64')});
+ const brief = await mkdir('Weekly brief');
+ const note = await write(brief.id, 'Schedule.txt', 'Original schedule.');
+ const publicLink = await h.api(`/items/${brief.id}/links`, owner, {audience: 'public', limit: 1});
+ const publicArchive = new URL(publicLink.url).pathname + '/archive';
+ const revised = 'Revised schedule.';
+ await h.api(`/items/${note.id}/versions`, owner, {base64: Buffer.from(revised).toString('base64')});
+ const contenders = await Promise.all([h.fetch(publicArchive), h.fetch(publicArchive)]);
+ assert.deepEqual(contenders.map(response => response.status).sort(), [200, 410]);
+ const currentZip = await contenders.find(response => response.ok).arrayBuffer();
+ assert.equal(Buffer.from(unzipSync(new Uint8Array(currentZip))['Weekly brief/Schedule.txt']).toString(), revised);
+ await contenders.find(response => !response.ok).text();
+ const previewLink = await h.api(`/items/${brief.id}/links`, owner, {audience: 'public', download: false});
+ const previewBase = new URL(previewLink.url).pathname;
+ assert.ok(!(await (await h.fetch(previewBase)).text()).includes('Download folder ZIP'));
+ assert.equal((await h.fetch(previewBase + '/archive')).status, 410);
+ const delivery = await h.api('/transfers', owner, {item: brief.id, limit: 1});
+ assert.equal((await h.fetch(new URL(delivery.url).pathname + '/archive')).status, 404);
+
  const root = await mkdir('Vendor handover');
  const originals = await mkdir('Études', root.id);
  const nested = await mkdir('Past surveys', originals.id);
@@ -84,7 +103,7 @@ try {
  assert.ok(page.includes(`href="${archive}" download>Download folder ZIP</a>`));
  assert.ok(page.includes('Terms.txt'));
  assert.ok(!page.includes(`/f/${previewFile.id}`));
- assert.doesNotMatch(page, /Confidential budget|Internal forecast|Outside folder|Added later/);
+ assert.ok(!/Confidential budget|Internal forecast|Outside folder|Added later/.test(page), 'the link page hides ungranted file names');
  assert.equal((await h.fetch(base + '/f/' + privateFile.id, {headers})).status, 404);
  assert.equal((await h.fetch(base + '/f/' + previewFile.id, {headers})).status, 404);
 
@@ -109,9 +128,11 @@ with zipfile.ZipFile(sys.argv[1]) as archive:
             assert entry.header_offset > 0xffffffff
             assert entry.extract_version >= 45
             continue
+        digest = hashlib.sha256()
         with archive.open(entry) as original:
-            checksum = hashlib.file_digest(original, 'sha256').hexdigest()
-        members.append(dict(path=entry.filename, size=entry.file_size, sha256=checksum))
+            for chunk in iter(lambda: original.read(1024 * 1024), b''):
+                digest.update(chunk)
+        members.append(dict(path=entry.filename, size=entry.file_size, sha256=digest.hexdigest()))
     print(json.dumps(dict(manifest=manifest, members=members)))
 `, zip], {encoding: 'utf8'}));
  const originalGuide = guide.payload.versions[0];
@@ -126,7 +147,7 @@ with zipfile.ZipFile(sys.argv[1]) as archive:
  assert.equal(parsed.manifest.complete, false);
  assert.deepEqual(parsed.manifest.excluded, [{path: 'Vendor handover/Review only/Terms.txt', reason: 'download_restricted'}]);
  assert.doesNotMatch(JSON.stringify(parsed.manifest), /Confidential budget|Internal forecast|Outside folder|Added later/);
- const egress = (await h.api('/administration/egress', owner)).rows.filter(row => row.door === 'shared folder archive');
+ const egress = (await h.api('/administration/egress', owner)).rows.filter(row => row.door === 'shared folder archive' && row.item === root.id);
  assert.equal(egress.length, 1);
  assert.equal(egress[0].bytes, length);
  assert.equal(egress[0].outcome, 'complete');
@@ -138,12 +159,6 @@ with zipfile.ZipFile(sys.argv[1]) as archive:
  assert.equal(revoked.status, 410);
  assert.match(await revoked.text(), /Link turned off/);
 
- const previewLink = await h.api(`/items/${root.id}/links`, owner, {download: false});
- const previewBase = new URL(previewLink.url).pathname;
- assert.doesNotMatch(await (await h.fetch(previewBase)).text(), /Download folder ZIP/);
- assert.equal((await h.fetch(previewBase + '/archive')).status, 410);
- const delivery = await h.api('/transfers', owner, {item: root.id, limit: 1});
- assert.equal((await h.fetch(new URL(delivery.url).pathname + '/archive')).status, 404);
  console.log('BULK-002 verified a 6 GB guest ZIP64, member paths and SHA-256, inherited exclusions, one download slot and revocation');
 } finally {
  await h.close();
