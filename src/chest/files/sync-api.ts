@@ -3,7 +3,7 @@ import type { Bindings } from '../../auth.server'
 import { insist } from '../model'
 import { deviceSession } from './devices'
 import { sweep } from './shares'
-import { changes, create, hydrate, relocate, remove, tree, upload } from './sync'
+import { changes, create, document, hydrate, relocate, remove, tree, upload } from './sync'
 import { receiveReport, repairInstructions } from '../sync-repair/service'
 // /api/chest/sync: device-credential routes for sync clients. No cookie or browser origin is involved.
 export async function syncRoute(env: Bindings, request: Request, path: string): Promise<unknown> {
@@ -15,6 +15,7 @@ export async function syncRoute(env: Bindings, request: Request, path: string): 
  if (method === 'GET' && path === '/sync/tree') return tree(env, s, url)
  if (method === 'GET' && path === '/sync/changes') return changes(env, s, url)
  if (method === 'POST' && path === '/sync/items') return create(env, s, url, request)
+ if (key && path === `/sync/items/${key}` && method === 'GET') return document(env, s, key)
  if (key && sub === 'content' && method === 'GET') return hydrate(env, s, key, url, request)
  if (key && sub === 'content' && method === 'PUT') return upload(env, s, key, request)
  if (key && sub === 'move' && method === 'POST') return relocate(env, s, key, url)

@@ -11,7 +11,12 @@ import type { Item } from './model'
 // versions, renames, moves and deletions. A save based on an outdated version keeps both: the remote version stays
 // current and the client's bytes become a named conflict copy beside it. Every call uses current access.
 const view = (e: Entry) => { const v = e.row.payload.versions.find(v => v.id === e.row.payload.current)
- return { id: e.row.id, space: e.space.id, parent: e.row.payload.parent, type: e.row.payload.type, name: e.row.payload.name, updatedAt: e.row.payload.updatedAt, role: e.state.role, download: allowed(e, 'download'), version: v ? { id: v.id, checksum: v.checksum, size: v.size, mediaType: v.mediaType, arrival: v.arrival } : null } }
+ return { id: e.row.id, space: e.space.id, parent: e.row.payload.parent, type: e.row.payload.type, name: e.row.payload.name, updatedAt: e.row.payload.updatedAt, role: e.state.role, download: allowed(e, 'download'), write: allowed(e, 'contribute'), version: v ? { id: v.id, checksum: v.checksum, size: v.size, mediaType: v.mediaType, arrival: v.arrival } : null } }
+export async function document(env: Bindings, s: Session, key: string) {
+ const ctx = await context(env, await who(env, s), key)
+ demand(ctx, 'view')
+ return view({ row: ctx.chain.at(-1)!, space: ctx.space, state: ctx.state })
+}
 const head = async (env: Bindings) => Number((await env.DB.prepare('SELECT COALESCE(MAX(seq),0) AS seq FROM chest_changes').first<{ seq: number }>())!.seq)
 export async function tree(env: Bindings, s: Session, url: URL) {
  const latest = await head(env), cursor = Number(url.searchParams.get('cursor') ?? latest), after = url.searchParams.get('after') ?? '', limit = Number(url.searchParams.get('limit') ?? 500), space = url.searchParams.get('space') ?? ''
@@ -52,7 +57,10 @@ const conflictName = (name: string, device: string, taken: Set<string>) => {
 export async function upload(env: Bindings, s: Session, key: string, request: Request) {
  const w = await who(env, s), base = request.headers.get('if-match'), body = new Uint8Array(await request.arrayBuffer()), device = (s as any).device as string
  const ctx = await context(env, w, key), item = ctx.chain.at(-1)!; demand(ctx, 'contribute'); insist(item.payload.type === 'file', 'not_a_file'); insist(base, 'base_version_required', 428)
- if (base === item.payload.current) return { conflict: false, item: (await addVersion(env, s, w, key, body, { device }, 'sync client')).id }
+ if (base === item.payload.current) {
+  const row = await addVersion(env, s, w, key, body, { device }, 'sync client', { baseVersion: base })
+  return { conflict: false, item: row.id, version: row.payload.versions.at(-1)!.id, current: row.payload.current }
+ }
  insist(item.payload.versions.some(v => v.id === base), 'unknown_base_version', 409)
  const deviceName = (await get<{ name: string }>(env, 'device', device)).payload.name
  const copy = await createItem(env, s, w, { space: item.payload.space, parent: item.payload.parent, name: conflictName(item.payload.name, deviceName, new Set((await siblings(env, item.payload.space, item.payload.parent)).map(r => r.payload.name.toLowerCase()))), device }, 'conflict copy', body)
