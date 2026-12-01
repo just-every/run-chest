@@ -8,10 +8,10 @@ The primary journey: create a team space, move originals and rights in, install 
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 40 | 46 | 37 | 123 |
+| Core | 40 | 47 | 36 | 123 |
 | Agent surface | 0 | 2 | 24 | 26 |
 | Later | 1 | 4 | 16 | 21 |
-| Full target | 41 | 52 | 77 | 170 |
+| Full target | 41 | 53 | 76 | 170 |
 
 Judged from the code and tests at commit `9e923814f40e83242ce8b8e8c6cc73fcae7a8ab7` (21 October 2026). Field proof register: 25 rows; 0 passed, 0 failed, 25 not run.
 
@@ -435,7 +435,7 @@ Core · target · **missing** · Register R-9
 
 #### SYNC-006 — Computer folder backup
 
-Core · target · **missing**
+Core · target · **partial**
 
 **Requirement.** The desktop client also backs up folders already on the computer (Desktop, Documents, Pictures, Downloads and any folder the user adds), as Google Drive for desktop and OneDrive Known Folder Move do. Each becomes a device-named folder in the user's personal area that keeps its local path and syncs two ways or uploads only, as the user or policy chooses. Admins enforce, prevent or leave backup to users per group and can block paths or file types. The client shows per-folder status, and the console shows each device's folders and last success. Local deletions follow CHEST-13 and stay recoverable. On a new or wiped computer the user restores any device's folders to their original paths or a chosen place.
 
@@ -445,8 +445,8 @@ Core · target · **missing**
 3. After a wipe, both folders restore on a second computer to their original paths with matching tree and hashes, and a deleted file restores from trash.
 4. The console shows enrolled folders and last success for both devices.
 
-**Evidence.** None.
-**Gap.** No delivered workflow.
+**Evidence.** `tests/chest/folder-backup.mjs`; `docs/sync-repair.md`
+**Gap.** The command-line companion uploads chosen folders to a device folder in My files under the direct-upload size limits, retains versions and Trash, shows last successful backup in Sync devices, and restores verified current originals to a chosen path using a second device key. Native clients, two-way folder backup, original-path recovery, managed path and type rules, administrator-wide backup status and the SYNC-008 platform matrix remain.
 
 #### SYNC-007 — Office presence and newer-version alerts
 

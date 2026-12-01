@@ -4,12 +4,19 @@ import { folderFiles, versionOf } from './tree.mjs';
 import { measure, newRecord, readState, reportFiles, status } from './state.mjs';
 import { download, verifyRemote } from './transfer.mjs';
 import { enumerateTree } from './enumeration.mjs';
+import { backUp, restoreBackup } from './backup.mjs';
 
 export { CLIENT_VERSION } from './api.mjs';
 
 // No background process is installed. Each run inspects actual files and current
 // authorization, records the queue, performs permitted work and reports receipts.
 export async function runCompanion(options) {
+  if (options?.backup || options?.restore) {
+    if (!options.root || options.folder || options.pause || options.resume ||
+        options.backup && options.restore || options.restore && options.name !== undefined) throw new SyncError('invalid_backup_options');
+    return options.backup ? backUp(options) : restoreBackup(options);
+  }
+  if (options?.name !== undefined) throw new SyncError('invalid_backup_options');
   if (!options || typeof options.folder !== 'string' || !options.folder || options.pause && options.resume) throw new SyncError('invalid_sync_options');
   const api = client(options), disk = await openDisk(options.root), unlock = await disk.lock();
   let state;

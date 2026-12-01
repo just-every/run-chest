@@ -13,7 +13,8 @@ export type FileVersion = { preparedBy?: {label:string}; suggestion?: { author:s
 export type Trash = { by: string; at: string; role: Role }
 export type FolderGovernance = { reviewer: string; schema?: string; scanIntake?: boolean }
 export type ItemFiling = { schema: string; fields: Record<string, unknown>; owner: string }
-export type Item = { space: string; parent: string|null; type: 'folder'|'file'; name: string; createdBy: string; createdAt: string; updatedAt: string; restricted: boolean; noDownload: boolean; grants: Grant[]; trash: Trash|null; versions: FileVersion[]; current: string|null; tags?: string[]; governance?: FolderGovernance; filing?: ItemFiling; approved?: string|null }
+export type Backup = { device: string; lastSuccess: string | null }
+export type Item = { space: string; parent: string|null; type: 'folder'|'file'; name: string; createdBy: string; createdAt: string; updatedAt: string; restricted: boolean; noDownload: boolean; grants: Grant[]; trash: Trash|null; versions: FileVersion[]; current: string|null; tags?: string[]; governance?: FolderGovernance; filing?: ItemFiling; approved?: string|null; backup?: Backup; backupFolder?: string }
 export type Link = { password?: PublicLink['password']; versionMode?:'current'|'pinned'|'approved'; version?:string; snapshot?:import('./link-snapshots').SnapshotFile[]; folders?:{id:string;name:string}[]; download?:boolean; limit?:number|null; downloads?:number; item: string; tokenHash: string; audience: 'organisation'|'restricted'; expires?: string|null; role: Role; discoverable: boolean; createdBy: string; at: string }
 // A link for anyone (SHARE-001): no account; optional password (PBKDF2 hash only), expiry and download limit. Revoking
 // keeps the record so the link answers a plain page and the audit keeps its history.

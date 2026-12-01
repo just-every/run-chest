@@ -2306,8 +2306,8 @@ ADMIN-006 runtime source is judged from commit 9d951ccdecac60aea1be5f560119bf2cd
 | Clauses | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
 | Published | 11 | 2 | 0 | 13 |
-| Target and push further | 30 | 50 | 77 | 157 |
-| All | 41 | 52 | 77 | 170 |
+| Target and push further | 30 | 51 | 76 | 157 |
+| All | 41 | 53 | 76 | 170 |
 
 | Clause | Title | Kind | Status | Evidence | Gap |
 | --- | --- | --- | --- | --- | --- |
@@ -2343,7 +2343,7 @@ ADMIN-006 runtime source is judged from commit 9d951ccdecac60aea1be5f560119bf2cd
 | `SYNC-012` | Proxy and bandwidth settings | target | missing |  | No client exists. |
 | `SYNC-004` | Streamed creative assets and safe locks | target | missing |  | No delivered workflow. Final Cut Pro, Photoshop and AutoCAD runs are R-9. |
 | `SYNC-005` | Hybrid local cache and storage | target | missing |  | No delivered workflow. |
-| `SYNC-006` | Computer folder backup | target | missing |  | No delivered workflow. |
+| `SYNC-006` | Computer folder backup | target | partial | `tests/chest/folder-backup.mjs`; `docs/sync-repair.md` | The command-line companion uploads chosen folders to a device folder in My files under the direct-upload size limits, retains versions and Trash, shows last successful backup in Sync devices, and restores verified current originals to a chosen path using a second device key. Native clients, two-way folder backup, original-path recovery, managed path and type rules, administrator-wide backup status and the SYNC-008 platform matrix remain. |
 | `SYNC-007` | Office presence and newer-version alerts | target | missing |  | No delivered workflow. Runs in licensed desktop Office are R-8. |
 | `SYNC-013` | Office edit locks and policy | target | missing |  | No delivered workflow. |
 | `SYNC-014` | Perpetual Office versions | target | missing |  | No delivered workflow (R-5, R-8). |

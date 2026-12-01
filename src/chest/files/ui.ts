@@ -24,6 +24,7 @@ import { home, itemView, search, spaceView } from './views'
 import { trashView } from './trash'
 import { notices, requestView, sharedWithMe } from './shares'
 import { devices } from './devices'
+import { backupFolders } from './sync'
 import { openLink } from './links'
 import { filesExecute } from './api'
 import { itemCrumbs, itemPage, requestAccessPage, rewindDonePage, rewindPage, rewindUndonePage } from './ui-item'
@@ -155,7 +156,10 @@ export async function filesPage(env: Bindings, request: Request, s: Session, url
  if (parts[1] === 'requests' && parts[2]) return { body: requestPage(await requestView(env, s, w, parts[2])) }
  if (path === '/app/notices') return { body: noticesPage(await notices(env, w), await assignedComments(env, w)) }
  if (path === '/app/links') return { body: linksPage({ ...await linksView(env, s, w), repairs: await repairView(env,s), policy: ['owner','admin'].includes(s.operator.role) ? await linkPolicies(env,s) : null, policyScope: url.searchParams.get('policyScope') ?? 'organisation' })+await guestPolicyCard(env,s) }
- if (path === '/app/devices') return { body: devicesPage(await devices(env, s),await repairs(env,s)) }
+ if (path === '/app/devices') {
+  const [rows, reports, backups] = await Promise.all([devices(env, s), repairs(env, s), backupFolders(env, s)])
+  return { body: devicesPage(rows, reports, backups) }
+ }
  if (path === '/app/move-in') { await personal(env, s); return { body: moveInPage(await destinations(env, w), s.operator.role === 'owner') } }
  throw new ChestError('not_found', 404)
 }

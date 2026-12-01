@@ -27,8 +27,8 @@ export async function download(disk, api, record, version, save) {
   const partial = await disk.inspect(transfer.path), offset = partial?.size ?? 0;
   if (offset > version.size) throw new SyncError('invalid_partial_transfer');
   if (await disk.freeBytes() < version.size - offset + 64 * 1024) throw new SyncError('insufficient_cache');
-  if (offset === version.size && partial?.checksum === version.checksum) return transfer.path;
-  if (offset === version.size) { delete record.transfer; await save(); throw new SyncError('remote_checksum_mismatch'); }
+  if (partial && offset === version.size && partial.checksum === version.checksum) return transfer.path;
+  if (partial && offset === version.size) { delete record.transfer; await save(); throw new SyncError('remote_checksum_mismatch'); }
   const response = await api.hydrate(record.item, version.id, offset);
   try { await disk.receive(transfer.path, response, version); }
   catch (error) {

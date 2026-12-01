@@ -68,8 +68,8 @@ export async function mediaPreview(env: Bindings, v: Pick<Version, 'preview' | '
  const prefix = new Uint8Array(await blob.arrayBuffer())
  return mediaSignature(prefix, new TextDecoder().decode(prefix), v.size)
 }
-export async function inspect(bytes:Uint8Array,filename:string,actor:string,reviewer:string):Promise<Version> {
- insist(bytes.length>0&&bytes.length<=SMALL,'file_size');insist(filename.length>0&&filename.length<=240&&!/[\x00-\x1f\/\\]/.test(filename),'invalid_filename')
+export async function inspect(bytes:Uint8Array,filename:string,actor:string,reviewer:string,allowEmpty=false):Promise<Version> {
+ insist((allowEmpty||bytes.length>0)&&bytes.length<=SMALL,'file_size');insist(filename.length>0&&filename.length<=240&&!/[\x00-\x1f\/\\]/.test(filename),'invalid_filename')
  let {mediaType,preview}=signature(bytes)??{mediaType:'application/octet-stream',preview:'unsupported'},text=''
  if(preview==='unsupported'&&mediaType!=='application/rtf'){let decoded='';try {decoded=new TextDecoder('utf-8',{fatal:true}).decode(bytes)}catch{};if(decoded&&!/[\x00-\x08\x0e-\x1f]/.test(decoded)){insist(bytes.length<=500_000,'text_file_too_large');text=decoded;mediaType='text/plain';preview='text'}}
  return {id:id(),filename,checksum:await digest(bytes),size:bytes.length,mediaType,preview,text,parser:text?'chest:utf8-text:1':'chest:signature-only:1',at:now(),actor,reviewer,state:'submitted',events:[]}

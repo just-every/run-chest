@@ -64,8 +64,10 @@ PDF and raster previews use browser viewers. UTF-8 text is served as sandboxed
 plain text. In [Files](docs/files.md), staff with download access can play and
 seek through H.264 MP4 and MP3 files in compatible browsers. See
 [Office files](docs/office.md) for document, spreadsheet and presentation
-previews. **Sync devices** points to browser and phone uploads while desktop
-and phone sync apps are pending. HTML and SVG are served as sandboxed plain text.
+previews. The command-line companion backs up a computer folder to **My files**
+and restores it to a path you choose. **Sync devices** shows its last successful
+backup. See [computer folder backup](docs/sync-repair.md#back-up-a-computer-folder).
+HTML and SVG are served as sandboxed plain text.
 
 ## Move-in and recovery
 
