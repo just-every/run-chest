@@ -3,7 +3,7 @@ import type { Session } from '../../modules/operator-auth/index.mjs'
 import { get, list } from '../store'
 import { validPerson } from '../access'
 import { canReadDocumentNotice } from '../reminders'
-import { insist, now, type Group, type Row } from '../model'
+import { ChestError, insist, now, type Group, type Row } from '../model'
 import { commit, fresh, maybe, next, where, type Op } from './repo'
 import { allowed, context, demand, descend, everything, isAdmin, level, start, type Ctx, type Who } from './access'
 import { deliver, notice } from './notify'
@@ -161,8 +161,27 @@ export async function decide(env: Bindings, s: Session, w: Who, id: string, inpu
 export async function pending(env: Bindings, w: Who, item?: string) { return (await list<AccessRequest>(env, 'request')).filter(r => r.payload.status === 'pending' && r.payload.approvers.includes(w.email) && (!item || r.payload.item === item)) }
 export async function notices(env: Bindings, w: Who) {
  const rows=[]
+ const commentAccess = new Map<string, Ctx | null>()
  for(const row of await where<Notice>(env,'notice','$.to',w.email)){
+  if (row.payload.inApp === false) continue
   if(row.payload.document && !await canReadDocumentNotice(env,row.payload.document,w.email))continue
+  const { type, item, commentVersion } = row.payload
+  if (type === 'comment' || type.startsWith('comment.')) {
+   if (!item) continue
+   if (!commentAccess.has(item)) {
+    try { commentAccess.set(item, await context(env, w, item)) }
+    catch (error) {
+     if (!(error instanceof ChestError && error.status === 404)) throw error
+     commentAccess.set(item, null)
+    }
+   }
+   const ctx = commentAccess.get(item)
+   if (!ctx || ctx.state.trash || !allowed(ctx, 'view')) continue
+   const versions = ctx.chain.at(-1)!.payload.versions
+   if (commentVersion && !versions.some(v => v.id === commentVersion)) continue
+   // Older notices have no version binding. Hide them if a link projects only part of the file's history.
+   if (!commentVersion && ctx.memberLinks?.length && ctx.fences.some(r => r.id === item && r.payload.versions.length > versions.length)) continue
+  }
   if(row.payload.type!=='filing'){rows.push(row);continue}
   try{const ctx=await context(env,w,row.payload.item!);demand(ctx,'view');const move=await maybe<any>(env,'filing_move',row.payload.undo??'');rows.push({...row,canUndo:allowed(ctx,'manage')&&move?.payload.status==='filed'&&ctx.chain.at(-1)!.revision===move.payload.movedRevision})}catch{}
  }

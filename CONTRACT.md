@@ -2310,8 +2310,8 @@ ADMIN-006 runtime source is judged from commit 9d951ccdecac60aea1be5f560119bf2cd
 | Clauses | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
 | Published | 11 | 2 | 0 | 13 |
-| Target and push further | 30 | 55 | 72 | 157 |
-| All | 41 | 57 | 72 | 170 |
+| Target and push further | 30 | 56 | 71 | 157 |
+| All | 41 | 58 | 71 | 170 |
 
 | Clause | Title | Kind | Status | Evidence | Gap |
 | --- | --- | --- | --- | --- | --- |
@@ -2449,7 +2449,7 @@ ADMIN-006 runtime source is judged from commit 9d951ccdecac60aea1be5f560119bf2cd
 | `RULE-001` | Reversible arrival rules | target | done | `tests/chest/filing.mjs`; `tests/chest/arrival-rules.mjs`; `tests/chest/browser-arrival-rules.mjs` |  |
 | `FOLLOW-001` | Reminders and durable notifications | target | partial | `tests/chest/flows.mjs`; `tests/chest/files.mjs`; `tests/chest/document-reminders.mjs` | Due work, evidence completion, share and request notices, and point 4's scheduled Library reminders are proven. Cross-channel reminders, file-request deadlines, escalation, quiet hours, migrated-task timing and authorized provider retries remain. |
 | `FOLLOW-002` | Reply and resolve from email | target | missing |  | Replies by email do not exist. |
-| `FOLLOW-003` | Personal notification settings | target | missing |  | Personal settings do not exist. |
+| `FOLLOW-003` | Personal notification settings | target | partial | `tests/chest/browser-comment-notifications.mjs` | Point 1 passes for file and thread mutes. Scheduled email digests and organization and group defaults are missing. |
 | `SURFACE-001` | The Agent surface is Chest's tool registry | target | missing |  | No registry, output schemas, annotations, class declarations, parity test, generated docs or Base harness. Today 9 tools run on `/mcp/chest` at protocol 2025-03-26 with input schemas only (`src/chest/integrations/mcp.ts`), and 39 of the table's 48 tools have no MCP tool. |
 | `SURFACE-002` | Find and read what the sponsor can open | target | missing |  | A restricted or out-of-grant item returns 403 while a missing one returns 404; there is no activity, trash view, report, exposure or event-feed tool, no resources, no sensitive class and no untrusted marker. Today `chest_list`, `chest_get`, `chest_search` and `chest_versions` exist. |
 | `SURFACE-003` | Original bytes follow download rights | target | partial | `tests/chest/integrations.mjs` | Points 1 and 2 pass on the integration API's byte path with an agent's OAuth token; there is no MCP byte tool, blob resource or expiring byte link, and quarantine, byte-budget exhaustion and mid-stream revocation are not asserted for agent grants. |

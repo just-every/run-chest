@@ -27,6 +27,8 @@ try{
  const own=await h.api('/items',member,{space:personal,type:'file',name:'Personal notes.txt',base64:b64('personal original')});
  const shared=await h.api('/items',owner,{space,type:'file',name:'Team record.txt',base64:b64('retained team original')});await h.api(`/items/${shared.id}/shares`,owner,{principal:'departed@example.test',role:'editor'});
  await h.api(`/items/${shared.id}/versions`,member,{base64:b64('team contribution')});
+ await h.api('/notices/comment-preferences',member,{inApp:'direct',email:'none'});
+ await h.api(`/items/${shared.id}/comment-subscription`,member,{action:'mute'});
  const device=await h.api('/devices',member,{name:'Old laptop',platform:'macos'});
  const personalCollection=await h.api('/collections',owner,{name:'Imported staff evidence'}),personalSchema=await h.api('/schemas',owner,{name:'Evidence',fields:[]});
  const personalArchive=JSON.stringify({format:'chest-archive-1',source:'Employee source',items:[{path:'staff.txt',base64:b64('retained team evidence'),size:22,sha256:sha('retained team evidence'),principals:['departed@example.test']}]});
@@ -43,5 +45,10 @@ try{
  const doc=(await h.api('/library',owner)).documents.find(d=>d.payload.versions.some(v=>v.checksum===sha(original)));assert.ok(doc);
  await h.api(`/documents/${doc.id}/lifecycle`,owner,{action:'trash'});const result=await h.api('/erasure',owner,{document:doc.id});assert.ok(result.payload.originals.removed.includes(sha(original)));
  const repeat=await h.raw('/api/chest/archive/apply',owner,{...input,fingerprint:preview.fingerprint});assert.notEqual(repeat.status,200);
+ await h.api('/people',owner,{action:'invite',email:'departed@example.test',name:'New colleague'});
+ const reinvited=await h.signIn('departed@example.test',true);
+ await h.api(`/items/${shared.id}/shares`,owner,{principal:'departed@example.test',role:'viewer'});
+ assert.deepEqual(await h.api('/notices/comment-preferences',reinvited),{inApp:'all',email:'all'});
+ assert.equal((await h.api(`/items/${shared.id}`,reinvited)).commentSubscription.muted,false);
  console.log('ERASE-001 passed: preserved holds, removed versions/authority/custody, revoked identity, durable journal and pending backups');
 }finally{await h.close()}

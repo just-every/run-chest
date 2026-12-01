@@ -10,8 +10,8 @@ The primary journey: create a team space, move originals and rights in, install 
 | --- | ---: | ---: | ---: | ---: |
 | Core | 40 | 50 | 33 | 123 |
 | Agent surface | 0 | 2 | 24 | 26 |
-| Later | 1 | 5 | 15 | 21 |
-| Full target | 41 | 57 | 72 | 170 |
+| Later | 1 | 6 | 14 | 21 |
+| Full target | 41 | 58 | 71 | 170 |
 
 Judged from the code and tests at commit `9e923814f40e83242ce8b8e8c6cc73fcae7a8ab7` (21 October 2026). Field proof register: 25 rows; 0 passed, 0 failed, 25 not run.
 
@@ -2546,7 +2546,7 @@ Later · target · **missing** · From FOLLOW-001
 
 #### FOLLOW-003 — Personal notification settings
 
-Later · target · **missing** · From FOLLOW-001
+Later · target · **partial** · From FOLLOW-001
 
 **Requirement.** Each person chooses, per channel, which comment notifications they get (all on files they own or follow; only mentions, assignments and replies; or none), mutes a file or thread, and can switch email to a daily digest at a chosen US time. Mentions and assignments on a muted file still appear in their task list. Service-settings admins set organization and group defaults that people can change.
 
@@ -2554,8 +2554,8 @@ Later · target · **missing** · From FOLLOW-001
 1. A person set to "only mentions, assignments and replies" gets nothing for a plain comment and a notice for a mention; a mention on a muted file sends nothing but appears in their task list.
 2. A daily-digest person gets one email at their chosen time listing the day's comments.
 
-**Evidence.** None.
-**Gap.** Personal settings do not exist.
+**Evidence.** `tests/chest/browser-comment-notifications.mjs`
+**Gap.** Point 1 passes for file and thread mutes. Scheduled email digests and organization and group defaults are missing.
 
 ### Agents that maintain the file system
 

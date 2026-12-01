@@ -2,7 +2,7 @@ import { meterOriginal } from '../administration/egress'
 import { compareVersions, comparisonPreview } from './compare'
 import { previewCommentImport, applyCommentImport } from './comment-import'
 import { previewDropbox, applyDropbox } from './dropbox-movein'
-import { assignedComments } from './comments'
+import { commentTasks } from './comments'
 import { archivePreview } from './archive-preview'
 import { renderedPreview } from './restricted-preview'
 import { openCollabora } from '../office/wopi'
@@ -44,7 +44,8 @@ import { spaceSettingsView } from './space-settings'
 import { home, itemView, search, spaceView } from './views'
 import { sharingPolicy } from './people'
 import { list } from '../store'
-import { comment, replyComment, resolveComment, carryComment, unresolvedComments } from './comments'
+import { comment, replyComment, resolveComment, carryComment, unresolvedComments, setCommentSubscription } from './comments'
+import { commentPreferences, saveCommentPreferences } from './comment-preferences'
 import { readOffice, saveOffice, officeDocument, suggestOffice } from '../office/service'
 import { presence } from '../office/presence'
 import { apply, plan, undo } from './rewind'
@@ -92,11 +93,12 @@ export async function filesExecute(env: Bindings, request: Request, s: Session, 
  }
  if(head==='link-policy'&&key==='grants'&&post)return removeSuspendedGrant(env,s,input)
  if(head==='link-policy')return get?linkPolicies(env,s):saveLinkPolicy(env,s,input)
- if (get && head === 'tasks') return assignedComments(env, w)
+ if (get && head === 'tasks') return commentTasks(env, w)
  if (get && head === 'files') return home(env, s, w)
  if (get && head === 'search') return search(env, w, url)
  if (get && head === 'trash') return trashView(env, s, w)
  if (get && head === 'shared') return sharedWithMe(env, w, url.searchParams)
+ if (head === 'notices' && key === 'comment-preferences' && !sub && (get || post)) return get ? commentPreferences(env, w.email) : saveCommentPreferences(env, s, input)
  if (head === 'notices') return get ? notices(env, w) : markRead(env, s, w)
  if (post && head === 'policy') return sharingPolicy(env, s, input)
  if (post && head === 'rewind' && key === 'preview') return plan(env, s, w, input)
@@ -125,6 +127,8 @@ export async function filesExecute(env: Bindings, request: Request, s: Session, 
   if (get && sub === 'compare' && !version) return compareVersions(env, w, key, url.searchParams.get('left'), url.searchParams.get('right'))
   if (get && sub === 'comparison-preview' && version && !verb) return comparisonPreview(env, w, key, version)
   if (get && sub === 'comments' && version === 'unresolved' && !verb) return unresolvedComments(env, w, key, url.searchParams.get('thread'), url.searchParams.get('scope') === 'all')
+  if (post && sub === 'comment-subscription' && !version) return setCommentSubscription(env, s, w, key, null, input.action)
+  if (post && sub === 'comments' && version && verb === 'subscription') return setCommentSubscription(env, s, w, key, version, input.action)
   if (post && sub === 'comments' && version && verb === 'carry') return carryComment(env, s, w, key, version, input)
   if (post && sub === 'comments' && version && verb === 'reply') return replyComment(env, s, w, key, version, input)
   if (post && sub === 'comments' && version && verb === 'resolve') return resolveComment(env, s, w, key, version, input)

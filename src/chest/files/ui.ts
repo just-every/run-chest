@@ -1,7 +1,8 @@
 import { pdfNavigation } from './comments'
 import { compareVersions, comparisonPage } from './compare'
 import { commentImportForm, commentImportPreview } from './ui-comment-import'
-import { assignedComments } from './comments'
+import { commentTasks } from './comments'
+import { commentPreferences } from './comment-preferences'
 import { owner } from '../access'
 import { canAdmin } from '../administration/roles'
 import { guestPolicyCard } from './guest-policy'
@@ -175,7 +176,7 @@ export async function filesPage(env: Bindings, request: Request, s: Session, url
  if (path === '/app/shared') return { body: sharedPage(await sharedWithMe(env, w, url.searchParams), url.searchParams, await bundledEditorEnabled(env)) }
  if (path === '/app/requests') return { body: requestsPage(await filesExecute(env, request, s, 'GET', ['requests'], {}, url)) }
  if (parts[1] === 'requests' && parts[2]) return { body: requestPage(await requestView(env, s, w, parts[2])) }
- if (path === '/app/notices') return { body: noticesPage(await notices(env, w), await assignedComments(env, w)) }
+ if (path === '/app/notices') return { body: noticesPage(await notices(env, w), await commentTasks(env, w), await commentPreferences(env, w.email)) }
  if (path === '/app/links') return { body: linksPage({ ...await linksView(env, s, w), repairs: await repairView(env,s), policy: ['owner','admin'].includes(s.operator.role) ? await linkPolicies(env,s) : null, policyScope: url.searchParams.get('policyScope') ?? 'organisation' })+await guestPolicyCard(env,s) }
  if (path === '/app/devices') {
   const [rows, reports, backups] = await Promise.all([devices(env, s), repairs(env, s), backupFolders(env, s)])

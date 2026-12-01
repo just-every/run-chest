@@ -7,10 +7,15 @@ current file permissions, including a link's version scope and download policy.
 An unsupported format shows a download option where allowed; comparison does not
 convert it or change either original.
 
-**Your assigned comments** opens the task list in Notices. An assignment grants
-no access. Resolved comments leave this list; reopening brings them back while
-you still have access to that retained version. Revoked access removes the task
-on the next request.
+**Comment notification settings** opens Notices. Choose all comments on files
+you own or follow, only mentions, assignments and replies, or none. Set in-app
+and email delivery separately. Use **Follow file comments**, **Mute file
+comments** or **Mute thread** in the file's Comments section.
+
+**Your comment tasks** opens your mentions and assignments in Notices. Muting
+keeps these tasks visible while you can open the retained version. Resolved
+threads leave the list, and reopening brings them back. Revoked access removes
+the task on the next request. An assignment grants no access.
 
 ## Receive exported review history
 

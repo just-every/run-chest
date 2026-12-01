@@ -7,8 +7,24 @@ import { now, type Person, type Row } from '../model'
 import { commit, fresh, maybe, next } from './repo'
 import type { Notice } from './model'
 import { personName } from '../names'
-// Notices are durable in-app records. When emailed, they keep the provider's outcome.
+import { commentChannels } from './comment-preferences'
+// Notices record the mail outcome, including suppression when that channel is disabled.
 export const notice = (to: string, type: string, item: string | null, from: string, message: string, request?: string) => fresh<Notice>('notice', { to, type, item, from, message, at: now(), read: false, email: 'queued', ...(request ? { request } : {}) })
+export async function commentNotices(env: Bindings, from: string, comment: { item: string; thread: string; version: string | null }, recipients: Iterable<[string, { type: string; direct: boolean; requiresFollow?: boolean }]>, message: (type: string) => string) {
+ const rows: Row<Notice>[] = [], preconditions: { sql: string; params: unknown[] }[] = []
+ for (const [to, { type, direct, requiresFollow }] of recipients) {
+  if (to === from) continue
+  const channels = await commentChannels(env, to, comment.item, comment.thread, direct, requiresFollow)
+  preconditions.push(...channels.preconditions)
+  if (!channels.inApp && !channels.email) continue
+  const row = notice(to, type, comment.item, from, message(type))
+  if (comment.version) row.payload.commentVersion = comment.version
+  if (!channels.inApp) row.payload.inApp = false
+  if (!channels.email) row.payload.email = 'suppressed:preference'
+  rows.push(row)
+ }
+ return { rows, preconditions }
+}
 export function documentNotice(key: string, to: string, type: string, document: string, message: string, at: string) {
  return fresh<Notice>('notice', { to, type, item: null, document, from: 'chest:system', message, at, read: false, email: 'in_app_only' }, key)
 }
@@ -32,6 +48,7 @@ function compose(env: Bindings, n: Notice, from: string) {
 export async function deliver(env: Bindings, actor: Session | null, rows: Row<Notice>[]) {
  const sender = operatorMail(env), updated: { row: Row<Notice>; previous: Row<Notice> }[] = []
  for (const row of rows) {
+  if (row.payload.email === 'suppressed:preference') continue
   let outcome = 'not_configured'
   if (env.MAIL_PROVIDER === 'none') outcome = 'failed:mail_off'
   else if (sender && env.MAIL_FROM) {
