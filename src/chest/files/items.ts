@@ -48,7 +48,12 @@ export async function createItem(env: Bindings, s: Session, w: Who, input: any, 
  if (type === 'file') versions.push(more.version ?? await admit(env, bytes ?? fromBase64(input.base64), value, s.operator.email, arrival, input, input.device ? { device: input.device } : {}, !!more.backup?.backupFolder))
  const payload: Item = { space: p.space.id, parent, type, name: value, createdBy: s.operator.email, createdAt: at, updatedAt: at, restricted: more.restricted ?? false, noDownload: false, grants: [], ...access, trash: null, versions: [], current: null, ...more.backup }
  const row = fresh<Item>('item', versions[0] ? await versionPublication(env, p, payload, versions[0], input) : payload, more.key)
- await commit(env, s, [{ row }, ...more.ops?.(row) ?? []], { fences: [...p.fences,...more.fences ?? []], preconditions: more.preconditions, changes: [{ item: row.id, space: p.space.id, kind: 'create' }], audits: [{ action: type === 'folder' ? 'folder.create' : arrival === 'created' ? 'file.create' : 'file.upload', object: row.id, detail: { space: p.space.id, parent, version: row.payload.current, arrival } },...more.audits ?? []] })
+ // Guests can finish uploads from multiple tabs or invitations; check for a concurrent publication inside the batch.
+ const guestPreconditions = w.guest ? [{
+  sql: "INSERT INTO chest_assert(ok) SELECT NOT EXISTS(SELECT 1 FROM chest_records WHERE kind='item' AND json_extract(payload,'$.space')=? AND json_extract(payload,'$.parent') IS ? AND json_extract(payload,'$.trash') IS NULL AND lower(json_extract(payload,'$.name'))=lower(?))",
+  params: [p.space.id, parent, value],
+ }] : []
+ await commit(env, s, [{ row }, ...more.ops?.(row) ?? []], { fences: [...p.fences,...more.fences ?? []], preconditions: [...more.preconditions ?? [], ...guestPreconditions], changes: [{ item: row.id, space: p.space.id, kind: 'create' }], audits: [{ action: type === 'folder' ? 'folder.create' : arrival === 'created' ? 'file.create' : 'file.upload', object: row.id, detail: { space: p.space.id, parent, version: row.payload.current, arrival } },...more.audits ?? []] })
  if(type === 'file' && arrival !== 'conflict copy'){const {runArrival}=await import('../filing/rules');return (await runArrival(env,s,w,row,more.sender)).item}
  return row
 }

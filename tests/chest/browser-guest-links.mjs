@@ -36,3 +36,4 @@ try{
 }finally{await browser?.close();await h.close()}
 
 await (await import('./guest-editing-flow.mjs')).guestEditingFlow({browserProof:true});
+await import('./browser-guest-uploads.mjs');

@@ -189,7 +189,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "cc2b7c2c9e7771b15e86e14fdf7caff367478c6ca01ebfde25fe5ffeb22b367e",
+      "sha256": "912448da650bdd2b2bdfea6ff89825201fd8178c08d5b429f71c70a720e3ed08",
       "executable": false
     },
     "agent-surface.json": {
@@ -213,7 +213,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "bbe666789987d8177476f9a7eb0ba21c527e6773d7e14351487b7ed0856c601a",
+      "sha256": "793bdd116b5a781a89bb07fe5c214eb1a250da650656e4a20c2293d5b7a59ba7",
       "executable": false
     },
     "CLAUDE.md": {
@@ -221,7 +221,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "91e9af44d07562f4e37921cfde8d9fe4b02e652ca33cf8542efff8fd475b188f",
+      "sha256": "5bc30d353bbdfd569df0158f9f0409b597903a3226b8b283da00fb4346691825",
       "executable": false
     },
     "DEMO.md": {
@@ -317,7 +317,7 @@
       "executable": false
     },
     "docs/guest-collaboration.md": {
-      "sha256": "713e0aa360b5143f2923ec3ca6eb7b6d95340e78fb9fa9a7718c2930d5333b09",
+      "sha256": "a7fb4d3de8f8394388eb21dc4d1a407117afdddf6985a368d06208b189d7aa3e",
       "executable": false
     },
     "docs/hosting.md": {
@@ -705,7 +705,7 @@
       "executable": false
     },
     "public/chest-request.js": {
-      "sha256": "5a4a9358f09a1094a61260a949fd413b31f9ccfbffebbd50b0a6d0e00666069d",
+      "sha256": "2cc97e53bac529e7bcd1d7daa208b07ebd5a5bd98265df9688c2bc86649252b0",
       "executable": false
     },
     "public/chest-restricted-preview.css": {
@@ -2473,7 +2473,7 @@
       "executable": false
     },
     "src/chest/files/access.ts": {
-      "sha256": "33b80cfb81a724bed1057d551dafb62b7270bca37b16c861f879240248c2f499",
+      "sha256": "0af48f7415f4011f635f004cfa8ecb44893bba56d65119a1e472dc9bad4bd0a6",
       "executable": false
     },
     "src/chest/files/api.ts": {
@@ -2533,7 +2533,7 @@
       "executable": false
     },
     "src/chest/files/guest-mutations.ts": {
-      "sha256": "121d855e22e4e38d64ae3df95640c90bac360932cd273ebe4f382f201d535052",
+      "sha256": "fd7e080dcb8fed639cfbc7a4ddd4e4f03f7f41210222d106d1d5b3bc8b8c0716",
       "executable": false
     },
     "src/chest/files/guest-policy.ts": {
@@ -2545,7 +2545,7 @@
       "executable": false
     },
     "src/chest/files/items.ts": {
-      "sha256": "08678df6e0bc03bf770a39cb26c6f64a537e5560a3f9f37d55b752928cdeb539",
+      "sha256": "9917ad12b548d6e23c56f393ac188a0344a651bec5760f0a48b7bca5f062f3d1",
       "executable": false
     },
     "src/chest/files/link-archive.ts": {
@@ -2601,7 +2601,7 @@
       "executable": false
     },
     "src/chest/files/public.ts": {
-      "sha256": "7043d23a453d8e4a4736033e545c1e0ccb5bfbbb7f1fc93b5f45a747faae3c81",
+      "sha256": "f052d15d453642c30da1d2bfdfe8c4ed60779aba5ed1e2efc6fb127092a181ad",
       "executable": false
     },
     "src/chest/files/repo.ts": {
@@ -2745,7 +2745,7 @@
       "executable": false
     },
     "src/chest/files/ui-public.ts": {
-      "sha256": "cecc0c1f67398f95900dfb86ffdf563d0f855199a8355759a1c508d9fc703c15",
+      "sha256": "9e48e497d0c729464fdea8312529398e479d067436f18da563ac86632aa4747e",
       "executable": false
     },
     "src/chest/files/ui-restricted-preview.ts": {
@@ -2769,7 +2769,7 @@
       "executable": false
     },
     "src/chest/files/uploads.ts": {
-      "sha256": "92a5448fda6e71c9da550bbc6ef0216d1630628214eadb50a010afafd611073d",
+      "sha256": "3382c770cd5f0fdcede5b7ca4486f6ce42d249eed7f3ac2975790d1040620f50",
       "executable": false
     },
     "src/chest/files/views.ts": {
@@ -6149,7 +6149,11 @@
       "executable": false
     },
     "tests/chest/browser-guest-links.mjs": {
-      "sha256": "4c0c0584c5f9b16358eb1ff1f19c901d9f41ff96772857c35bc7e3d6dfd87e31",
+      "sha256": "a36295a9ff2dfe50adec6b896ece5c69155da2f961bd2531fee671d9aab5cca1",
+      "executable": false
+    },
+    "tests/chest/browser-guest-uploads.mjs": {
+      "sha256": "1c68902f551aae6a6c102abe54317671d662dee8d310199ef315e4249fb10b4d",
       "executable": false
     },
     "tests/chest/browser-intake.mjs": {
