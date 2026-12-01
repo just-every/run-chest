@@ -6065,7 +6065,7 @@
       "executable": false
     },
     "tests/chest/browser-collabora-links.mjs": {
-      "sha256": "54010d790e66db774091be4de782dfbf16b87646db752bfdd662395f24adf2c0",
+      "sha256": "db5bd31d462c02d805a2c514dd5ed94d68f76100ba9e649de7294cb62a1eaaa8",
       "executable": false
     },
     "tests/chest/browser-collection.mjs": {

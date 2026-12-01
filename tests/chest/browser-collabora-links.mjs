@@ -136,11 +136,19 @@ export async function liveCollaboraChestLinksJourney(h, owner, browser, {stage})
     const reader = await open(person);
     assert.equal((await post(reader.token, person, {action: 'search', q: 'contract'})).status, 403);
     const canvas = reader.frame.locator('#document-container');
-    if (width === 1440) await canvas.click({position: {x: 265, y: 231}});
-    else await canvas.tap({position: {x: 70, y: 92}});
-    const hyperlink = reader.frame.locator('#hyperlink-pop-up');
+    const hyperlink = reader.frame.locator('#hyperlink-pop-up').filter({visible: true});
     const openExternal = reader.frame.getByRole('button', {name: 'Open link', exact: true});
-    await hyperlink.filter({visible: true}).or(openExternal).first().waitFor({timeout: 5000});
+    const linkControl = hyperlink.or(openExternal).first();
+    if (width === 1440) await canvas.click({position: {x: 265, y: 231}});
+    else {
+     const position = {x: 70, y: 92};
+     await canvas.tap({position});
+     await expect(async () => {
+      if (!await linkControl.isVisible()) await canvas.click({position});
+      await expect(linkControl).toBeVisible({timeout: 1500});
+     }).toPass({timeout: 6000});
+    }
+    await linkControl.waitFor({timeout: 5000});
     if (await hyperlink.isVisible()) await hyperlink.click();
     const [destination] = await Promise.all([reader.page.waitForEvent('popup'), openExternal.click()]);
     await destination.waitForURL(url);
@@ -173,6 +181,13 @@ export async function liveCollaboraChestLinksJourney(h, owner, browser, {stage})
    await picker.getByRole('button', {name: 'Confirm external viewer grant to External Reader'}).click();
    await expect(picker.getByText('Viewer access granted.', {exact: true})).toBeVisible();
    assert.equal((await h.api(`/items/${visible.id}`, external.cookie)).role, 'viewer');
+   const audit = await h.api(`/audit?paginate=true&action=share.grant&object=${visible.id}`, owner);
+   const externalGrants = audit.rows
+    .filter(row => row.actor === staff.author.email)
+    .map(row => JSON.parse(row.detail))
+    .filter(detail => detail.principal === external.email);
+   assert.equal(externalGrants.length, 1);
+   assert.equal(externalGrants[0].humanConfirmed, true);
    await setSharing(true);
    await h.api(`/items/${source.id}/unshare`, owner, {principal: staff.author.email});
    assert.equal((await post(reopened.token, staff.author, {action: 'search', q: 'contract'})).status, 403);
