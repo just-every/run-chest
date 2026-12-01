@@ -6189,7 +6189,7 @@
       "executable": false
     },
     "tests/chest/browser-governance.mjs": {
-      "sha256": "840c9ec71f4f88641506eccbe545da2fef35d310ee9fb386f3c34f7f7cfcace5",
+      "sha256": "7e4689fce77220748fbbe4c7b025c068c0c5bd2ba6b60a8484ff223e61eae509",
       "executable": false
     },
     "tests/chest/browser-guest-links.mjs": {
