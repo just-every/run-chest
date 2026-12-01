@@ -49,13 +49,21 @@ type RunnerState = Transcript | { state: 'waiting' | 'busy' | 'missing' | 'faile
 export async function speechRequest(env: Bindings, endpoint: URL, checksum: string, mediaType: string, blob?: R2ObjectBody): Promise<RunnerState> {
  try {
   const headers = new Headers({ authorization: `Bearer ${env.CHEST_SPEECH_TOKEN}` })
-  if (blob) { headers.set('content-type', mediaType); headers.set('content-length', String(blob.size)) }
+  const signal = AbortSignal.timeout(10_000)
+  const upload = blob && new FixedLengthStream(blob.size)
+  if (blob && upload) {
+   headers.set('content-type', mediaType)
+   // Workerd derives the request length from the body. A busy runner may close
+   // the upload early, and the runner verifies the checksum before accepting it.
+   void blob.body.pipeTo(upload.writable, { signal }).catch(() => {})
+  }
   const response = await fetch(new URL(`/transcriptions/${checksum}`, endpoint), {
-   method: blob ? 'POST' : 'GET', headers, body: blob?.body, redirect: 'manual', signal: AbortSignal.timeout(10_000),
+   method: blob ? 'POST' : 'GET', headers, body: upload?.readable, redirect: 'manual', signal,
   })
   if (!response.ok || response.status === 202) {
    await response.body?.cancel()
    switch (response.status) {
+    case 400: return { state: 'failed' }
     case 202: return { state: 'waiting' }
     case 404: return { state: 'missing' }
     case 429: return { state: 'busy' }
@@ -68,7 +76,7 @@ export async function speechRequest(env: Bindings, endpoint: URL, checksum: stri
   if (r.checksum !== checksum) return { state: 'failed' }
   if (['failed', 'no_audio', 'unsupported_language'].includes(r.state)) return { state: r.state }
   if (r.state !== 'done' || typeof r.model !== 'string' || !/^faster-whisper\/[\w.-]{1,100}$/.test(r.model) ||
-      ![null, 'en', 'es'].includes(r.language) || !(r.confidence === null || r.confidence >= 0 && r.confidence <= 1 && typeof r.confidence === 'number') ||
+      ![null, 'en', 'es'].includes(r.language) || !(r.confidence === null || typeof r.confidence === 'number' && r.confidence >= 0 && r.confidence <= 1) ||
       !Number.isInteger(r.indexedThroughMs) || r.indexedThroughMs < 0 || r.indexedThroughMs > SPEECH_SECONDS * 1000 ||
       typeof r.partial !== 'boolean' || !Array.isArray(r.segments) || r.segments.length > 5000) return { state: 'failed' }
 

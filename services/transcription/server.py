@@ -32,18 +32,19 @@ JOB_PATH = re.compile(r"/transcriptions/([a-f0-9]{64})")
 def transcribe(model, label, checksum, original, demuxer):
     # Force an admitted demuxer, disable QuickTime external data references (off
     # by default), and permit no network protocols or user-supplied paths.
-    with tempfile.TemporaryDirectory(prefix="chest-speech-") as workspace:
-        source = Path(workspace) / "original"
-        source.write_bytes(original)
+    with tempfile.TemporaryFile(prefix="chest-speech-") as source:
+        source.write(original)
+        source.seek(0)
+        fd = source.fileno()
         del original
         demuxer_options = ["-enable_drefs", "0"] if demuxer == "mov" else []
         decoded = subprocess.run([
-            "ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error",
+            "ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-filter_threads", "1",
             "-protocol_whitelist", "file", "-threads", "1", "-f", demuxer,
-            *demuxer_options, "-i", str(source), "-map", "0:a:0",
+            *demuxer_options, "-i", f"/dev/fd/{fd}", "-map", "0:a:0",
             "-vn", "-sn", "-dn", "-t", str(MAX_SECONDS + 1),
             "-ac", "1", "-ar", str(SAMPLE_RATE), "-f", "f32le", "pipe:1",
-        ], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=90, check=False)
+        ], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=90, check=False, pass_fds=(fd,))
     if decoded.returncode or not decoded.stdout:
         return {"state": "no_audio", "checksum": checksum}
 
@@ -141,6 +142,10 @@ def handler(runner, token):
             with runner.lock:
                 runner.prune()
                 result = runner.receipts.get(checksum)
+                # Return unexpected runner failures once so "Read again" can
+                # submit the original again after the operator fixes the cause.
+                if result and result[1]["state"] == "failed":
+                    del runner.receipts[checksum]
                 active = runner.active == checksum
             if result:
                 self.reply(200, result[1])
@@ -182,6 +187,16 @@ def handler(runner, token):
     return Handler
 
 
+class Server(ThreadingHTTPServer):
+    def __init__(self, port, runner, token):
+        self.runner = runner
+        super().__init__(("127.0.0.1", port), handler(runner, token))
+
+    def service_actions(self):
+        with self.runner.lock:
+            self.runner.prune()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model", type=Path, required=True, help="Path to a local multilingual CTranslate2 Whisper model")
@@ -190,11 +205,13 @@ def main():
     token = os.environ.get("CHEST_SPEECH_TOKEN", "")
     if len(token) < 32 or not token.isascii() or any(c.isspace() for c in token):
         parser.error("Set CHEST_SPEECH_TOKEN to a private ASCII value of at least 32 characters")
-    if not args.model.is_dir() or not re.fullmatch(r"[\w.-]{1,100}", args.model.name, re.ASCII):
-        parser.error("Choose an existing local model directory with a short name")
+    if not (args.model / "tokenizer.json").is_file() or not re.fullmatch(r"[\w.-]{1,100}", args.model.name, re.ASCII):
+        parser.error("Choose a complete local model directory with a short name and tokenizer.json")
     model = WhisperModel(str(args.model.resolve()), device="cpu", compute_type="int8", cpu_threads=2, local_files_only=True)
+    if "es" not in model.supported_languages:
+        parser.error("Choose a multilingual model, such as Whisper base")
     runner = Runner(model, f"faster-whisper/{args.model.name}")
-    with ThreadingHTTPServer(("127.0.0.1", args.port), handler(runner, f"Bearer {token}".encode())) as server:
+    with Server(args.port, runner, f"Bearer {token}".encode()) as server:
         print(f"CHEST_SPEECH_READY {server.server_port}", flush=True)
         server.serve_forever()
 

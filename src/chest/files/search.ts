@@ -4,14 +4,14 @@ import { allowed, everything, type Who } from './access'
 import { maybe } from './repo'
 import { type Link, type Prefs } from './model'
 import { hiddenMerged } from '../filing/duplicate-view'
-import { textHits, type Extraction } from '../read/jobs'
+import { extractionFormats, textHits } from '../read/jobs'
 import { permittedLinks } from './link-policy'
 import { ancestors, category, filters, matches, sharedBy } from './search-filters'
 
 // Access is resolved before filtering, counting, ranking or building suggestions. An index never grants access.
 export async function search(env: Bindings, w: Who, url: URL) {
  const q = (url.searchParams.get('q') || '').trim().toLowerCase(), f = filters(url.searchParams), all = await everything(env,w), entries = [...all.values()], hidden = await hiddenMerged(env,w,entries)
- const read = await textHits(env,q), formats = new Map((await list<Extraction>(env,'extract')).map(r => [r.id.slice(8), r.payload.format || '']))
+ const read = await textHits(env,q), formats = await extractionFormats(env)
  const prefs = (await maybe<Prefs>(env,'prefs',`prefs:${w.email}`))?.payload, links = await permittedLinks(env,await list<Link>(env,'link'),new Map(entries.map(e => [e.row.id,e.space.id])))
  const result: any[] = [], locations = new Map<string,string>(), people = new Set<string>(), types: Record<string,number> = {}
  for (const e of entries) {
@@ -23,8 +23,7 @@ export async function search(env: Bindings, w: Who, url: URL) {
    people.add(p.createdBy); people.add(e.space.payload.kind === 'personal' ? e.space.payload.owner : p.filing?.owner ?? e.space.payload.owner); authors.forEach(a => people.add(a))
   }
   if (!matches(e,all,w,f,prefs?.starred ?? [],authors)) continue
-  const current = p.versions.find(v => v.id === p.current), kind = p.type === 'folder' ? 'folders' : category(current,formats.get(current?.checksum ?? ''))
-  if (f.type.length && !f.type.includes(kind)) continue
+  const current = p.versions.find(v => v.id === p.current)
   const metadata = [p.name,...(p.tags ?? []),JSON.stringify(p.filing?.fields ?? {}),p.filing?.owner ?? e.space.payload.owner,p.createdBy,p.updatedAt,...ancestors(e,all).filter(a => a.state.role).map(a => a.row.payload.name)].join(' ').toLowerCase()
   const metadataHit = !!q && metadata.includes(q), versions = f.versions === 'any' ? [current,...p.versions.slice().reverse().filter(v => v.id !== p.current)].filter(v => !!v) : current ? [current] : []
   const canRead = allowed(e,'download')
@@ -35,6 +34,9 @@ export async function search(env: Bindings, w: Who, url: URL) {
   if (q && !metadataHit && !found) continue
   const at = q && version && canRead ? version.text.toLowerCase().indexOf(q) : -1
   const hit = version && canRead && at < 0 ? read.get(version.checksum) : undefined
+  const categorized = hit?.speech ? version : current
+  const kind = p.type === 'folder' ? 'folders' : category(categorized, formats.get(categorized?.checksum ?? ''))
+  if (f.type.length && !f.type.includes(kind)) continue
   const snippet = at >= 0 ? version!.text.slice(Math.max(0,at-24),at+q.length+80) : hit?.snippet ?? ''
   const earlier = !!version && version.id !== p.current
   types[kind] = (types[kind] ?? 0) + 1

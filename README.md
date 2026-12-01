@@ -48,8 +48,9 @@ shared too widely, with **Make private**.
 
 **Search and reading.** Search covers file names and the words inside PDFs and
 Word, Excel, PowerPoint and OpenDocument files, read in the Worker, and scans
-and photos, read by an AI model with the owner's own key. Every result follows
-current access.
+and photos, read by an AI model with the owner's own key. A local runner also
+makes English and Spanish recordings searchable with timestamped snippets.
+Every result follows current access. [Search and runner setup](docs/search.md).
 
 **The Library.** For records that need sign-off: create a collection and a
 document type, then upload a record; the forms show each type's own fields.

@@ -10,8 +10,8 @@ The primary journey: create a team space, move originals and rights in, install 
 | --- | ---: | ---: | ---: | ---: |
 | Core | 40 | 45 | 38 | 123 |
 | Agent surface | 0 | 2 | 24 | 26 |
-| Later | 1 | 4 | 16 | 21 |
-| Full target | 41 | 51 | 78 | 170 |
+| Later | 2 | 4 | 15 | 21 |
+| Full target | 42 | 51 | 77 | 170 |
 
 Judged from the code and tests at commit `9e923814f40e83242ce8b8e8c6cc73fcae7a8ab7` (21 October 2026). Field proof register: 25 rows; 0 passed, 0 failed, 25 not run.
 
@@ -2352,15 +2352,17 @@ Later · target · **missing** · From MOBILE-001 · Register R-24
 
 #### SEARCH-004 — Audio and video transcripts
 
-Later · target · **missing** · From SEARCH-001
+Later · target · **done** · From SEARCH-001
 
 **Requirement.** English and Spanish speech in MP4, MOV, MP3, WAV and M4A is transcribed and indexed under SEARCH-001's provenance and access rules.
 
 **Acceptance.**
-1. A spoken phrase in an MP4 fixture is found, with the transcript's provenance shown.
+1. Spoken phrases absent from filenames and metadata are found in English and Spanish fixtures across MP4, MOV, MP3, WAV and M4A.
+2. A transcript hit shows the exact matching version, the time range, language and reader provenance. Replacing the original moves the earlier transcript hit to the retained-version search.
+3. A revoked collaborator no longer gets results, counts or snippets from those transcripts.
 
-**Evidence.** None.
-**Gap.** No delivered workflow.
+**Evidence.** `tests/chest/transcripts.mjs`; `docs/search.md`
+**Gap.** None.
 
 #### EDIT-010 — Chest commands inside the editor
 

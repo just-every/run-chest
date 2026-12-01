@@ -32,8 +32,8 @@ export async function harness({edge,bindings={},hostname='127.0.0.1',tls,publicO
  let worker,migrated=false;
  // The numbered migrations, in order, once; a restart keeps the persisted data.
  async function migrate(){const db=await worker.getD1Database('DB'),folder='migrations/core';for(const file of (await readdir(folder)).filter(f=>f.endsWith('.sql')).sort())for(const statement of splitSql(await readFile(join(folder,file),'utf8')))await db.prepare(statement).run();migrated=true}
- async function start(){
-  const initial=port===0,requestedPort=port,config=()=>({...convertV4MiniflareOptions({host:hostname,port:requestedPort,https:true,httpsKey:tls?.key,httpsCert:tls?.cert,...(publicOrigin?{upstream:publicOrigin}:{}),...options,bindings:vars,outboundService,unsafeTriggerHandlers:true}),resourcePersistencePath:directory});
+ async function start({directOutbound=false}={}){
+  const initial=port===0,requestedPort=port,config=()=>({...convertV4MiniflareOptions({host:hostname,port:requestedPort,https:true,httpsKey:tls?.key,httpsCert:tls?.cert,...(publicOrigin?{upstream:publicOrigin}:{}),...options,bindings:vars,...(directOutbound?{}:{outboundService}),unsafeTriggerHandlers:true}),resourcePersistencePath:directory});
   worker=new Miniflare(config());const ready=await worker.ready;
   // Let Workerd bind port zero itself. Selecting then releasing an ephemeral port races its loopback sockets.
   if(initial){port=Number(ready.port);origin=publicOrigin??`https://${hostname}:${port}`;vars.AUTH_ORIGIN=origin;await worker.setOptions(config())}

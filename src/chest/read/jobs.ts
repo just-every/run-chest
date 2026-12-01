@@ -265,7 +265,7 @@ export async function requeue(env: Bindings, checksum?: string) {
  for (const row of rows) {
   if (row.kind === 'extract') {
    const x = row.payload as Extraction, pages = x.pages.map(p => p.source !== 'text' && (p.state === 'failed' || p.state === 'waiting') ? { ...p, state: 'waiting' as const, attempts: 0, problem: undefined } : p)
-   if (SPEECH_TYPES.includes(x.mediaType) && ['failed', 'unavailable'].includes(x.state)) await save(env, row, { ...x, state: 'queued', problem: null, lease: null })
+   if (checksum && SPEECH_TYPES.includes(x.mediaType) && ['failed', 'unavailable'].includes(x.state)) await save(env, row, { ...x, state: 'queued', problem: null, lease: null })
    else if (x.pages.length && pages.some(p => p.state === 'waiting')) await save(env, row, { ...x, pages, state: 'reading', problem: null, lease: null })
   } else if (['needs_key', 'unavailable', 'failed'].includes(row.payload.state)) await save(env, row, { ...row.payload, state: 'waiting', attempts: 0, problem: null, lease: null })
  }
@@ -281,6 +281,10 @@ export const extraction = async (env: Bindings, checksum: string) => {
  const row = await maybe<Extraction>(env, 'extract', extractId(checksum))
  return row && (row.payload.mediaType === RTF_MEDIA_TYPE || row.payload.format === 'RTF document') && row.payload.parser !== RTF_PARSER ? null : row
 }
+export async function extractionFormats(env: Bindings) {
+ const { results } = await env.DB.prepare("SELECT id, json_extract(payload,'$.format') AS format FROM chest_records WHERE kind='extract' AND json_extract(payload,'$.format') IS NOT NULL").all<{ id: string; format: string }>()
+ return new Map(results.map(r => [r.id.slice('extract:'.length), r.format]))
+}
 // Text search over extracted text: the hashes whose text holds the query, with a snippet. Callers only ask about
 // versions the person can open.
 export type TextHit = { snippet: string; speech?: SpeechMatch }
@@ -289,12 +293,12 @@ export async function textHits(env: Bindings, q: string): Promise<Map<string, Te
  // SQLite lower only folds ASCII; native RTF readings also retain their Unicode-folded search text.
  const rows = (await env.DB.prepare(`SELECT id, json_extract(payload,'$.text') AS text, json_extract(payload,'$.speech') AS speech FROM chest_records WHERE kind='extract' AND (NOT (coalesce(json_extract(payload,'$.mediaType'),'')=? OR coalesce(json_extract(payload,'$.format'),'')='RTF document') OR json_extract(payload,'$.parser')=?) AND instr(coalesce(json_extract(payload,'$.searchText'),lower(json_extract(payload,'$.text'))), ?) > 0`).bind(RTF_MEDIA_TYPE,RTF_PARSER,q.toLowerCase()).all()).results as { id: string; text: string; speech: string | null }[]
  // The snippet starts at a word a little before the match, so the match stays in view on a one-line result row.
- const snippet = (text: string) => { const at = text.toLowerCase().indexOf(q.toLowerCase()), from = Math.max(0, at - 24), start = from && text.slice(from, at).search(/\s/) >= 0 ? from + text.slice(from, at).search(/\s/) + 1 : from
+ const snippet = (text: string, at: number) => { const from = Math.max(0, at - 24), start = from && text.slice(from, at).search(/\s/) >= 0 ? from + text.slice(from, at).search(/\s/) + 1 : from
   return (start ? '…' : '') + text.slice(start, at + q.length + 80).replaceAll(SEP, ' ').replace(/\s+/g, ' ').trim() }
  return new Map(rows.map(r => {
   const at = r.text.toLowerCase().indexOf(q.toLowerCase())
   const spoken = r.speech && speechMatch(JSON.parse(r.speech), at, q.length)
-  return [r.id.slice('extract:'.length), { snippet: snippet(r.text), ...(spoken ? { speech: spoken } : {}) }]
+  return [r.id.slice('extract:'.length), { snippet: snippet(r.text, at), ...(spoken ? { speech: spoken } : {}) }]
  }))
 }
 // A page image as read. Archives carry originals only, so after a restore the copy is made again from the original,

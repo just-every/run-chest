@@ -29,6 +29,55 @@ binary formats stay Other. OCR requires the installation's reader key; unread
 content and unsupported formats are described on each file page. The complete
 format and native-app targets remain partial in the contract.
 
+## Search spoken words in recordings
+
+A Chest installation running on your computer can index English and Spanish
+speech in MP4, MOV, MP3, WAV and M4A. The file's **Transcript** section shows
+reading progress and searchable text. Search for a phrase under **Files**. Results
+with a transcript match show the time range, detected language and model. Choose
+**Any retained version** to include speech from earlier uploads. Search and
+transcript access follow your current permission to open the original. In the
+search response, `matchedVersion` identifies the source and `speech` has
+`startMs`, `endMs`, `language`, `confidence`, `parser` and `model`.
+Confidence is the model's estimate for the language.
+
+### Start the local runner
+
+Install FFmpeg and Python 3.10 or later on the Linux or macOS computer
+running Chest. In a checkout, set up the runner and download the multilingual Whisper base model
+once. The runner uses the installed model for inference on that computer.
+
+```sh
+python3 -m venv .cache/chest-speech/venv
+.cache/chest-speech/venv/bin/pip install -r services/transcription/requirements.txt
+.cache/chest-speech/venv/bin/python -c 'from faster_whisper.utils import download_model; download_model("base", output_dir=".cache/chest-speech/base")'
+```
+
+Run `rer setup` first so this checkout has a private `.dev.vars` file. In that
+file, set `CHEST_SPEECH_URL=http://127.0.0.1:8795` and
+`CHEST_SPEECH_TOKEN` to a fresh random token of at least 32 ASCII characters.
+Export the same token in the runner's private shell environment. Use a separate
+runner and token per installation, and keep the runner on loopback. If you set
+`CHEST_OUTBOUND_HOSTS`, include `127.0.0.1`. From the checkout, start the runner and then start or restart `rer dev` in a second shell.
+
+```sh
+.cache/chest-speech/venv/bin/python services/transcription/server.py --model .cache/chest-speech/base
+```
+
+Chest transcribes the first audio track. The local runner accepts recordings up
+to 50 MB and indexes up to the first 30 minutes, with a visible partial state
+if it reaches a duration or text limit. Existing recordings with the listed file
+extensions are checked against their original bytes when the runner is available.
+Indexed transcripts stay with the retained originals and are erased with them.
+The runner holds temporary results in memory for up to ten minutes for Chest
+to collect. Cloudflare-hosted Workers cannot reach this loopback runner.
+
+With a built Worker, run the real English/Spanish search and revocation test:
+
+```sh
+CHEST_SPEECH_MODEL=.cache/chest-speech/base CHEST_SPEECH_PYTHON=.cache/chest-speech/venv/bin/python pnpm run test:chest:transcripts
+```
+
 ## Confirm values read from scans
 
 In a folder with a document type, a scanned PDF or photo is read for that

@@ -720,7 +720,9 @@ The CHEST-10 reviewer duty combines with any role from commenter up and adds no 
 **Requirement.** English and Spanish speech in MP4, MOV, MP3, WAV and M4A is transcribed and indexed under SEARCH-001's provenance and access rules.
 
 **Acceptance.**
-1. A spoken phrase in an MP4 fixture is found, with the transcript's provenance shown.
+1. Spoken phrases absent from filenames and metadata are found in English and Spanish fixtures across MP4, MOV, MP3, WAV and M4A.
+2. A transcript hit shows the exact matching version, the time range, language and reader provenance. Replacing the original moves the earlier transcript hit to the retained-version search.
+3. A revoked collaborator no longer gets results, counts or snippets from those transcripts.
 
 #### SEARCH-002 — Typed fields read from scans
 
@@ -2304,8 +2306,8 @@ ADMIN-006 runtime source is judged from commit 9d951ccdecac60aea1be5f560119bf2cd
 | Clauses | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
 | Published | 11 | 2 | 0 | 13 |
-| Target and push further | 30 | 49 | 78 | 157 |
-| All | 41 | 51 | 78 | 170 |
+| Target and push further | 31 | 49 | 77 | 157 |
+| All | 42 | 51 | 77 | 170 |
 
 | Clause | Title | Kind | Status | Evidence | Gap |
 | --- | --- | --- | --- | --- | --- |
@@ -2365,7 +2367,7 @@ ADMIN-006 runtime source is judged from commit 9d951ccdecac60aea1be5f560119bf2cd
 | `PREVIEW-002` | Previews for creative and CAD formats | target | partial | `tests/chest/browser-preview.mjs` | The evidence names no RAW, ProRes, design or CAD renderer ("video and design rendering remain incomplete"). |
 | `SEARCH-001` | Text and scans become searchable | target | partial | `tests/chest/reading.mjs`; `tests/chest/files.mjs`; `tests/chest/search.mjs`; `tests/chest/browser-search.mjs`; `tests/chest/scan-fields.mjs` | Legacy Office, iWork, Google export and EML/MSG extraction are missing, and native RTF displayed text is delivered; all other non-RTF matrix acceptance remains unproved, and OCR is unavailable on RER Managed until an egress relay exists. |
 | `SEARCH-003` | Search filters | target | partial | `tests/chest/search.mjs`; `tests/chest/browser-search.mjs` | Fresh-judge candidate: the old gap's remaining filter work was the native apps, now PREVIEW-003. |
-| `SEARCH-004` | Audio and video transcripts | target | missing |  | No delivered workflow. |
+| `SEARCH-004` | Audio and video transcripts | target | done | `tests/chest/transcripts.mjs`; `docs/search.md` |  |
 | `SEARCH-002` | Typed fields read from scans | target | partial | `tests/chest/reading.mjs`; `tests/chest/scan-fields.mjs`; `tests/chest/browser-scan-fields.mjs`; `tests/chest/ask-live.mjs`; `tests/chest/governance.mjs` | Readings that fill typed fields without an editor, where the company's policy allows it, are not built: today every reading waits for an editor, which is the held-policy journey. RL-103's rider on human confirmation goes back to ct under the contract standard's Agent surface rule. Uncommon TIFF encodings and age-based expiry stay unavailable, and the native scan panel is PREVIEW-003. |
 | `EDIT-001` | The shipped independent editor | target | partial | `services/collabora/compose.yaml`; `tests/chest/collabora-live.mjs` | Installer and default-provider packaging remain; the live runs use a configured CODE service. |
 | `EDIT-005` | Co-authoring sessions | target | partial | `tests/chest/collabora-live.mjs`; `tests/chest/wopi-flow.mjs`; `tests/chest/office.mjs`; `docs/office.md` | DOCX co-editing by staff and a verified guest is proven with real CODE; XLSX and PPTX co-authoring and the formula and presentation round trips remain. Licensed desktop Office round trips are R-8. |

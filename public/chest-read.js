@@ -5,7 +5,7 @@
   const boxes = [...document.querySelectorAll('[data-reading-poll]')]
   if (!boxes.length || !window.fetch) return
   const busy = s => ['queued', 'reading', 'waiting'].includes(s)
-  const line = r => r.state === 'queued' ? 'Waiting to be read.' : `Reading: ${r.pages.filter(p => p.state !== 'waiting').length} of ${r.pages.length} page${r.pages.length === 1 ? '' : 's'} done.`
+  const line = r => r.recording ? (r.state === 'queued' ? 'Waiting for transcription.' : 'Transcribing with the local runner.') : r.state === 'queued' ? 'Waiting to be read.' : `Reading: ${r.pages.filter(p => p.state !== 'waiting').length} of ${r.pages.length} page${r.pages.length === 1 ? '' : 's'} done.`
   const started = Date.now()
   for (const url of new Set(boxes.map(b => b.dataset.readingPoll))) {
     const mine = boxes.filter(b => b.dataset.readingPoll === url)
