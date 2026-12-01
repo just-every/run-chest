@@ -14,6 +14,7 @@ import { readFields, ReaderError, transcribe, type Proposal, type ReaderConfig, 
 import { readerState } from './settings'
 import { reserveScan } from './scan-policy'
 import { tiff, tiffPages, TiffProblem } from './tiff'
+import { SPEECH_BYTES, SPEECH_PARSER, SPEECH_TYPES, speechEndpoint, speechMatch, speechRequest, speechType, type Speech, type SpeechMatch } from './speech'
 // Reading runs in the background, one small unit at a time: open a file and read its PDF text layer, then read one
 // scanned page or photo with the AI model, then the next. Each unit saves its progress, so a page that is interrupted
 // (a Worker stopped, a provider timeout) is picked up again by the next unit; uploads never wait for any of it.
@@ -21,11 +22,12 @@ import { tiff, tiffPages, TiffProblem } from './tiff'
 // Unknown binaries are looked at too: Word, Excel, PowerPoint and OpenDocument files are recognised from their contents.
 const RTF_MEDIA_TYPE = 'application' + '/rtf'
 export const READABLE = [RTF_MEDIA_TYPE, 'application/pdf', 'image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/heic', 'image/tiff', 'application/octet-stream']
+export const EXTRACTABLE = [...READABLE, ...SPEECH_TYPES]
 export type Page = { n: number; source: 'text' | 'scan' | 'photo'; state: 'done' | 'waiting' | 'failed' | 'empty' | 'skipped'; chars: number; language?: string; confidence?: number; image?: { mediaType: string; width: number; height: number }; problem?: string; attempts?: number }
 export type ExtractState = 'queued' | 'reading' | 'done' | 'partial' | 'failed' | 'unsupported' | 'needs_key' | 'unavailable'
 // The record's ID is `extract:<SHA-256>`: identical bytes are read once. The payload never repeats the hash, so it
 // never counts as a reference to the original when a file is erased.
-export type Extraction = { mediaType: string; size: number; state: ExtractState; format?: string; searchText?: string; parser?: string; errorAt?: number | null; pages: Page[]; text: string; truncatedAt: number | null; model: string | null; problem: string | null; lease: string | null; usage: { input: number; output: number }; createdAt: string; updatedAt: string }
+export type Extraction = { mediaType: string; size: number; state: ExtractState; format?: string; speech?: Speech; searchText?: string; parser?: string; errorAt?: number | null; pages: Page[]; text: string; truncatedAt: number | null; model: string | null; problem: string | null; lease: string | null; usage: { input: number; output: number }; createdAt: string; updatedAt: string }
 export type ReadingState = 'waiting' | 'reading' | 'done' | 'failed' | 'not_scan' | 'no_fields' | 'needs_key' | 'unavailable'
 export type Decision = { status: 'accepted' | 'corrected' | 'rejected'; value: unknown; by: string; at: string }
 export type Reading = { schema?: string; schemaRevision?: string; unchanged?: number; document: string; version: string; checksum: string; state: ReadingState; proposals: (Proposal & { decision?: Decision })[]; model: string | null; problem: string | null; lease: string | null; attempts: number; usage: { input: number; output: number }; createdAt: string; updatedAt: string }
@@ -47,23 +49,29 @@ async function save<T extends { updatedAt: string }>(env: Bindings, row: Row<T>,
 // Every readable version of a file or record gets its extraction; the newest version of a record whose type has
 // fields gets a field reading. Both are created as waiting work.
 async function discover(env: Bindings) {
- const at = now(), types = READABLE.map(() => '?').join(',')
+ const at = now(), types = EXTRACTABLE.map(() => '?').join(','), fieldTypes = READABLE.map(() => '?').join(',')
  // Invalidate old RTF readings before reuse; clearing the revision also fences an older running reader.
  const upgraded = await env.DB.prepare(`UPDATE chest_records SET payload=json_set(payload,'$.parser',?,'$.state','queued','$.pages',json('[]'),'$.text','','$.searchText','','$.truncatedAt',NULL,'$.problem',NULL,'$.lease',NULL,'$.updatedAt',?),revision=? WHERE kind='extract' AND (json_extract(payload,'$.mediaType')=? OR json_extract(payload,'$.format')='RTF document') AND coalesce(json_extract(payload,'$.parser'),'')<>?`).bind(RTF_PARSER, at, crypto.randomUUID(), RTF_MEDIA_TYPE, RTF_PARSER).run()
- const versions = (await env.DB.prepare(`SELECT DISTINCT json_extract(v.value,'$.checksum') AS checksum, json_extract(v.value,'$.mediaType') AS mediaType, json_extract(v.value,'$.size') AS size FROM chest_records r, json_each(r.payload,'$.versions') v WHERE r.kind IN ('item','document') AND json_extract(v.value,'$.mediaType') IN (${types}) AND NOT EXISTS (SELECT 1 FROM chest_records e WHERE e.id='extract:'||json_extract(v.value,'$.checksum')) LIMIT 25`).bind(...READABLE).all()).results as { checksum: string; mediaType: string; size: number }[]
- const latest = (await env.DB.prepare(`SELECT r.id AS document, json_extract(r.payload,'$.versions[#-1].id') AS version, json_extract(r.payload,'$.versions[#-1].checksum') AS checksum FROM chest_records r WHERE ((r.kind='document' AND json_extract(r.payload,'$.trash')=0) OR (r.kind='item' AND json_extract(r.payload,'$.trash') IS NULL AND json_extract(r.payload,'$.filing.schema') IS NOT NULL)) AND json_extract(r.payload,'$.versions[#-1].mediaType') IN (${types}) AND NOT EXISTS (SELECT 1 FROM chest_records x WHERE x.id='reading:'||r.id||':'||json_extract(r.payload,'$.versions[#-1].id')) LIMIT 25`).bind(...READABLE).all()).results as { document: string; version: string; checksum: string }[]
+ // Earlier uploads recorded speech formats as unknown. The filename only schedules a recheck;
+ // the original's signature and the decoder must both identify the recording.
+ const earlierAudio = speechEndpoint(env) && await env.DB.prepare(`UPDATE chest_records SET payload=json_set(payload,'$.parser',?,'$.state','queued','$.problem',NULL,'$.lease',NULL,'$.updatedAt',?),revision=?
+  WHERE kind='extract' AND json_extract(payload,'$.mediaType')='application/octet-stream' AND json_extract(payload,'$.state')='unsupported' AND coalesce(json_extract(payload,'$.parser'),'')<>? AND id IN (
+   SELECT 'extract:'||json_extract(v.value,'$.checksum') FROM chest_records r,json_each(r.payload,'$.versions') v WHERE r.kind IN ('item','document')
+    AND lower(substr(json_extract(v.value,'$.filename'),-4)) IN ('.mp4','.mov','.mp3','.wav','.m4a'))`).bind(SPEECH_PARSER, at, crypto.randomUUID(), SPEECH_PARSER).run()
+ const versions = (await env.DB.prepare(`SELECT DISTINCT json_extract(v.value,'$.checksum') AS checksum, json_extract(v.value,'$.mediaType') AS mediaType, json_extract(v.value,'$.size') AS size FROM chest_records r, json_each(r.payload,'$.versions') v WHERE r.kind IN ('item','document') AND json_extract(v.value,'$.mediaType') IN (${types}) AND NOT EXISTS (SELECT 1 FROM chest_records e WHERE e.id='extract:'||json_extract(v.value,'$.checksum')) LIMIT 25`).bind(...EXTRACTABLE).all()).results as { checksum: string; mediaType: string; size: number }[]
+ const latest = (await env.DB.prepare(`SELECT r.id AS document, json_extract(r.payload,'$.versions[#-1].id') AS version, json_extract(r.payload,'$.versions[#-1].checksum') AS checksum FROM chest_records r WHERE ((r.kind='document' AND json_extract(r.payload,'$.trash')=0) OR (r.kind='item' AND json_extract(r.payload,'$.trash') IS NULL AND json_extract(r.payload,'$.filing.schema') IS NOT NULL)) AND json_extract(r.payload,'$.versions[#-1].mediaType') IN (${fieldTypes}) AND NOT EXISTS (SELECT 1 FROM chest_records x WHERE x.id='reading:'||r.id||':'||json_extract(r.payload,'$.versions[#-1].id')) LIMIT 25`).bind(...READABLE).all()).results as { document: string; version: string; checksum: string }[]
  const insert = (key: string, kind: string, payload: unknown) => env.DB.prepare('INSERT INTO chest_records(id,kind,payload,revision) VALUES(?,?,?,?) ON CONFLICT(id) DO NOTHING').bind(key, kind, JSON.stringify(payload), crypto.randomUUID())
  const statements = [
   ...versions.map(v => insert(extractId(v.checksum), 'extract', { mediaType: v.mediaType, size: v.size, state: 'queued', pages: [], text: '', truncatedAt: null, model: null, problem: null, lease: null, usage: { input: 0, output: 0 }, createdAt: at, updatedAt: at } satisfies Extraction)),
   ...latest.map(r => insert(readingId(r.document, r.version), 'reading', { document: r.document, version: r.version, checksum: r.checksum, state: 'waiting', proposals: [], model: null, problem: null, lease: null, attempts: 0, usage: { input: 0, output: 0 }, createdAt: at, updatedAt: at } satisfies Reading)),
  ]
  if (statements.length) await env.DB.batch(statements)
- return statements.length > 0 || upgraded.meta.changes > 0
+ return statements.length > 0 || upgraded.meta.changes > 0 || (!!earlierAudio && earlierAudio.meta.changes > 0)
 }
 // The next unit: an extraction with work left, or a field reading whose extraction has finished.
 async function nextUnit(env: Bindings): Promise<Row<any> | null> {
  const t = now()
- const extract = await env.DB.prepare(`SELECT * FROM chest_records WHERE kind='extract' AND json_extract(payload,'$.state') IN ('queued','reading') AND coalesce(json_extract(payload,'$.lease'),'')<? ORDER BY json_extract(payload,'$.createdAt') LIMIT 1`).bind(t).first()
+ const extract = await env.DB.prepare(`SELECT * FROM chest_records WHERE kind='extract' AND (json_extract(payload,'$.state') IN ('queued','reading') OR (? AND json_extract(payload,'$.state')='unavailable' AND json_extract(payload,'$.parser')=?)) AND coalesce(json_extract(payload,'$.lease'),'')<? ORDER BY json_extract(payload,'$.createdAt') LIMIT 1`).bind(speechEndpoint(env) ? 1 : 0, SPEECH_PARSER, t).first()
  if (extract) return decode(extract)
  const reading = await env.DB.prepare(`SELECT r.* FROM chest_records r WHERE r.kind='reading' AND json_extract(r.payload,'$.state') IN ('waiting','reading') AND coalesce(json_extract(r.payload,'$.lease'),'')<? AND EXISTS (SELECT 1 FROM chest_records e WHERE e.id='extract:'||json_extract(r.payload,'$.checksum') AND json_extract(e.payload,'$.state') NOT IN ('queued','reading')) ORDER BY json_extract(r.payload,'$.createdAt') LIMIT 1`).bind(t).first()
  return reading ? decode(reading) : null
@@ -77,8 +85,43 @@ async function original(env: Bindings, checksum: string, size: number) {
 const join = (parts: string[]) => { const text = parts.join(SEP); return text.length > MAX_TEXT ? { text: text.slice(0, MAX_TEXT), truncatedAt: MAX_TEXT } : { text, truncatedAt: null } }
 const finished = (pages: Page[]): ExtractState => pages.some(p => p.state === 'waiting') ? 'reading' : pages.some(p => p.state === 'failed') ? 'partial' : 'done'
 
+async function transcribeRecording(env: Bindings, row: Row<Extraction>, mediaType: string) {
+ const x = { ...row.payload, mediaType, format: mediaType, parser: SPEECH_PARSER }, checksum = row.id.slice('extract:'.length)
+ const stop = (state: ExtractState, problem: string | null) => save(env, row, { ...x, state, problem, lease: null })
+ if (x.size > SPEECH_BYTES) return stop('unsupported', `Recordings over ${SPEECH_BYTES / 1e6} MB are not transcribed.`)
+ const endpoint = speechEndpoint(env)
+ if (!endpoint) return stop('unavailable', 'Set up the local transcription runner to search spoken words in this recording.')
+ const later = (state: ExtractState, delay: number, problem: string | null) => save(env, row, { ...x, state, problem, lease: new Date(Date.now() + delay).toISOString() })
+ try { await assertContent(env, checksum) }
+ catch { return later('unavailable', 15_000, 'This original is unavailable for transcription under the upload protection policy.') }
+ let result = await speechRequest(env, endpoint, checksum, mediaType)
+ if (result.state === 'missing') {
+  const blob = await env.BLOBS.get(`sha256/${checksum}`)
+  if (!blob || blob.size !== x.size) { await blob?.body.cancel(); return stop('failed', 'The original could not be found in storage.') }
+  result = await speechRequest(env, endpoint, checksum, mediaType, blob)
+ }
+ switch (result.state) {
+  case 'done': return save(env, row, { ...x, speech: result.speech, model: result.speech.model, text: result.text, searchText: result.text.toLowerCase(), state: result.speech.partial ? 'partial' : 'done', problem: null, lease: null })
+  case 'waiting':
+  case 'busy': return later('reading', 2500, null)
+  case 'no_audio': return stop('unsupported', 'The local runner could not decode an audio track in this recording.')
+  case 'unsupported_language': return stop('unsupported', 'The local runner detected speech outside English and Spanish.')
+  case 'failed': return stop('failed', 'The local runner did not return a usable transcript.')
+  default: return later('unavailable', 15_000, 'The local transcription runner is unavailable. Chest will retry.')
+ }
+}
+
 async function analyse(env: Bindings, row: Row<Extraction>) {
- const checksum = row.id.slice('extract:'.length), x = row.payload, bytes = await original(env, checksum, x.size)
+ const checksum = row.id.slice('extract:'.length), x = row.payload
+ if (SPEECH_TYPES.includes(x.mediaType)) return transcribeRecording(env, row, x.mediaType)
+ if (x.mediaType === 'application/octet-stream' && speechEndpoint(env)) {
+  // Retained versions may predate signature detection, including multipart originals.
+  await assertContent(env, checksum)
+  const head = await env.BLOBS.get(`sha256/${checksum}`, { range: { offset: 0, length: Math.min(x.size, 16) } })
+  const mediaType = head && speechType(new Uint8Array(await head.arrayBuffer()))
+  if (mediaType) return transcribeRecording(env, row, mediaType)
+ }
+ const bytes = await original(env, checksum, x.size)
  if (!bytes) return save(env, row, { ...x, state: 'unsupported', lease: null, problem: x.size > MAX_BYTES ? `Files over ${MAX_BYTES / 1e6} MB are not read yet.` : 'The original could not be found in storage.' })
  if (isRtf(bytes) || x.mediaType === 'application/rtf') {
   try {
@@ -222,7 +265,8 @@ export async function requeue(env: Bindings, checksum?: string) {
  for (const row of rows) {
   if (row.kind === 'extract') {
    const x = row.payload as Extraction, pages = x.pages.map(p => p.source !== 'text' && (p.state === 'failed' || p.state === 'waiting') ? { ...p, state: 'waiting' as const, attempts: 0, problem: undefined } : p)
-   if (x.pages.length && pages.some(p => p.state === 'waiting')) await save(env, row, { ...x, pages, state: 'reading', problem: null, lease: null })
+   if (SPEECH_TYPES.includes(x.mediaType) && ['failed', 'unavailable'].includes(x.state)) await save(env, row, { ...x, state: 'queued', problem: null, lease: null })
+   else if (x.pages.length && pages.some(p => p.state === 'waiting')) await save(env, row, { ...x, pages, state: 'reading', problem: null, lease: null })
   } else if (['needs_key', 'unavailable', 'failed'].includes(row.payload.state)) await save(env, row, { ...row.payload, state: 'waiting', attempts: 0, problem: null, lease: null })
  }
 }
@@ -239,14 +283,19 @@ export const extraction = async (env: Bindings, checksum: string) => {
 }
 // Text search over extracted text: the hashes whose text holds the query, with a snippet. Callers only ask about
 // versions the person can open.
-export async function textHits(env: Bindings, q: string): Promise<Map<string, string>> {
+export type TextHit = { snippet: string; speech?: SpeechMatch }
+export async function textHits(env: Bindings, q: string): Promise<Map<string, TextHit>> {
  if (!q) return new Map()
  // SQLite lower only folds ASCII; native RTF readings also retain their Unicode-folded search text.
- const rows = (await env.DB.prepare(`SELECT id, json_extract(payload,'$.text') AS text FROM chest_records WHERE kind='extract' AND (NOT (coalesce(json_extract(payload,'$.mediaType'),'')=? OR coalesce(json_extract(payload,'$.format'),'')='RTF document') OR json_extract(payload,'$.parser')=?) AND instr(coalesce(json_extract(payload,'$.searchText'),lower(json_extract(payload,'$.text'))), ?) > 0`).bind(RTF_MEDIA_TYPE,RTF_PARSER,q.toLowerCase()).all()).results as { id: string; text: string }[]
+ const rows = (await env.DB.prepare(`SELECT id, json_extract(payload,'$.text') AS text, json_extract(payload,'$.speech') AS speech FROM chest_records WHERE kind='extract' AND (NOT (coalesce(json_extract(payload,'$.mediaType'),'')=? OR coalesce(json_extract(payload,'$.format'),'')='RTF document') OR json_extract(payload,'$.parser')=?) AND instr(coalesce(json_extract(payload,'$.searchText'),lower(json_extract(payload,'$.text'))), ?) > 0`).bind(RTF_MEDIA_TYPE,RTF_PARSER,q.toLowerCase()).all()).results as { id: string; text: string; speech: string | null }[]
  // The snippet starts at a word a little before the match, so the match stays in view on a one-line result row.
  const snippet = (text: string) => { const at = text.toLowerCase().indexOf(q.toLowerCase()), from = Math.max(0, at - 24), start = from && text.slice(from, at).search(/\s/) >= 0 ? from + text.slice(from, at).search(/\s/) + 1 : from
   return (start ? '…' : '') + text.slice(start, at + q.length + 80).replaceAll(SEP, ' ').replace(/\s+/g, ' ').trim() }
- return new Map(rows.map(r => [r.id.slice('extract:'.length), snippet(r.text)]))
+ return new Map(rows.map(r => {
+  const at = r.text.toLowerCase().indexOf(q.toLowerCase())
+  const spoken = r.speech && speechMatch(JSON.parse(r.speech), at, q.length)
+  return [r.id.slice('extract:'.length), { snippet: snippet(r.text), ...(spoken ? { speech: spoken } : {}) }]
+ }))
 }
 // A page image as read. Archives carry originals only, so after a restore the copy is made again from the original,
 // the same way (no AI model involved).

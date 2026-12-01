@@ -30,8 +30,8 @@ export function category(v?: FileVersion, format = ''): string {
  if (/word|document/i.test(format)) return 'documents'
  if (v.mediaType === 'application/pdf') return 'pdfs'
  if (v.mediaType.startsWith('image/')) return 'images'
- if (v.mediaType.startsWith('video/')) return 'videos'
- if (v.mediaType.startsWith('audio/')) return 'audio'
+ if (v.mediaType.startsWith('video/') || format.startsWith('video/')) return 'videos'
+ if (v.mediaType.startsWith('audio/') || format.startsWith('audio/')) return 'audio'
  if (['application/zip','application/x-tar','application/gzip'].includes(v.mediaType)) return 'archives'
  if (v.mediaType.startsWith('text/')) {
   const lines = v.text.trim().split(/\r?\n/).slice(0,10)

@@ -27,12 +27,18 @@ export async function search(env: Bindings, w: Who, url: URL) {
   if (f.type.length && !f.type.includes(kind)) continue
   const metadata = [p.name,...(p.tags ?? []),JSON.stringify(p.filing?.fields ?? {}),p.filing?.owner ?? e.space.payload.owner,p.createdBy,p.updatedAt,...ancestors(e,all).filter(a => a.state.role).map(a => a.row.payload.name)].join(' ').toLowerCase()
   const metadataHit = !!q && metadata.includes(q), versions = f.versions === 'any' ? [current,...p.versions.slice().reverse().filter(v => v.id !== p.current)].filter(v => !!v) : current ? [current] : []
-  const found = versions.find(v => v.text.toLowerCase().includes(q) || read.has(v.checksum)), version = metadataHit || !q ? current : found
+  const canRead = allowed(e,'download')
+  const found = versions.find(v => {
+   const hit = read.get(v.checksum)
+   return v.text.toLowerCase().includes(q) || (hit && (!hit.speech || canRead))
+  }), version = metadataHit || !q ? current : found
   if (q && !metadataHit && !found) continue
-  const at = q && version && allowed(e,'download') ? version.text.toLowerCase().indexOf(q) : -1, snippet = at >= 0 ? version!.text.slice(Math.max(0,at-24),at+q.length+80) : version && allowed(e,'download') ? read.get(version.checksum) ?? '' : ''
+  const at = q && version && canRead ? version.text.toLowerCase().indexOf(q) : -1
+  const hit = version && canRead && at < 0 ? read.get(version.checksum) : undefined
+  const snippet = at >= 0 ? version!.text.slice(Math.max(0,at-24),at+q.length+80) : hit?.snippet ?? ''
   const earlier = !!version && version.id !== p.current
   types[kind] = (types[kind] ?? 0) + 1
-  result.push({ id:e.row.id,name:p.name,type:p.type,category:kind,role:e.state.role,updatedAt:p.updatedAt,size:version?.size ?? null,mediaType:version?.mediaType ?? null,space:{id:e.space.id,name:e.space.payload.kind === 'personal' ? e.space.payload.owner === w.email ? 'My files' : 'Shared with me' : e.space.payload.name},snippet,matchedVersion:version?.id ?? null,versionLabel:earlier ? `Earlier version ${p.versions.findIndex(v => v.id === version!.id)+1}${version!.name ? ` · ${version!.name}` : ''}` : null,rank:q ? (p.name.toLowerCase() === q ? 5 : p.name.toLowerCase().includes(q) ? 4 : metadataHit ? 3 : earlier ? 1 : 2) : 0 })
+  result.push({ id:e.row.id,name:p.name,type:p.type,category:kind,role:e.state.role,updatedAt:p.updatedAt,size:version?.size ?? null,mediaType:version?.mediaType ?? null,space:{id:e.space.id,name:e.space.payload.kind === 'personal' ? e.space.payload.owner === w.email ? 'My files' : 'Shared with me' : e.space.payload.name},snippet,...(hit?.speech ? { speech: hit.speech } : {}),matchedVersion:version?.id ?? null,versionLabel:earlier ? `Earlier version ${p.versions.findIndex(v => v.id === version!.id)+1}${version!.name ? ` · ${version!.name}` : ''}` : null,rank:q ? (p.name.toLowerCase() === q ? 5 : p.name.toLowerCase().includes(q) ? 4 : metadataHit ? 3 : earlier ? 1 : 2) : 0 })
  }
  result.sort((a,b) => b.rank-a.rank || b.updatedAt.localeCompare(a.updatedAt) || a.name.localeCompare(b.name))
  return { q, filters:f, count:result.length, truncated:result.length>200, results:result.slice(0,200).map(({rank,...r}) => r), types, options:{locations:[...locations].map(([id,name])=>({id,name})),people:[...people].filter(Boolean).sort()} }

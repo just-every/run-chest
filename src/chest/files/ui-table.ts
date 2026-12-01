@@ -1,3 +1,4 @@
+import { speechClock, speechLanguage } from '../read/speech'
 import { esc, hidden, icon, avatar, when, day } from '../ui-shared'
 import { fileKind, fileTile, type FileKind } from '../../ui/icons'
 import type { Row as FolderRow, Sync } from './folder-view'
@@ -34,7 +35,8 @@ export function listTable(rows: any[], none: string, selectable = false, returnT
  if (!rows.length) return `<div class="empty-state"><p>${esc(none)}</p></div>`
  const head = `<li class="ft-head">${selectable ? '<label class="ft-check"><input type="checkbox" data-select-all><span class="sr-only">Select every item in this list</span></label>' : ''}<span>Name</span><span>Location</span><span>Modified</span><span>Size</span><span>Your access</span></li>`
  const row = (e: any) => {
-  const match = `${e.versionLabel ? `<span class="ft-sub">${esc(e.versionLabel)}</span>` : ''}${e.snippet ? `<span class="ft-sub ft-snippet">${esc(e.snippet)}</span>` : ''}${e.until ? `<span class="ft-sub">Until ${when(e.until)}</span>` : ''}`
+  const speech = e.speech ? `<span class="ft-sub">Transcript · ${speechClock(e.speech.startMs)}–${speechClock(e.speech.endMs)} · ${esc(speechLanguage(e.speech.language))} · ${esc(e.speech.model)}</span>` : ''
+  const match = `${e.versionLabel ? `<span class="ft-sub">${esc(e.versionLabel)}</span>` : ''}${speech}${e.snippet ? `<span class="ft-sub ft-snippet">${esc(e.snippet)}</span>` : ''}${e.until ? `<span class="ft-sub">Until ${when(e.until)}</span>` : ''}`
   return `<li class="ft-row">${selectable ? check(e.id, e.name) : ''}${nameCell(e, match)}<span class="ft-place" data-label="Location">${esc(e.space?.name ?? '')}</span><span class="ft-mod" data-label="${e.sharedAt ? 'Shared' : 'Modified'}">${when(e.sharedAt ?? e.updatedAt ?? '')}</span><span class="ft-size" data-label="Size">${esc(size(e.size ?? null))}</span><span class="ft-role" data-label="Your access">${esc(String(e.role ?? '').replace('_', ' '))}</span></li>`
  }
  const table = `<ul class="ftable ftable-list${selectable ? '' : ' no-check'}" aria-label="Contents">${head}${rows.map(row).join('')}</ul>`

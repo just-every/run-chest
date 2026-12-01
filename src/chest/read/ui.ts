@@ -1,6 +1,7 @@
 import { esc, field, select, form, hidden, details, card, stamp } from '../ui-shared'
 import type { Summary } from './api'
 import { DEFAULTS } from './provider'
+import { speechClock, speechLanguage } from './speech'
 import { askPolicyCard } from './ask-ui'
 // Reading on the pages: what Chest read from a version (and how far it has got), the values read from a scanned
 // record shown boxed on the page they came from, and the owner's card for the AI model key. /chest-read.js polls the
@@ -9,6 +10,13 @@ const inline = { className: 'form form-inline', buttonClass: 'btn btn-outline' }
 const busy = (state?: string) => ['queued', 'reading', 'waiting'].includes(state ?? '')
 const pct = (n: number | null) => n === null ? '' : `${Math.round(n * 100)}% sure`
 export function readingLine(r: NonNullable<Summary>) {
+ if (r.recording) {
+  if (r.state === 'queued') return 'Waiting for transcription.'
+  if (r.state === 'reading') return 'Transcribing with the local runner.'
+  if (r.problem) return r.problem
+  if (!r.chars) return 'No searchable speech was found.'
+  return `${r.chars.toLocaleString('en-US')} characters searchable · ${speechLanguage(r.speech?.language ?? null)} · ${r.model ?? 'Local Whisper'}${r.speech?.confidence == null ? '' : ` · Language ${pct(r.speech.confidence)}`}.${r.state === 'partial' && r.speech ? ` Partially indexed through ${speechClock(r.speech.indexedThroughMs)}.` : ''}`
+ }
  const read = r.pages.filter(p => ['done', 'empty', 'failed', 'skipped'].includes(p.state)).length, scans = r.pages.filter(p => p.source !== 'text')
  if (r.state === 'queued') return 'Waiting to be read.'
  if (r.state === 'reading') return `Reading: ${read} of ${r.pages.length} page${r.pages.length === 1 ? '' : 's'} done.`
@@ -21,10 +29,11 @@ const pageNotes = (r: NonNullable<Summary>) => r.pages.filter(p => p.source !== 
 // "Text inside" on a file page: the reading line, the text, and for photos the page image that was read.
 export function textInside(r: Summary | null, base: { poll: string; page: (n: number) => string; retry?: string; returnTo: string; owner: boolean; showPhoto?: boolean }) {
  if (!r) return ''
- const retry = base.retry && ['partial', 'failed', 'needs_key'].includes(r.state) && !(r.state === 'needs_key' && !base.owner) ? form(base.retry, '', 'Read again', base.returnTo, inline) : ''
+ const retry = base.retry && (r.recording ? ['failed', 'unavailable'].includes(r.state) : ['partial', 'failed', 'needs_key'].includes(r.state)) && !(r.state === 'needs_key' && !base.owner) ? form(base.retry, '', 'Read again', base.returnTo, inline) : ''
  const settings = r.state === 'needs_key' && base.owner ? `<p><a class="link" href="/app/admin#reading">Add an AI model key</a></p>` : ''
  const photo = base.showPhoto === false ? undefined : r.pages.find(p => p.image && p.source === 'photo')
- return `<h2 class="section-title">Text inside</h2><section class="card read-card" aria-label="Text inside"${busy(r.state) ? ` data-reading-poll="${esc(base.poll)}"` : ''}><p class="read-line" data-reading-line>${esc(readingLine(r))}</p>${busy(r.state) ? '<p class="read-meter" aria-hidden="true"><span></span></p>' : ''}${settings}
+ const title = r.recording ? 'Transcript' : 'Text inside'
+ return `<h2 class="section-title">${title}</h2><section class="card read-card" aria-label="${title}"${busy(r.state) ? ` data-reading-poll="${esc(base.poll)}"` : ''}><p class="read-line" data-reading-line>${esc(readingLine(r))}</p>${busy(r.state) ? '<p class="read-meter" aria-hidden="true"><span></span></p>' : ''}${settings}
  ${photo ? `<img class="read-photo" src="${esc(base.page(photo.n))}" alt="The photo as Chest read it" width="${photo.width}" height="${photo.height}">` : ''}
  ${r.pages.some(p => p.source !== 'text' || p.problem) ? `<ul class="read-pages">${pageNotes(r)}</ul>` : ''}${r.excerpt ? details('Read the text', `<pre class="receipt">${esc(r.excerpt)}</pre>${r.chars > 20_000 ? '<p class="quiet">The first 20,000 characters are shown; search covers all of the indexed text.</p>' : ''}`, 'link-summary') : ''}${retry}</section>`
 }

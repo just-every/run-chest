@@ -9,17 +9,20 @@ import { ChestError, insist, type Document } from '../model'
 import { allowed, context, demand, who } from '../files/access'
 import { maybe } from '../files/repo'
 import { decide } from './decide'
-import { advance, extraction, kick, pageImageOf, readingId, READABLE, requestReading, requeue, type Extraction, type Reading } from './jobs'
+import { advance, extraction, kick, pageImageOf, readingId, READABLE, EXTRACTABLE, requestReading, requeue, type Extraction, type Reading } from './jobs'
+import { SPEECH_PARSER, SPEECH_TYPES } from './speech'
 import { readerView, removeReader, saveReader, testReader } from './settings'
 import { saveScanPolicy, scanPolicy } from './scan-policy'
 // /api/chest routes for reading: progress and text of a version, the page images that boxes are drawn on, decisions
 // on read field values, and the owner's AI key card. Access is the same as the original's on every request.
 export type Summary = ReturnType<typeof summary>
 export function summary(x: Extraction | null, mediaType: string, withText = true) {
- if (!x) return READABLE.includes(mediaType) ? { state: 'queued', pages: [], chars: 0, method: '', problem: null, truncatedAt: null, model: null, excerpt: '' } : null
+ if (!x) return EXTRACTABLE.includes(mediaType) ? { recording: SPEECH_TYPES.includes(mediaType), speech: null, state: 'queued', pages: [], chars: 0, method: '', problem: null, truncatedAt: null, model: null, excerpt: '' } : null
  const scans = x.pages.filter(p => p.source !== 'text'), texts = x.pages.filter(p => p.source === 'text')
  const method = [texts.length ? (x.format ? `text of the ${x.format}` : 'PDF text layer') : '', scans.some(p => p.state === 'done') ? `read by ${x.model ?? 'the AI model'}` : ''].filter(Boolean).join(' and ')
- return { state: x.state, parser: x.parser ?? null, errorAt: x.errorAt ?? null, pages: x.pages.map(p => ({ n: p.n, source: p.source, state: p.state, chars: p.chars, language: p.language ?? null, confidence: p.confidence ?? null, image: !!p.image, width: p.image?.width ?? null, height: p.image?.height ?? null, problem: p.problem ?? null })), chars: x.text.replaceAll('\f', '').length, method, problem: x.problem, truncatedAt: x.truncatedAt, model: x.model, excerpt: withText ? x.text.slice(0, 20_000).replaceAll('\f', '\n\n') : '' }
+ const recording = SPEECH_TYPES.includes(x.mediaType) || x.parser === SPEECH_PARSER && !!x.speech
+ const speech = x.speech && withText ? { language: x.speech.language, confidence: x.speech.confidence, indexedThroughMs: x.speech.indexedThroughMs } : null
+ return { recording, speech, state: x.state, parser: x.parser ?? null, errorAt: x.errorAt ?? null, pages: x.pages.map(p => ({ n: p.n, source: p.source, state: p.state, chars: p.chars, language: p.language ?? null, confidence: p.confidence ?? null, image: !!p.image, width: p.image?.width ?? null, height: p.image?.height ?? null, problem: p.problem ?? null })), chars: x.text.replaceAll('\f', '').length, method, problem: x.problem, truncatedAt: x.truncatedAt, model: x.model, excerpt: withText ? x.text.slice(0, 20_000).replaceAll('\f', '\n\n') : '' }
 }
 async function pageCopy(env: Bindings, checksum: string, n: number) {
  await assertContent(env,checksum)
@@ -47,7 +50,7 @@ export async function readingExecute(env: Bindings, s: Session, method: string, 
    return { item: key, version: v.id, reading: summary((await extraction(env, v.checksum))?.payload ?? null, v.mediaType, false), versions: allowed(ctx,'download') ? await itemReadings(env,key,item.payload,false) : [] }
   }
   if (post && sub === 'reading') {
-   demand(ctx, 'contribute'); const v = item.payload.versions.find(v => v.id === (version || item.payload.versions.at(-1)?.id)); insist(v, 'version_not_found', 404); await requestReading(env,key,v.id,v.checksum); await requeue(env, v.checksum); kick(env); return { item: key, state: 'queued' }
+   demand(ctx, 'contribute'); const v = item.payload.versions.find(v => v.id === (version || item.payload.versions.at(-1)?.id)); insist(v, 'version_not_found', 404); if (READABLE.includes(v.mediaType) && (await extraction(env,v.checksum))?.payload.parser !== SPEECH_PARSER) await requestReading(env,key,v.id,v.checksum); await requeue(env, v.checksum); kick(env); return { item: key, state: 'queued' }
   }
   if (post && sub === 'fields' && version) return decideItemField(env,s,w,key,version,input)
   if (get_ && sub === 'pages') {

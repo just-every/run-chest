@@ -27,6 +27,8 @@ export interface Bindings {
  COLLABORA_URL?: string
  CONTENT_SCANNER_URL?: string
  CONTENT_SCANNER_TOKEN?: string
+ CHEST_SPEECH_URL?: string
+ CHEST_SPEECH_TOKEN?: string
  BLOBS: R2Bucket
  DB: D1Database
  AUTH_ORIGIN: string
