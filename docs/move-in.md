@@ -41,10 +41,43 @@ With the Dropbox desktop app you can instead choose its folder on your computer.
 
 1. Go to [app.box.com](https://app.box.com) and open **All Files**.
 2. Tick the folders you want, then choose **Download**.
-3. Box gives you a `.zip`. Box refuses very large downloads (about 15 GB), so take
-   big folders one at a time.
+3. Box gives you a `.zip`. Take big folders one at a time. Box may omit empty
+   subfolders from the ZIP.
 
 With Box Drive you can instead choose its folder on your computer.
+
+#### Box report and Library records
+
+For records you want to file in the Library, download the folder ZIP and have a
+Box admin open **Admin Console → Reports → Create Report → Folders & Files**.
+Scope the report to the same folder on plans that support filtering. Select
+**Path**, **Item ID** and **Item Type**. Select **Metadata**
+for template values, or select the governance columns to inventory holds and
+retention. Box offers those columns in separate reports. Download every
+`folder_and_file_tree_run_on_…_Page_….csv` from the completed report.
+[Box download help](https://support.box.com/hc/en-us/articles/360044196153-Common-Issues-with-Downloading-Files)
+and the [Box report instructions](https://support.box.com/hc/en-us/articles/4415104536339-Folders-and-Files-Report)
+describe the exports.
+
+In Chest, open **Move in → Library archive move-in → Box export** and pick the
+ZIP, its CSV pages, a destination collection, document type, owner and reviewer.
+Chest fills typed fields when exactly one exported field of the same name has
+a compatible value. Preview flags any required Chest field it cannot fill.
+A batch supports up to 100 report rows,
+an 8 MB ZIP and 8 MB of expanded originals, and up to ten CSV pages totaling
+1 MB. Preview shows the file hashes, mappings and gaps. Apply the reviewed
+fingerprint, then use the batch reference to reconcile the retained originals or
+undo an untouched import.
+
+Current originals become private, unapproved Library records. Source paths,
+Box IDs, owner names and logins, reported sizes and dates, and any exported
+template values stay as source provenance. The Library does not recreate Box
+folders, template definitions, permissions, shared links, comments, tasks,
+approvals, earlier versions or ad-hoc metadata. Check governance in Box before
+selecting content. If the report identifies a governed original in the ZIP,
+Chest shows it in the plan and blocks Apply. Keep those originals under their
+source controls. Use ordinary ZIP move-in to recreate a folder tree in Files.
+
 
 ## Bring them in
 
@@ -70,7 +103,7 @@ download on your computer and choose the folder instead.
 ## The Library's archive move-in
 
 The Library (records with sign-off) has its own importer, for the owner, under
-**Move in › Library archive move-in**. It reads one JSON file in the documented
+**Move in › Library archive move-in**. The Chest archive option reads one JSON file in the documented
 `chest-archive-1` format ([ARCHIVE.md](https://github.com/just-every/run-chest/blob/main/ARCHIVE.md)),
 previews every item before anything is written, and files each record private
 and unapproved. Use it only when you are moving records that need an owner, a

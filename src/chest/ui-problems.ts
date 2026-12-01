@@ -1,5 +1,20 @@
 // What a refused action says, in plain words. The code stays on the page in small print for anyone reporting it.
 const words: Record<string, string> = {
+ box_export_required: 'Choose the Box folder download ZIP and its Folders and Files report CSVs.',
+ box_export_limit: 'This Box export is too large for Library move-in. Choose a smaller folder.',
+ invalid_box_report_name: 'Choose the original Folders and Files report CSVs from Box.',
+ invalid_box_report_pages: 'Choose every report page in the same Box report run, starting with Page 1.',
+ invalid_box_report_columns: 'Export the Folders and Files report with Path, Item ID and Item Type selected.',
+ invalid_box_report_row: 'A Box report row has an invalid item ID, type or path. Check the original report.',
+ invalid_box_report_metadata: 'The Metadata column contains an invalid value. Download a fresh report from Box.',
+ invalid_box_report: 'Chest could not read this Box Folders and Files report. Check the file and the Library move-in limits.',
+ ambiguous_box_report: 'The Box report repeats an item ID or path. Generate a report scoped to one folder.',
+ invalid_box_zip: 'Chest could not verify this Box ZIP. Download a fresh copy or choose a smaller folder.',
+ box_report_zip_mismatch: 'The Box ZIP and CSV report have different paths or multiple possible matches. Download a report for the same folder.',
+ box_governed_originals: 'This ZIP contains an original under a Box legal hold or retention policy. Remove governed items from the download selection and preview again.',
+ no_box_records_to_apply: 'This Box plan has no eligible Library records.',
+ archive_not_completed: 'Resume this archive batch to completion before reconciling.',
+
  company_signin_domain_refused: 'Your work email domain is not allowed to use company sign-in here. Ask the owner to check Sign-in domains in People & settings.',
  organisation_sso_required: 'Your email domain requires company sign-in. Use the company sign-in button instead of an email link.',
  invalid_domain: 'Enter exact email domains, such as example.com, without @, wildcards or web addresses.',

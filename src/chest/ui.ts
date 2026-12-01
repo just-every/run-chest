@@ -26,6 +26,8 @@ import { page,refusedPage } from './ui-shell'
 import { flashRedirect,showFlash } from './ui-flash'
 import { withRail } from './ui-rail'
 import { auditPage,mappingPage,receiptPage } from './ui-receipts'
+import { boxArchiveInput, boxMappingPage } from './archive/ui'
+import { boxSource } from './archive/box'
 import { library } from './ui-library'
 import { documentPage } from './ui-document'
 import { adminPage,archivePage } from './ui-admin'
@@ -63,6 +65,7 @@ async function ui(request:Request,original:Bindings){const url=new URL(request.u
   input.private=fields.has('private');if(input.referenceKind)input.reference={kind:input.referenceKind,name:input.referenceName}
   const file=fields.get('file');if(file&&typeof file!=='string'&&file.size){input.base64=Buffer.from(await file.arrayBuffer()).toString('base64');input.filename=file.name;input.size=file.size}
   const archiveFile=fields.get('archiveFile');if(archiveFile&&typeof archiveFile!=='string')input.archive=await archiveFile.text()
+  await boxArchiveInput(fields,input)
   if(input.path==='/archive/job')input.path=`/archive/${encodeURIComponent(input.job)}`
   administrationInput(input)
   if(input.path==='/backups'){if(input.enabled!==undefined)input.enabled=input.enabled==='true';if(input.confirm!==undefined)input.confirm=input.confirm==='true';for(const key of ['everyHours','retentionDays'])if(input[key]!==undefined)input[key]=Number(input[key])}
@@ -86,7 +89,7 @@ async function ui(request:Request,original:Bindings){const url=new URL(request.u
   if(/^\/items\/[^/]+\/(links|public-links)$/.test(input.path)&&result?.url)return flashRedirect({title:'Link created',url:result.url,note:`Copy it now: it is not shown again.${result.link?.password?' Send the password separately.':''} Revoke it any time from this page or Links.`},returnTo,headers)
   const secret=filesReceipt(input,result);if(secret)return page(secret,me,returnTo)
   if(input.path==='/reading/settings/test')return page(testReceipt(result),me,'/app/admin')
-  if(input.path==='/archive/preview')return page(mappingPage(input,result),me,'/app/archive')
+  if(input.path==='/archive/preview')return page(result.source===boxSource?boxMappingPage(input,result):mappingPage(input,result),me,'/app/archive')
   if(input.path.startsWith('/archive/')||input.action==='sessions')return page(receiptPage(input,result),me,returnTo)
   const location=input.path==='/links/open'&&result?.item?`/app/items/${result.item}`:input.path==='/new-files'&&result?.kind==='item'?`/app/items/${result.id}${/\.(docx|xlsx)$/i.test(result.payload.name)?'?edit=1':''}`:result?.kind==='document'?`/app/documents/${result.id}`:result?.kind==='item'&&input.path==='/items'?`/app/items/${result.id}`:returnTo;return new Response(null,{status:303,headers:{...headers,location:location.startsWith('/app')?location:'/app'}})
  }

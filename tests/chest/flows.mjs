@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {png,pdf} from './fixtures.mjs';
 import {harness} from './harness.mjs';
+import {boxArchiveFlow} from './box-archive-flow.mjs';
 const h=await harness();const bytes=s=>Buffer.from(s).toString('base64');const hash=s=>createHash('sha256').update(s).digest('hex');
 let owner,member,stranger,collection,schema,doc;
 const check=async(id,fn)=>{await fn();console.log(`${id} passed`)};
@@ -221,6 +222,7 @@ try{
   assert.equal(reversed.state,'undone');assert.deepEqual(await admitted(),[]);assert.equal((await h.api('/library',owner)).count,before);
   const second={...input,archive:archive.replace('owner-export','second-export')},preview=await h.api('/archive/preview',owner,second),job2=await h.api('/archive/apply',owner,{...second,fingerprint:preview.fingerprint});
   const imported=(await h.api('/library?q=certificate.txt',owner)).documents.find(r=>r.payload.source);const migrated=imported.payload.versions[0];assert.equal(migrated.arrival,'migration');assert.deepEqual(migrated.migration,{archive:'second-export',path:'Acme/certificate.txt',sourceId:'synthetic-chest-1',timestamp:'2026-10-01T12:00:00Z'});assert.equal(imported.payload.approved,null);assert.equal(migrated.state,'submitted');const restored=await h.api(`/documents/${imported.id}/history/${migrated.id}/restore`,owner,{});assert.equal(restored.payload.versions.at(-1).arrival,'restore');assert.equal(restored.payload.versions.at(-1).restoredFrom,migrated.id);assert.deepEqual(restored.payload.versions.at(-1).migration,migrated.migration);assert.equal(restored.payload.approved,null);assert.equal(restored.payload.versions.length,2);await h.api(`/documents/${imported.id}/filing`,owner,{...filing(),title:'Native edit'});assert.equal((await h.api(`/archive/${job2.id}`,owner,{action:'undo'},409)).error,'NATIVE_EDIT_CONFLICT');assert.equal((await h.api(`/documents/${imported.id}`,owner)).payload.title,'Native edit');
+  await boxArchiveFlow(h,owner,member,collection.id);
  });
  await check('CHEST-13',async()=>{doc=await h.api(`/documents/${doc.id}/lifecycle`,owner,{action:'trash'});assert.ok(!(await h.api('/library',owner)).documents.some(r=>r.id===doc.id));await h.api(`/documents/${doc.id}`,member,undefined,404);assert.ok((await h.api('/library?trash=true',owner)).documents.some(r=>r.id===doc.id));doc=await h.api(`/documents/${doc.id}/lifecycle`,owner,{action:'restore'});assert.equal(doc.payload.trash,false);assert.ok((await h.api('/audit',owner)).some(e=>e.action==='document.trash'))});
  console.log('Public HTTP flows complete. CHEST-12 portability and responsive UI run in the fresh-clone journey.');

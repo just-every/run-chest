@@ -341,7 +341,7 @@
       "executable": false
     },
     "docs/move-in.md": {
-      "sha256": "2d0231cc1f447a4ce51113dd0545dce2b844de9c7021fd1b2f0e79af9bc65200",
+      "sha256": "ad7f306ee080a4bf5d466b49f7203e13b6e63d8a27f69d32e5dba2a8513b18b9",
       "executable": false
     },
     "docs/office.md": {
@@ -2277,7 +2277,35 @@
       "executable": false
     },
     "src/chest/archive.ts": {
-      "sha256": "d83dc8758b9b8c6549636906891e0ecdb8911687a6ffc3be915ef30693854173",
+      "sha256": "e9f46ad20ddd4217980a533b9f463f1367e7a4b0cd0f3afbd1888c4dc3e57263",
+      "executable": false
+    },
+    "src/chest/archive/box-fields.ts": {
+      "sha256": "be40c06f3dbad38d46c9d9064af649a14d031ae1599bd18336ccc614ff15c6a4",
+      "executable": false
+    },
+    "src/chest/archive/box-plan.ts": {
+      "sha256": "0b7b37f6d155dec71fde9610a19830ba885b943d8884af5e6463d5304a025435",
+      "executable": false
+    },
+    "src/chest/archive/box-report.ts": {
+      "sha256": "47912bf4fe76dad55421ac055e9b77e307a494d599de6d6e6dbbe59640866a7a",
+      "executable": false
+    },
+    "src/chest/archive/box-zip.ts": {
+      "sha256": "692b93b673b4330ba3c20e1dea5769b32f3f681eea6718f63a45de737996285d",
+      "executable": false
+    },
+    "src/chest/archive/box.ts": {
+      "sha256": "9c8829a2366b0e4b1b0fe2ea61dfadd1313a2be7e039e5eb8a2dc6adf5a7dd68",
+      "executable": false
+    },
+    "src/chest/archive/reconcile.ts": {
+      "sha256": "e4d3b05bcd8b9d68016dc6da41839dc15533bfa0a5647b211b3aba748149fa2b",
+      "executable": false
+    },
+    "src/chest/archive/ui.ts": {
+      "sha256": "5b15530991e9f014a45f052794aff76878d29a6257f4925d013adbd7ca04257b",
       "executable": false
     },
     "src/chest/audit/history.ts": {
@@ -2677,7 +2705,7 @@
       "executable": false
     },
     "src/chest/files/ui-movein.ts": {
-      "sha256": "23e667bfe2590af8824bccfde695f4b3116fa78f9bb3a41a2b31db767feaacba",
+      "sha256": "b1c7b04a325b5d4bb36b5bf30791246b238d2218c82a6c42410b901019ccab39",
       "executable": false
     },
     "src/chest/files/ui-ownership.ts": {
@@ -3405,7 +3433,7 @@
       "executable": false
     },
     "src/chest/ui-admin.ts": {
-      "sha256": "6924eaff728a8fb24d1bf226b81f7f5ae29db94d9a1f05c26013f5e0384cae56",
+      "sha256": "a7d126241048235b269335ae6109a1c0e5e469d169580cec15f4b54e84830a00",
       "executable": false
     },
     "src/chest/ui-document.ts": {
@@ -3429,7 +3457,7 @@
       "executable": false
     },
     "src/chest/ui-problems.ts": {
-      "sha256": "023fa47d25ea8e1210041e646ad263da193be889d4fed9e21e8e227671168172",
+      "sha256": "1b4dc05bbe94c52e0551977b18c2357da4ba03aaf5fe7e940cc6e24bb13bbfc9",
       "executable": false
     },
     "src/chest/ui-rail.ts": {
@@ -3453,7 +3481,7 @@
       "executable": false
     },
     "src/chest/ui.ts": {
-      "sha256": "d6cb2a3c41fc86103a57768adfb2592f04f4719a6a98d8e0b0f28218d8517e87",
+      "sha256": "ca7d2de4109e8f27fe7471a06a65f14fb1f2ab705ffcad20ec3dbeeb44bd8e93",
       "executable": false
     },
     "src/chest/upload-protection/detect.ts": {
@@ -6032,6 +6060,10 @@
       "sha256": "130d3e8840dbe85e72ecbb8e50f3b5298c25812290ff91f4a52201436c34c962",
       "executable": false
     },
+    "tests/chest/box-archive-flow.mjs": {
+      "sha256": "5040f35f7107a8ce008c2ab86823f672157e50f0fe004291935e33332f45ad02",
+      "executable": false
+    },
     "tests/chest/browser-accessibility.mjs": {
       "sha256": "ef5310cf3acad90bdca8943d7d6b0ed4d2c1eaf4aedb83d5d0c2bf98f2807010",
       "executable": false
@@ -6224,8 +6256,16 @@
       "sha256": "b6d83487e41c4b18bf8d88a5885853ebc9c5c2a6f6bf9cc9c159c16af2310d2e",
       "executable": false
     },
+    "tests/chest/fixtures/box/folder_and_file_tree_run_on_2026-11-28-10-00-00_Page_1.csv": {
+      "sha256": "b089332863f79e54acd5500acbf35ce5e2a4c8891d699daf9828ebc3aaa83843",
+      "executable": false
+    },
+    "tests/chest/fixtures/box/North Coast Supply.zip": {
+      "sha256": "d7d4744167dd417364e423d73ba32f58617bc666fcc9da95f21c1fa8597231e1",
+      "executable": false
+    },
     "tests/chest/flows.mjs": {
-      "sha256": "e56eab22d6a609fe03414845367966831358387d69cdc118b1b3fff713f62cde",
+      "sha256": "3b14c153ed7adb38b3d2368ab50ca450ceb3c4306a71df834556a9ed2338495b",
       "executable": false
     },
     "tests/chest/governance.mjs": {

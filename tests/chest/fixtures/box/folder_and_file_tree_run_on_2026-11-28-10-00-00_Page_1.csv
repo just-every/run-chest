@@ -1,0 +1,7 @@
+Owner Name,Owner Login,Path,Path ID,Item Name,Item ID,Item Type,Size,Created,Last Modified,Uploaded,Metadata
+Mara Chen,mara@example.test,/Purchasing/North Coast Supply,850000000001,North Coast Supply,850000000001,Folder,,2026-11-01T09:00:00Z,2026-11-25T12:00:00Z,,
+Mara Chen,mara@example.test,/Purchasing/North Coast Supply/Contracts,850000000002,Contracts,850000000002,Folder,,2026-11-01T09:00:00Z,2026-11-25T12:00:00Z,,
+Mara Chen,mara@example.test,"/Purchasing/North Coast Supply/Contracts/Supply agreement, café.txt",850000000003,"Supply agreement, café.txt",850000000003,File,69 B,2026-11-01T09:00:00Z,2026-11-25T12:00:00Z,2026-11-01T09:00:00Z,"[{""templateId"": ""vendorContract"", ""fields"": {""Supplier"": ""North Coast Supply"", ""Account reference"": ""NC-2026-04"", ""Renewal date"": ""2027-06-01""}}]"
+Mara Chen,mara@example.test,/Purchasing/North Coast Supply/Terms 2026.txt,850000000004,Terms 2026.txt,850000000004,File,64 B,2026-11-01T09:00:00Z,2026-11-25T12:00:00Z,2026-11-01T09:00:00Z,
+Mara Chen,mara@example.test,/Purchasing/North Coast Supply/Pending signatures,850000000005,Pending signatures,850000000005,Folder,,2026-11-01T09:00:00Z,2026-11-25T12:00:00Z,,
+Mara Chen,mara@example.test,/Purchasing/North Coast Supply/Contracts/Signed addendum.txt,850000000006,Signed addendum.txt,850000000006,File,1 KB,2026-11-01T09:00:00Z,2026-11-25T12:00:00Z,2026-11-01T09:00:00Z,
