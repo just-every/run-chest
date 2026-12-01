@@ -149,7 +149,11 @@ export async function notices(env: Bindings, w: Who) {
     }
    }
    const ctx = commentAccess.get(item)
-   if (!ctx || ctx.state.trash || !allowed(ctx, 'view') || commentVersion && !ctx.chain.at(-1)!.payload.versions.some(v => v.id === commentVersion)) continue
+   if (!ctx || ctx.state.trash || !allowed(ctx, 'view')) continue
+   const versions = ctx.chain.at(-1)!.payload.versions
+   if (commentVersion && !versions.some(v => v.id === commentVersion)) continue
+   // Older notices have no version binding. Hide them if a link projects only part of the file's history.
+   if (!commentVersion && ctx.memberLinks?.length && ctx.fences.some(r => r.id === item && r.payload.versions.length > versions.length)) continue
   }
   if(row.payload.type!=='filing'){rows.push(row);continue}
   try{const ctx=await context(env,w,row.payload.item!);demand(ctx,'view');const move=await maybe<any>(env,'filing_move',row.payload.undo??'');rows.push({...row,canUndo:allowed(ctx,'manage')&&move?.payload.status==='filed'&&ctx.chain.at(-1)!.revision===move.payload.movedRevision})}catch{}

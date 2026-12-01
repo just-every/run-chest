@@ -145,6 +145,12 @@ try {
 
  await h.api(`/items/${file.id}/versions`, owner, {base64: Buffer.from('Updated delivery terms').toString('base64')});
  const ownerThread = await h.api(`/items/${file.id}/comments`, owner, {message: 'A private comment assigned to the colleague.', assignee: memberEmail});
+ const legacyMessage = 'A comment notice saved before version binding.';
+ await h.api(`/items/${file.id}/comments`, owner, {message: legacyMessage, mentions: memberEmail});
+ const legacy = (await h.api('/notices', member)).find(n => n.payload.message.includes(legacyMessage));
+ assert.ok(legacy);
+ // Simulate a notice written by an earlier Chest release. All visibility checks use public routes.
+ await h.sql("UPDATE chest_records SET payload=json_remove(payload,'$.commentVersion') WHERE id=?", legacy.id);
  await go(author, '/app/notices');
  await expect(author.getByText('A private comment assigned to the colleague.', {exact: true})).toBeVisible();
  assert.ok((await h.api('/notices', member)).some(n => n.payload.item === file.id && n.payload.type === 'comment.assignment'));
@@ -157,6 +163,8 @@ try {
  await h.api('/links/open', member, {token: new URL(pinned.url).pathname.split('/s/')[1]});
  assert.equal((await h.api(`/items/${file.id}`, member)).item.current, file.payload.current);
  assert.ok(!(await h.api('/notices', member)).some(n => n.payload.item === file.id && n.payload.type.startsWith('comment')));
+ await h.api(`/items/${file.id}/comments`, owner, {message: 'A comment on the version the colleague can open.', version: file.payload.current, mentions: memberEmail});
+ assert.equal((await h.api('/notices', member)).filter(n => n.payload.item === file.id && n.payload.type.startsWith('comment')).length, 1);
  await go(author, '/app/notices');
  await expect(author.getByText('A private comment assigned to the colleague.', {exact: true})).toHaveCount(0);
  console.log('FOLLOW-003 browser preferences, independent channels, file and thread mutes, follow, and retained comment tasks passed');
