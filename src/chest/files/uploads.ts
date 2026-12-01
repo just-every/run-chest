@@ -1,31 +1,44 @@
 import { effectiveGovernance, prepareFiling } from './folder-metadata'
 import type { Bindings } from '../../auth.server'
 import type { Session } from '../../modules/operator-auth/index.mjs'
-import { custody, fromBase64, signature, SMALL, streamDigest } from '../blobs'
+import { custody, fromBase64, inspect, retain, signature, SMALL, streamDigest } from '../blobs'
 import { ChestError, id, insist, now, type Row } from '../model'
 import { commit, fresh, maybe, next, where, type Op } from './repo'
 import { context, demand, descend, type Ctx, type Who } from './access'
-import { addVersion, admit, createItem, folderOf, place, siblings, unique } from './items'
+import { addVersion, createItem, folderOf, place, siblings, unique } from './items'
 import { day, name, type DropboxSource, type FileVersion, type Item } from './model'
 import { protect } from '../upload-protection/guard'
 import { versionPublication } from './governance'
 
 export const DROPBOX_FILE_BYTES = 12_000_000
 type DropboxOriginal = { id: string; modifiedAt: string; size: number; sha256: string }
-// Admit every original before publishing a file. Source revisions never become Chest approvals.
-export async function prepareDropboxFile(env: Bindings, s: Session, w: Who, p: Ctx, filename: string, sourceId: string, revisions: DropboxOriginal[], originals: unknown) {
+// Verify every original before creating destination folders or passing bytes to upload protection.
+export async function verifyDropboxOriginals(w: Who, filename: string, revisions: DropboxOriginal[], originals: unknown) {
  insist(Array.isArray(originals) && originals.length === revisions.length, 'dropbox_revision_bytes_required')
- const parent = folderOf(p), space = p.space.id, at = now()
- unique(await siblings(env, space, parent), filename)
- let payload: Item = { space, parent, type: 'file', name: filename, createdBy: w.email, createdAt: at, updatedAt: at, restricted: true, noDownload: false, grants: [], trash: null, versions: [], current: null }
+ const verified = []
  for (const [index, revision] of revisions.entries()) {
   const encoded = originals[index]
   insist(typeof encoded === 'string' && encoded.length === Math.ceil(revision.size / 3) * 4, 'size_mismatch')
   const bytes = fromBase64(encoded)
   insist(bytes.length === revision.size, 'size_mismatch')
+  const inspected = await inspect(bytes, filename, w.email, '')
+  insist(inspected.checksum === revision.sha256, 'checksum_mismatch')
+  verified.push({ revision, bytes, inspected })
+ }
+ return verified
+}
+
+// Admit every verified original before publishing a file. Source revisions never become Chest approvals.
+export async function prepareDropboxFile(env: Bindings, s: Session, w: Who, p: Ctx, filename: string, sourceId: string, originals: Awaited<ReturnType<typeof verifyDropboxOriginals>>) {
+ const parent = folderOf(p), space = p.space.id, at = originals[0].inspected.at
+ unique(await siblings(env, space, parent), filename)
+ let payload: Item = { space, parent, type: 'file', name: filename, createdBy: w.email, createdAt: at, updatedAt: at, restricted: true, noDownload: false, grants: [], trash: null, versions: [], current: null }
+ for (const { revision, bytes, inspected } of originals) {
   await protect(env, s, { space, parent, name: filename }, bytes)
+  await retain(env, bytes, inspected)
   const source: DropboxSource = { provider: 'Dropbox', file: sourceId, revision: revision.id, modifiedAt: revision.modifiedAt }
-  const version = await admit(env, bytes, filename, w.email, 'migration', { checksum: revision.sha256, size: revision.size }, { source })
+  const { id, checksum, size, mediaType, preview, text, parser, at, actor } = inspected
+  const version: FileVersion = { id, filename, checksum, size, mediaType, preview, text, parser, at, actor, arrival: 'migration', name: '', source }
   payload = await versionPublication(env, p, payload, version)
  }
  insist(new TextEncoder().encode(JSON.stringify(payload)).length < 750_000, 'dropbox_history_metadata_too_large', 413)

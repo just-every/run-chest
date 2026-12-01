@@ -47,8 +47,9 @@ async function dropboxJourney(p,width){
   links:[{id:'vendor-link',recipient:'ben@example.test',expires},{id:'unknown-audience'},{id:'expired-link',recipient:'ben@example.test',expires:modified[0]}],
  };
  const manifest={format:'chest-dropbox-1',files:[file]};
- const bundle=(bytes=originals[1])=>({name:'dropbox-history.zip',mimeType:'application/zip',buffer:zip([
+ const bundle=(bytes=originals[1],extra=[])=>({name:'dropbox-history.zip',mimeType:'application/zip',buffer:zip([
   ['chest-dropbox.json',JSON.stringify(manifest)],['originals/0.txt',originals[0]],['originals/1.txt',bytes],
+  ...extra,
  ])});
  const state=owner.locator('[data-dropbox-state]'), results=owner.locator('[data-dropbox-results]');
  const review=owner.getByRole('button',{name:'Review Dropbox bundle'});
@@ -63,20 +64,39 @@ async function dropboxJourney(p,width){
   await review.click();await state.filter({hasText:/^Dropbox bundle ready to review$/}).waitFor();
   await owner.getByText('ana@dropbox.test · commenter grant · ana@example.test',{exact:false}).waitFor();
   await owner.getByText('cy@example.test · viewer grant · stays closed',{exact:true}).waitFor();
+  for(const revision of file.revisions) await owner.getByText(`SHA-256 ${revision.sha256}`,{exact:false}).waitFor();
  };
  const space=(await json(owner,'/files')).personal;
  const folders=async()=>(await json(owner,`/spaces/${space}`)).children.filter(c=>c.name===folder);
  await go(owner,'/app/move-in');
  assert.equal((await call(p.cy,'/move-in/dropbox/preview',{manifest})).status(),403);
+ assert.equal((await call(p.cy,'/move-in/dropbox/apply',{manifest})).status(),403);
  if(width===1440){
-  await choose(bundle(originals[1].replace('Payment','PAYMENT')));
-  await apply.click();await results.getByText('The bytes Chest received did not match.',{exact:false}).waitFor();
-  const [target]=await folders();
-  assert.equal((await json(owner,`/items/${target.id}`)).children.length,0,'a bad second revision publishes no file or grants');
+  const corrupt=originals[1].replace('Payment','PAYMENT');
+  await owner.getByLabel('Dropbox history bundle (.zip)').setInputFiles(bundle(corrupt));
+  await review.click();
+  await state.filter({hasText:'Dropbox revision rev-1 · The original does not match the manifest size or SHA-256.'}).waitFor();
+  assert.equal(await apply.isDisabled(),true);
+  await owner.getByLabel('Dropbox history bundle (.zip)').setInputFiles(bundle(originals[1],[['unlisted.txt','Unlisted original']]));
+  await review.click();
+  await state.filter({hasText:'ZIP entry is absent from the manifest: unlisted.txt'}).waitFor();
+  assert.equal(await apply.isDisabled(),true);
+  const unsupported=structuredClone(manifest);
+  unsupported.files[0].links[0].limit=1;
+  const refused=await call(owner,'/move-in/dropbox/preview',{manifest:unsupported});
+  assert.equal(refused.status(),400);assert.equal((await refused.json()).error,'unsupported_dropbox_link_field');
+  const plan=await json(owner,'/move-in/dropbox/preview',{manifest});
+  const body={manifest,mappings:plan.mappings,fingerprint:plan.fingerprint,file:file.id,originals:originals.map(b64)};
+  const changed=structuredClone(body);changed.manifest.files[0].links[0].download=false;
+  const stale=await call(owner,'/move-in/dropbox/apply',changed);
+  assert.equal(stale.status(),409);assert.equal((await stale.json()).error,'dropbox_preview_changed');
+  const badBytes=await call(owner,'/move-in/dropbox/apply',{...body,originals:[b64(originals[0]),b64(corrupt)]});
+  assert.equal(badBytes.status(),400);assert.equal((await badBytes.json()).error,'checksum_mismatch');
+  assert.equal((await folders()).length,0,'a bad second revision publishes no file, folders or grants');
  }
  const mailBefore=h.mails.length;
  await choose(bundle());await fit(owner,'dropbox-review',width);
- assert.ok((await folders()).length<=1,'review creates no new folders');
+ assert.equal((await folders()).length,0,'review creates no folders');
  await apply.click();await state.filter({hasText:/^Dropbox move-in finished/}).waitFor();
  assert.equal(await state.textContent(),'Dropbox move-in finished',await results.innerText());
  assert.equal(h.mails.length,mailBefore,'move-in sends no invitations');
@@ -110,11 +130,17 @@ async function dropboxJourney(p,width){
  assert.deepEqual(after.versions.map(v=>v.id),received.versions.map(v=>v.id));
  assert.deepEqual(after.grants,received.grants);assert.deepEqual(after.publicLinks,received.publicLinks);
  if(width===1440){
+  await h.stop();await h.start();await go(owner,'/app/move-in');await choose(bundle());
+  await apply.click();await results.getByText('Already imported',{exact:false}).waitFor();
+  await results.getByText('ben@example.test · replacement link already issued',{exact:false}).waitFor();
+  assert.equal((await folders()).length,1);
+  assert.deepEqual((await details()).publicLinks,received.publicLinks);
   const concurrent={format:'chest-dropbox-1',files:[{id:'id:concurrent',path:'Dropbox concurrent/Terms.txt',revisions:[file.revisions[0]]}]};
   const plan=await json(owner,'/move-in/dropbox/preview',{manifest:concurrent});
   const change={manifest:concurrent,fingerprint:plan.fingerprint,file:'id:concurrent',originals:[b64(originals[0])]};
   const [left,right]=await Promise.all([json(owner,'/move-in/dropbox/apply',change),json(owner,'/move-in/dropbox/apply',change)]);
   assert.equal(left.item,right.item);assert.notEqual(left.alreadyImported,right.alreadyImported);
+  assert.notEqual(left.item,imported.id,'identical revision bytes keep distinct source files');
   const roots=(await json(owner,`/spaces/${space}`)).children.filter(c=>c.name==='Dropbox concurrent');
   assert.equal(roots.length,1);assert.equal((await json(owner,`/items/${roots[0].id}`)).children.length,1);
  }
@@ -132,6 +158,21 @@ async function dropboxJourney(p,width){
   await page.getByText(filename,{exact:true}).first().waitFor();
   await Promise.all([page.waitForNavigation(),page.getByRole('link',{name:'Preview',exact:true}).click()]);
   assert.equal((await page.locator('pre').innerText()).trim(),originals[1]);
+  if(width===1440){
+   const restricted={format:'chest-dropbox-1',files:[{...file,id:'id:restricted-policy',path:'Dropbox policy test.txt'}]};
+   const plan=await json(owner,'/move-in/dropbox/preview',{manifest:restricted});
+   const policy={scope:'organisation',allowPublic:true,allowOrganisation:true,allowDiscovery:true,defaultAudience:'organisation',defaultRole:'viewer'};
+   await json(owner,'/link-policy',{...policy,allowExternal:false,organizationDomains:['internal.test']});
+   try{
+    const blocked=await json(owner,'/move-in/dropbox/apply',{manifest:restricted,mappings:plan.mappings,fingerprint:plan.fingerprint,file:restricted.files[0].id,originals:originals.map(b64)});
+    assert.equal(blocked.urls.length,0);
+    assert.ok(blocked.access.some(x=>x.kind==='grant'&&x.reason==='sharing_policy_external_disabled'));
+    assert.ok(blocked.access.some(x=>x.kind==='link'&&x.reason==='sharing_policy_external_disabled'));
+    assert.deepEqual((await json(owner,`/items/${blocked.item}`)).grants,[]);
+    assert.equal((await call(p.ana,`/items/${imported.id}`)).status(),403);
+    assert.equal((await page.goto(replacement)).status(),403);
+   }finally{await json(owner,'/link-policy',{...policy,allowExternal:true,organizationDomains:['example.test']})}
+  }
  }finally{await guest.close();await owner.context().close()}
  console.log(`PROBE MIGRATE-003 Dropbox move-in at ${width}: checked revisions, reviewed grants, named link and duplicate-free retry`);
 }

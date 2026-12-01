@@ -17,7 +17,7 @@
     crc: 'This file is damaged inside the zip, so it was not kept.',
     dropbox_history_bundle: 'Ask the owner to import this zip under Dropbox history and sharing.',
   }
-  class Refused extends Error { constructor(code) { super(code); this.code = code } }
+  class Refused extends Error { constructor(code, detail) { super(code); this.code = code; this.detail = detail } }
   async function api(method, path, body) {
     let r
     try { r = await fetch('/api/chest' + path, { method, headers: body ? { 'content-type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined, credentials: 'same-origin' }) } catch { throw new Error('offline') }
@@ -158,12 +158,18 @@
   const picker = db('zip'), previewButton = db('preview'), applyButton = db('apply'), status = db('state')
   const mappingList = db('mappings'), planList = db('plan'), results = db('results'), review = db('review')
   const issued = new Map()
-  let archive, manifest, zipEntries, reviewed
+  let archive, manifest, zipEntries, reviewed, bytesVerified
   const endpoint = (step, body) => api('POST', `/move-in/dropbox/${step}`, body)
-  const message = e => ({
+  const message = e => e.detail || ({
     ...problems,
     dropbox_manifest_missing: 'The zip needs one chest-dropbox.json manifest at its root.',
     dropbox_revision_missing: 'An original is missing from the zip, repeated, or has a different size from the manifest.',
+    invalid_dropbox_manifest: 'The zip needs a valid chest-dropbox-1 manifest.',
+    unsupported_dropbox_manifest_field: 'This bundle has unsupported fields at the top of the manifest.',
+    unsupported_dropbox_file_field: 'This bundle has unsupported file fields.',
+    unsupported_dropbox_revision_field: 'This bundle has unsupported revision fields.',
+    unsupported_dropbox_grant_field: 'This bundle has unsupported grant fields. Chest cannot apply those grants safely.',
+    unsupported_dropbox_link_field: 'This bundle has unsupported link fields. Chest cannot replace those links safely.',
     dropbox_preview_changed: 'The review is out of date. Review the bundle again.',
     dropbox_recipient_inactive: 'A mapped recipient is no longer active. Choose an active account or leave access closed.',
     duplicate_dropbox_mapped_grant: 'Two grants on one file map to the same account. Leave one of them closed.',
@@ -190,6 +196,7 @@
   }
   function resetReview() {
     archive = manifest = zipEntries = reviewed = undefined
+    bytesVerified = false
     issued.clear()
     for (const list of [mappingList, planList, results]) list.replaceChildren()
     review.hidden = true
@@ -223,6 +230,23 @@
     const contents = await (await readEntry(entry, 256000)).text()
     try { manifest = JSON.parse(contents) } catch { throw new Refused('invalid_dropbox_manifest') }
   }
+  async function verifyBundle(files) {
+    const referenced = new Set(['chest-dropbox.json'])
+    for (const file of files) for (const revision of file.revisions) referenced.add(revision.entry)
+    const extra = [...zipEntries.keys()].find(path => !referenced.has(path))
+    if (extra !== undefined) throw new Refused('dropbox_unlisted_entry', `ZIP entry is absent from the manifest: ${extra}`)
+    for (const file of files) for (const revision of file.revisions) {
+      const entry = zipEntries.get(revision.entry)
+      const label = `${file.path} · Dropbox revision ${revision.id}`
+      if (!entry || entry.size !== revision.size) throw new Refused('dropbox_revision_missing', `${label} · Original missing, repeated, or a different size from the manifest.`)
+      const bytes = await (await readEntry(entry, revision.size)).arrayBuffer()
+      const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))
+      const checksum = Array.from(hash, byte => byte.toString(16).padStart(2, '0')).join('')
+      if (bytes.byteLength !== revision.size || checksum !== revision.sha256) {
+        throw new Refused('checksum_mismatch', `${label} · The original does not match the manifest size or SHA-256.`)
+      }
+    }
+  }
   function renderPlan(plan) {
     mappingList.replaceChildren()
     planList.replaceChildren()
@@ -252,15 +276,21 @@
       mappingList.append(field)
     }
     if (!plan.mappings.length) mappingList.append(element('p', 'This bundle has no named recipients.'))
+    const revisions = plan.files.flatMap(file => file.revisions)
+    db('inventory').textContent = `${plan.files.length} file(s) · ${revisions.length} revision(s) · ${revisions.reduce((total, revision) => total + revision.size, 0).toLocaleString()} bytes`
     for (const file of plan.files) {
-      const item = element('li', `${file.path} · ${file.revisions.length} revision(s)`), access = element('ul')
+      const item = element('li', `${file.path} · Dropbox file ${file.id}`), history = element('ul'), access = element('ul')
+      for (const revision of file.revisions) {
+        history.append(element('li', `Revision ${revision.id} · ${revision.modifiedAt} · ${revision.size.toLocaleString()} bytes · SHA-256 ${revision.sha256}`))
+      }
+      item.append(history)
       for (const grant of file.grants) {
         const who = mapped.get(grant.recipient)
         access.append(element('li', `${grant.recipient} · ${grant.role} grant · ${who || 'stays closed'}${grant.expires ? ' · expires ' + grant.expires : ''}`))
       }
       for (const link of file.links) {
         const who = mapped.get(link.recipient)
-        access.append(element('li', `${link.recipient || 'Unknown audience'} · replacement link · ${who || 'stays closed'}${link.expires ? ' · expires ' + link.expires : ''}`))
+        access.append(element('li', `${link.recipient || 'Unknown audience'} · replacement link for ${link.id} · ${who || 'stays closed'} · ${link.download ? 'download allowed' : 'preview only'} · ${link.expires ? 'expires ' + link.expires : 'Chest guest expiry'}`))
       }
       if (access.children.length) item.append(access)
       planList.append(item)
@@ -276,8 +306,11 @@
       if (!manifest) await readBundle(picker.files[0])
       const mappings = [...mappingList.querySelectorAll('select')].map(select => ({ source: select.dataset.source, target: select.value || null }))
       const plan = await endpoint('preview', { manifest, mappings })
-      for (const file of plan.files) for (const revision of file.revisions) {
-        if (zipEntries.get(revision.entry)?.size !== revision.size) throw new Refused('dropbox_revision_missing')
+      if (!bytesVerified) {
+        if (!crypto.subtle) throw new Refused('secure_context_required', 'Open Chest on HTTPS or localhost to check the revision hashes.')
+        status.textContent = 'Checking original revision hashes'
+        await verifyBundle(plan.files)
+        bytesVerified = true
       }
       renderPlan(plan)
       reviewed = plan
@@ -304,7 +337,7 @@
       const recipient = mapped.get(source) ?? source ?? 'Unknown audience'
       const entry = element('li')
       if (outcome.status === 'closed') entry.textContent = `${recipient} · ${outcome.kind} closed · ${message(new Refused(outcome.reason))}`
-      else if (outcome.kind === 'grant') entry.textContent = `${recipient} · grant applied`
+      else if (outcome.kind === 'grant') entry.textContent = `${recipient} · ${result.alreadyImported ? 'grant previously applied' : 'grant applied'}`
       else {
         const url = issued.get(`${file.id}:${outcome.index}`)
         if (url) {
@@ -313,6 +346,7 @@
           replacement.href = url
           entry.append(replacement)
         } else entry.textContent = `${recipient} · replacement link already issued`
+        if (outcome.expires) entry.append(` · expires ${outcome.expires}`)
       }
       access.append(entry)
     }

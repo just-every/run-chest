@@ -25,8 +25,8 @@ export function moveInPage(destinations: { id: string; label: string }[], owner:
  <p data-dropbox-state role="status"></p>
  <div data-dropbox-review hidden>
  <h3>Recipient mappings</h3><div data-dropbox-mappings></div>
- <h3>Files and access to review</h3><ul class="plain-list" data-dropbox-plan></ul>
- <p class="quiet">Unmapped access stays closed. Named link recipients verify by email. Copy the replacement URLs when they appear.</p>
+ <h3>Files and access to review</h3><p data-dropbox-inventory></p><ul class="plain-list" data-dropbox-plan></ul>
+ <p class="quiet">Unmapped access stays closed. Replacement links allow named recipients to verify by email as external guests. Copy the replacement URLs when they appear.</p>
  <p><button type="button" class="btn" data-dropbox-apply disabled>Import files and apply reviewed access</button></p>
  </div>
  <ul class="plain-list" data-dropbox-results></ul>

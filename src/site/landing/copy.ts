@@ -12,7 +12,7 @@ export type SectionCopy = { eyebrow: string; ink: string; grad: string; lead: st
 
 /** One supplier's folder, Sat Sep 26 to the renewal: each section's date eyebrow, two-tone heading and lead. */
 export const sectionCopy = {
-  moveIn: { eyebrow: 'Sat, Sep 26 · Move in', ink: 'Bring everything\n', grad: 'with\u00a0you.', lead: 'Move from Dropbox, Google Drive or Box. Folders,\npermissions, versions and shared links come across.' },
+  moveIn: { eyebrow: 'Move in', ink: 'Bring your files\n', grad: 'with\u00a0you.', lead: 'Import files and folders from Dropbox, Google Drive or Box. A prepared Dropbox history bundle can also bring revisions, reviewed grants and named replacement links.' },
   folder: { eyebrow: 'One supplier, end to end', ink: 'Follow ', grad: 'one folder.', lead: 'Acme Supply joined in October. Everything about them lives here.' },
   arrivals: { eyebrow: 'Fri, Oct 2 · Arrivals', ink: 'Files that\n', grad: 'file themselves.', lead: 'The Chest agent reads what arrives\nby email and from apps, names it,\nfiles it and closes links shared\ntoo widely.' },
   road: { eyebrow: 'Fri, Oct 9 · On the road', ink: 'On every desk\n', grad: 'and phone.', lead: 'Files open on demand on Mac and\nWindows, photos upload from the\nphone, and edits made offline come\nhome safely.' },

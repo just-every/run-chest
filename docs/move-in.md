@@ -44,7 +44,8 @@ bytes of each revision. A Dropbox folder download uses the ordinary move-in
 picker above.
 
 1. Choose the history bundle and click **Review Dropbox bundle**.
-2. Check each source email. Exact matches to active Chest accounts are proposed
+2. Review the inventory with each revision's source ID, time, size and verified
+   SHA-256. Check each source email. Exact matches to active Chest accounts are proposed
    automatically. Select an account or **Leave access closed** for each person.
    If you change a mapping, review the bundle again.
 3. Choose **Import files and apply reviewed access**. Files start restricted in
@@ -57,13 +58,18 @@ picker above.
 To retry, review the same bundle and mappings again. Chest keeps the original
 file, versions, grants and links. The result says a link was already issued if
 its URL is no longer on the page. Owners can revoke and replace a lost URL from
-the file's sharing controls.
+the file's sharing controls. A later publication refusal, such as a storage
+limit, can leave empty destination folders for the next retry.
 
 The manifest describes each path under **My files**. Give each Dropbox file
 its stable source ID and list its revisions oldest first. Each revision needs
 its Dropbox revision ID, ZIP entry path, UTC modification time, byte count and
 lowercase SHA-256 of the original bytes. The newest supplied revision becomes
-current. The example below uses `Draft terms` followed by a newline as the
+current. ZIP entry paths locate the original bytes for import. Chest keeps the
+source file and revision IDs and modification times in file history. The review
+shows source emails and link IDs alongside the intended grants and replacement
+links. Chest stores the resulting Chest access records. The example below uses
+`Draft terms` followed by a newline as the
 bytes of `originals/v1.txt`.
 
 ```json
@@ -96,6 +102,10 @@ bytes of `originals/v1.txt`.
   `expires` for the source deadline and `download: false` for preview-only links.
   Chest issues viewer links with a named recipient and its guest expiry policy.
   Leave source URLs, passwords and Dropbox credentials out of the bundle.
+- The manifest accepts only the fields shown here and the optional fields named
+  above. Review refuses unsupported fields and ZIP files absent from the
+  manifest. ZIP directory entries are ignored. The file paths in the manifest
+  define the folder tree, so empty source folders are outside this bundle format.
 - A bundle supports up to 100 files, 20 revisions per file, 8 MB per nonempty
   revision and 12 MB of original bytes per file. A file can include up to 20
   grants and 10 links. Combined version metadata, including extracted text,
