@@ -18,7 +18,7 @@ export function protectionPage(rows:any[]) {
      +form('/upload-protection/'+r.id,hidden('action','release'),hasRename?'Release held changes':'Release held replacements',back,{buttonClass:'btn btn-outline'})
    : form('/upload-protection/'+r.id,hidden('action','resume'),'Resume this upload source',back)
   return card(r.paused?'Uploads paused':'Upload source resumed',`
-   <p>${esc(r.actor)} · ${r.device?'device '+esc(r.device):'browser session'} · first detected ${stamp(r.detectedAt)}</p>
+   <p>${esc(r.actor)} · ${r.device?'device '+esc(r.deviceName??r.device):'browser session'} · first detected ${stamp(r.detectedAt)}</p>
    <ul class="events">${r.changes.map(changeView).join('')}</ul>
    ${r.paused?`<p>Release applies held changes when the file still matches the reviewed state and you can still edit it. Resolve held changes before resuming this source.</p>${controls}`:`<p>Resumed ${stamp(r.resumedAt)}</p>`}`)
  })

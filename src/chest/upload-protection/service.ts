@@ -2,9 +2,10 @@ import type { Bindings } from '../../auth.server'
 import type { Session } from '../../modules/operator-auth/index.mjs'
 import { get, list } from '../store'
 import { insist, now, type Row } from '../model'
-import { commit, folderItems, next } from '../files/repo'
+import { commit, folderItems, maybe, next } from '../files/repo'
 import { canAdmin, requireAdmin } from '../administration/roles'
 import { context, demand, who, type Who } from '../files/access'
+import type { Device } from '../files/devices'
 import { admit } from '../files/items'
 import { versionPublication } from '../files/governance'
 import { renameWindowKey } from './rename'
@@ -22,16 +23,17 @@ export async function incidentView(env: Bindings,s: Session,key: string) {
  let row:Row<Incident>
  try{row=await get<Incident>(env,'upload-protection',key)}catch{row=await get<Incident>(env,'upload-incident',key)}
  await authorize(env,s,row)
+ const device=row.payload.device ? await maybe<Device>(env,'device',row.payload.device) : null
  const w=await who(env,s),changes=[]
  for(const c of row.payload.changes){let accessible=false
   if(c.item)try{demand(await context(env,w,c.item),'view');accessible=true}catch{}
   else accessible=row.payload.actor===s.operator.email
   const visible = { ...c, name:accessible?c.name:'Restricted item', item:accessible?c.item:null }
   changes.push(c.kind === 'rename'
-   ? { ...visible, before:accessible?c.before:null, source:accessible?c.source:null }
+   ? { ...visible, before:accessible?c.before:null, source:accessible?c.source:null, space:accessible?c.space:null, parent:accessible?c.parent:null }
    : { ...visible, checksum:accessible?c.checksum:null })
  }
- return {id:row.id,...row.payload,changes}
+ return {id:row.id,...row.payload,deviceName:device?.payload.owner===row.payload.actor?device.payload.name:null,changes}
 }
 // Every held candidate is resolved individually. Releases never replace an intervening edit, and no bulk rewind
 // can resurrect revoked sharing. Security authority alone supplies no content access or bytes.

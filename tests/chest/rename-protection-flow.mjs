@@ -37,7 +37,8 @@ try {
  for (let n=0;n<12;n++) await rename(source,files[0],`Draft ${n}.TXT`);
  await rename(source,files[0],'Report 0.tmp');
  await rename(source,files[0],'Report 0.log');
- for (const [n,file] of files.slice(0,9).entries()) await rename(source,file,`Report ${n}.changed`);
+ await Promise.all([rename(source,files[0],'Report 0.changed'),rename(source,files[1],'Report 1.changed')]);
+ for (let n=2;n<9;n++) await rename(source,files[n],`Report ${n}.changed`);
  assert.deepEqual(await h.api('/upload-protection',reviewer),[]);
  assert.equal((await rename(source,triggering,'Report 9.changed',423)).error,'suspect_rename_held');
  assert.equal((await rename(source,unaffected,'Paused attempt.txt',423)).error,'rename_source_paused');
@@ -51,19 +52,23 @@ try {
  const [incident] = await h.api('/upload-protection',reviewer);
  assert.equal(incident.actor,uploaderEmail);
  assert.equal(incident.device,source.device.id);
+ assert.equal(incident.deviceName,'First laptop');
  assert.equal(incident.paused,true);
  assert.ok(Number.isFinite(Date.parse(incident.detectedAt)));
- assert.deepEqual(incident.changes.map(c=>c.name),files.slice(0,10).map((_,n)=>`Report ${n}.changed`));
+ assert.deepEqual(incident.changes.map(c=>c.name).sort(),files.slice(0,10).map((_,n)=>`Report ${n}.changed`));
  assert.deepEqual(incident.changes.map(c=>c.state),[...Array(9).fill('observed'),'held']);
  assert.deepEqual(await h.api('/upload-protection',outsider),[]);
  await h.api(`/upload-protection/${incident.id}`,outsider,undefined,403);
+ await h.api('/administration/roles',owner,{email:outsiderEmail,role:'sharing-security',scope:'groups',groups:[scope.id]});
+ const restricted = await h.api(`/upload-protection/${incident.id}`,outsider);
+ assert.ok(restricted.changes.every(c=>c.name==='Restricted item'&&c.item===null&&c.before===null));
  for (const email of [uploaderEmail,reviewerEmail]) {
   assert.ok(h.mails.some(m=>[m.to].flat().includes(email)&&m.text.includes('triggering rename was held')));
  }
  const page = await h.raw('/app/upload-protection',reviewer);
  assert.equal(page.status,200);
  const html = await page.text();
- for (const value of [source.device.id,'Uploads paused','Report 9.txt','Report 9.changed','Renamed before the pause']) assert.ok(html.includes(value));
+ for (const value of ['First laptop','Uploads paused','Report 9.txt','Report 9.changed','Renamed before the pause']) assert.ok(html.includes(value));
  await h.stop();
  await h.start();
  assert.equal((await rename(source,triggering,'Report 9.changed',423)).error,'rename_source_paused');
