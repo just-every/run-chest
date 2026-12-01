@@ -57,6 +57,8 @@ export async function collaboraMentionJourney(h, owner, browser, stage) {
    await frame.locator(mobile ? '#response-ok' : '#annotation-save-new').click();
    await page.keyboard.press('Control+s');
 
+   const pending = () => h.api(endpoint, owner).then(result => result.offers.map(offer => offer.email));
+   await expect.poll(pending, {timeout:60000}).toEqual([unshared]);
    const grant = page.getByRole('button', {name:`Grant commenter access to ${unshared} and notify`, exact:true});
    await expect(grant).toBeVisible({timeout:60000});
    await expect.poll(async () => (await noticesFor(reader)).length).toBe(1);
