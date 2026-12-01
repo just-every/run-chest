@@ -42,7 +42,7 @@ export async function adoptionFlow({ root, browser, origin, devKey, brand }) {
  const page = await browser.newPage();
  try {
   await browserSignIn(page, origin, devKey);
-  assert.equal(await page.locator('.wordmark').innerText(), brand.APP_NAME);
+  assert.equal(await page.locator('.wordmark [data-rer-name]').textContent(), brand.APP_NAME);
   await page.goto(origin + '/app/admin');
   await page.getByLabel('Collection name').fill('Wholesale records');
   await submit(page, page.getByRole('button', { name: 'Create collection' }));
@@ -77,7 +77,7 @@ export async function adoptionFlow({ root, browser, origin, devKey, brand }) {
   const [record] = library.documents;
   const schema = library.schemas.find(entry => entry.id === record.payload.schema);
   assert.deepEqual(record.payload.fields, { [fieldName]: accountCode });
-  assert.deepEqual(schema.payload.fields, [{ name: fieldName, type: 'text', required: true }]);
+  assert.deepEqual(schema.payload.fields, [{ name: fieldName, type: 'text', required: true, showInList: true }]);
 
   const space = (await json(page, origin, '/files')).personal;
   const original = await readFile(originalPath);
@@ -103,7 +103,10 @@ export async function adoptionFlow({ root, browser, origin, devKey, brand }) {
    links.push(guest, await json(page, origin, path, { audience: 'organisation', discoverable: true }));
    const gate = await visitor.request.get(guest.url);
    assert.equal(gate.status(), 200);
-   assert.ok((await gate.text()).includes('Kettle &amp; Crumb'), 'guest verification uses the installation name');
+   const gatePage = await visitor.newPage();
+   await gatePage.setContent(await gate.text());
+   await gatePage.getByRole('heading', { name: 'Verify your email', exact: true }).waitFor();
+   assert.equal(await gatePage.locator('[data-rer-name]').textContent(), brand.APP_NAME, 'guest verification uses the installation name');
   } finally { await visitor.close(); }
 
   const policy = (await json(page, origin, '/link-policy')).defaults;
