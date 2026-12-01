@@ -20,6 +20,8 @@ const provider = join('scripts', 'sync-companion', 'windows', 'bin', 'Release',
   'net8.0-windows10.0.22621.0', 'ChestExplorer.exe');
 const fileName = 'quarterly proof.chest-fixture';
 const neighborName = 'unopened.chest-fixture';
+const scopedContent = (item, folder, path) => `/api/chest/sync/items/${item.id}/content?` +
+  new URLSearchParams({ version: item.payload.current, folder, path });
 
 async function waitFor(check, message, timeout = 20_000) {
   const expires = Date.now() + timeout;
@@ -163,7 +165,16 @@ export async function windowsExplorerFlow({ native = false, manualFree = false }
     assert.match(page, /Connect Windows Explorer/);
     assert.match(page, /name="platform" value="windows"/);
     assert.match(page, /\/docs\/windows-explorer/);
-    const { token, device } = await h.api('/devices', reader, { name: 'Explorer test', platform: 'windows' });
+    const name = 'Explorer test';
+    const receipt = await h.fetch('/app/action', {
+      method: 'POST', headers: { cookie: reader, origin: h.origin, 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ path: '/devices', returnTo: '/app/devices', name, platform: 'windows' }).toString(),
+    });
+    assert.equal(receipt.status, 200);
+    const token = /<pre class="receipt">(chest_dev_[A-Za-z0-9_-]{43})<\/pre>/.exec(await receipt.text())?.[1];
+    assert.ok(token, 'The enrollment form shows the device key once');
+    const device = (await h.api('/devices', reader)).find(device => device.name === name);
+    assert.equal(device?.platform, 'windows');
     const origin = `http://127.0.0.1:${relay.address().port}`;
     const env = { ...process.env, CHEST_DEVICE_TOKEN: token };
     const args = ['--allow-http', '--origin', origin, '--folder', chosen.id];
@@ -174,12 +185,39 @@ export async function windowsExplorerFlow({ native = false, manualFree = false }
       { path: 'Nested\\' + neighborName, size: neighbor.length }, { path: fileName, size: expected.length },
     ]);
     assert.deepEqual(content, [], 'folder preflight fetches metadata only');
+
+    const path = scopedContent(selected, chosen.id, fileName);
+    const download = url => h.fetch(url, { headers: { authorization: `Bearer ${token}` } });
+    const expectStatus = async (url, status) => {
+      const response = await download(url);
+      assert.equal(response.status, status);
+      return response;
+    };
+    assert.deepEqual(Buffer.from(await (await expectStatus(path, 200)).arrayBuffer()), expected);
+    await expectStatus(scopedContent(viewOnly, chosen.id, viewOnly.payload.name), 403);
+    await expectStatus(scopedContent(concealed, chosen.id, concealed.payload.name), 403);
+
+    await h.api(`/items/${selected.id}/move`, owner, { parent: outside.id });
+    await expectStatus(path, 409);
+    await h.api(`/items/${selected.id}/move`, owner, { parent: chosen.id });
+    await h.api(`/items/${selected.id}/rename`, owner, { name: 'Moved name.chest-fixture' });
+    await expectStatus(path, 409);
+    await h.api(`/items/${selected.id}/rename`, owner, { name: fileName });
+
+    const unrelated = await file('version proof.chest-fixture', outside.id, Buffer.from('Original'));
+    const retained = scopedContent(unrelated, outside.id, unrelated.payload.name);
+    await h.api(`/items/${unrelated.id}/versions`, owner, { base64: Buffer.from('Replacement').toString('base64') });
+    await expectStatus(retained, 409);
+    const unscoped = retained.split('&')[0];
+    assert.equal(await (await expectStatus(unscoped, 200)).text(), 'Original', 'existing clients can still fetch retained versions');
+
     const revoke = () => h.api(`/devices/${device.id}/revoke`, reader, {});
     if (native) await windowsMount(args, env, content, expected, {
-      path: `/api/chest/sync/items/${selected.id}/content?version=${selected.payload.current}`,
+      path,
       size: expected.length, range: undefined,
     }, revoke, manualFree);
     else await revoke();
+    await expectStatus(path, 401);
     await assert.rejects(runList(), error => error.code === 1 && /authentication_required/.test(error.stderr));
     assert.ifError(relayError);
     console.log('SYNC-008 Windows enrollment and metadata-only CLI listing passed.');

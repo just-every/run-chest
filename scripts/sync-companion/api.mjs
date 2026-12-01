@@ -39,8 +39,12 @@ export function client({ origin, token, allowHttp = false, fetch: fetchImpl = gl
     tree: (page, signal) => json('/tree' + (page ? '?' + new URLSearchParams({ cursor: String(page.cursor), after: page.after }) : ''), { signal }),
     policy: folder => json(`/repair?folder=${encodeURIComponent(folder)}`),
     report: body => json('/repair', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }),
-    hydrate: (item, version, offset = 0, signal) => request(`/items/${encodeURIComponent(item)}/content?version=${encodeURIComponent(version)}`,
-      { signal, headers: offset ? { range: `bytes=${offset}-` } : {} }),
+    hydrate: (item, version, offset = 0, { signal, snapshot } = {}) => {
+      const query = new URLSearchParams({ version, ...snapshot });
+      return request(`/items/${encodeURIComponent(item)}/content?${query}`, {
+        signal, headers: offset ? { range: `bytes=${offset}-` } : {},
+      });
+    },
     upload: (item, base, body) => json(`/items/${encodeURIComponent(item)}/content`, {
       method: 'PUT', headers: { 'if-match': base, 'content-type': 'application/octet-stream' }, body,
     }),

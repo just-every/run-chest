@@ -416,7 +416,7 @@ Core · target · **missing** · From SYNC-003
 2. After a manager erases content or an admin raises the limit, the queued upload completes without user action and its hash matches.
 
 **Evidence.** None.
-**Gap.** No native client exists.
+**Gap.** The Explorer companion is read-only. Client-side storage-limit refusal and retry journeys remain.
 
 #### SYNC-004 — Streamed creative assets and safe locks
 

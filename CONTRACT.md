@@ -2337,7 +2337,7 @@ ADMIN-006 runtime source is judged from commit 9d951ccdecac60aea1be5f560119bf2cd
 | `SYNC-010` | Windows 10 22H2 | target | missing |  | The Explorer companion targets Windows 11. The Windows 10 journey is unimplemented. |
 | `SYNC-002` | Offline edits and lossless conflicts | target | partial | `tests/chest/files.mjs` | The server side keeps the remote version current and files the client bytes as a named conflict; the client offline queue, mode switch and private recovery copy do not exist. |
 | `SYNC-003` | Sync status and device control | target | partial | `tests/chest/files.mjs` | The device list, last contact, revoke and deactivation exist; client states and wipe do not. |
-| `SYNC-011` | Storage-limit refusals in the client | target | missing |  | No native client exists. |
+| `SYNC-011` | Storage-limit refusals in the client | target | missing |  | The Explorer companion is read-only. Client-side storage-limit refusal and retry journeys remain. |
 | `SYNC-012` | Proxy and bandwidth settings | target | missing |  | No client exists. |
 | `SYNC-004` | Streamed creative assets and safe locks | target | missing |  | No delivered workflow. Final Cut Pro, Photoshop and AutoCAD runs are R-9. |
 | `SYNC-005` | Hybrid local cache and storage | target | missing |  | No delivered workflow. |

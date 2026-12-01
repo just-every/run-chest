@@ -189,7 +189,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "35342e0a8759e8c5b55ea67c1a73512562bdf8b1e83e1feb29799290ecd23e9d",
+      "sha256": "6b8cd4b25bc169b566f8a48b3b59d1d5918ea9b57f9564eaf23a813969359222",
       "executable": false
     },
     "agent-surface.json": {
@@ -221,7 +221,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "412a06607d7118ac785ee1065aee6c6a0e7c90ac16b15a0cb5a5ba06132a7143",
+      "sha256": "f2849c709ccdb6976124cb7044607b56892f7214bf6894e842166659ab5d67ae",
       "executable": false
     },
     "DEMO.md": {
@@ -417,7 +417,7 @@
       "executable": false
     },
     "docs/windows-explorer.md": {
-      "sha256": "146137e2e4fc095405a206ad67fbe049a752dea34b0d0dc4e4977d48c4b5fce8",
+      "sha256": "de4fded4dcd8e90771cfbe21a9d407bb320986541843961f565feb01d41cd3cf",
       "executable": false
     },
     "edition.json": {
@@ -1893,7 +1893,7 @@
       "executable": false
     },
     "scripts/sync-companion/api.mjs": {
-      "sha256": "dd52760921a1f2872ed6038297ffb135f353478daaa52d94ae7e8dd3567eb059",
+      "sha256": "d9497f729f8290a85936e10d41d380df477af3234b18302385de354fdc74e78e",
       "executable": false
     },
     "scripts/sync-companion/cli.mjs": {
@@ -1933,7 +1933,7 @@
       "executable": false
     },
     "scripts/sync-companion/windows/cli.mjs": {
-      "sha256": "d14ef0bf33a8a1810d38927dea582ad99d2210f4b6c9baf72c746c2e769a751f",
+      "sha256": "6eb7b652585d2d0fd1de8e6a7b39838fdc81abe754bca58b61cf58747afae5f5",
       "executable": false
     },
     "scripts/sync-companion/windows/CloudFiles.cs": {
@@ -2525,7 +2525,7 @@
       "executable": false
     },
     "src/chest/files/items.ts": {
-      "sha256": "949c9ea4f5b2931d63a13efd6707085a5a9cc4e730bca1b4c75099d361966266",
+      "sha256": "7b9a77897b75385c42d0f51fb2e03ee14709de22ef223183c0ce5718e41fbc39",
       "executable": false
     },
     "src/chest/files/link-comments.ts": {
@@ -2661,7 +2661,7 @@
       "executable": false
     },
     "src/chest/files/sync.ts": {
-      "sha256": "4d9adf4f1922f165e5500217dc6c0830f30e75b0ca06aec06a68a67c2945747b",
+      "sha256": "d358d122623ad95f55270f512aead59eba2245711258dfe65384a52c2b9582cd",
       "executable": false
     },
     "src/chest/files/trash.ts": {
@@ -6541,7 +6541,7 @@
       "executable": false
     },
     "tests/chest/windows-explorer.mjs": {
-      "sha256": "5e7fb011c3eac9c5ae5ccec7b70eb99185b5ef8c54b30434bd080deb0607c1ca",
+      "sha256": "5d44add74e9f66e435b2fd21125e39808b758eaf1c279c10aab87534dc959fdd",
       "executable": false
     },
     "tests/chest/wopi-flow.mjs": {

@@ -36,7 +36,7 @@ async function hydrate(api, folder, entry, stream, signal) {
         current.version.size !== version.size || current.version.checksum !== version.checksum) {
       throw new SyncError('snapshot_changed');
     }
-    const response = await api.hydrate(id, version.id, 0, signal);
+    const response = await api.hydrate(id, version.id, 0, { signal, snapshot: { folder, path } });
     if (response.status !== 200 || !response.body) {
       await response.body?.cancel();
       throw new SyncError('invalid_download_response');
@@ -65,7 +65,7 @@ async function hydrate(api, folder, entry, stream, signal) {
 async function mount(api, folder, root) {
   if (process.platform !== 'win32') throw new SyncError('windows_11_required');
   try { await access(executable); } catch { throw new SyncError('build_explorer_companion_first'); }
-  const entries = await readFolder(api, folder);
+  const entries = await readFolder(api, folder, AbortSignal.timeout(120_000));
   if (root.length >= 260 || entries.some(entry => join(root, entry.path).length >= 260)) {
     throw new SyncError('windows_path_too_long');
   }
@@ -120,7 +120,7 @@ async function main() {
   const api = client({ origin: values.origin, token: process.env.CHEST_DEVICE_TOKEN, allowHttp: values['allow-http'] });
   if (command === 'mount') await mount(api, values.folder, resolve(values.root));
   else {
-    const entries = await readFolder(api, values.folder);
+    const entries = await readFolder(api, values.folder, AbortSignal.timeout(120_000));
     process.stdout.write(JSON.stringify(entries.map(({ path, version }) => ({ path, size: version?.size ?? null }))) + '\n');
   }
 }

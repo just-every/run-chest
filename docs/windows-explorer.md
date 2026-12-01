@@ -29,7 +29,8 @@ dotnet build scripts/sync-companion/windows/ChestExplorer.csproj --configuration
 The mount shows a read-only snapshot of one folder. It includes empty folders and
 excludes files your account cannot download. Each online-only read rechecks
 access, the folder path and the version before retrieving the original. Chest
-checks the device key and download permission again at the content endpoint.
+checks the device key, download permission, mounted folder, path and current
+version at the content endpoint.
 Use a fresh mount to pick up changes to the folder or its current versions.
 Rename any files whose names conflict with Windows naming rules before mounting.
 
