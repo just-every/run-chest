@@ -62,9 +62,12 @@ originals and history. Library originals are limited to 8 MB.
 
 PDF and raster previews use browser viewers. UTF-8 text is served as sandboxed
 plain text. Other formats, including Office files, download; there is no
-in-browser editor and no desktop or phone sync app yet (**Sync devices** says
-so and points to browser and phone uploads). HTML and SVG never render as
-active content.
+in-browser editor. HTML and SVG never render as active content.
+
+**Android photo uploads.** Enroll the Android app from **Sync devices**, choose
+photos and a writable destination, and track each original in its upload queue.
+The queue can wait for Wi-Fi and resumes when the app is reopened.
+[Build and connect Chest for Android](docs/android-photos.md).
 
 ## Move-in and recovery
 
