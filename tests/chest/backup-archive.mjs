@@ -60,11 +60,13 @@ try {
     ['content-verdict','content-scan',{checksum:hash,size:bytes.length,state:'infected',sensitive:true,reason:'Synthetic retained verdict',at}],
     [device,'device',{owner:'owner@example.test',name:'Must not transfer'}],
     ['ticket','transfer-session',{transfer:'package',tokenHash:'OLD_TICKET_HASH'}],
+    ['package','transfer-package',{link:'link',item:'item',title:'Vendor delivery',createdBy:'owner@example.test',at,receipt:true,limit:null,started:1}],
+    ['receipt','transfer-event',{transfer:'package',session:'ticket',actor:'guest@outside.test',kind:'confirmed',item:'item',version:'v1',verifiedGuestChecksum:hash,at}],
     ['notice','notice',{item:'item',message:'History retained',email:'queued'}],
     ['library-record','document',{title:'Inspection',reviewDate:'2029-05-10',expiryDate:'2029-05-12',reminder:{days:3,recipient:'owner@example.test'},versions:[{id:'v1',checksum:hash,size:bytes.length}],trash:false,completions:[]}],
     ['document-reminder:library-record:review:2029-05-10','notice',{to:'owner@example.test',type:'document.review.reminder',document:'library-record',item:null,from:'chest:system',message:'Review due May 10',at:'2029-05-07T00:00:00.000Z',read:true,email:'in_app_only'}],
     ['job','send-job',{item:'item',state:'queued',token:'OLD_JOB_TOKEN'}],
-    ['checklist','collection-checklist',{title:'Retain rules',sendReminders:true,enabled:true,requirements:[{item:'item',version:'v1'}]}],
+    ['checklist','collection-checklist',{title:'Retain rules',sendReminders:true,enabled:true,guestRecipients:['guest@outside.test'],requirements:[{item:'item',version:'v1'}]}],
     ['future','new-product-record',{id:'future',comments:['comment'],versions:['v1'],rules:{keep:true}}],
     ['schedule','backup-settings',{enabled:true,everyHours:24,retentionDays:30,bucket:'owner-backups',requestedAt:at,lastClaim:at}],
     ['backup-execution','backup-run',{state:'running',at}],
@@ -159,6 +161,9 @@ else process.exit(1);
   assert.equal(restored.prepare("SELECT COUNT(*) AS n FROM chest_records WHERE kind IN ('device','transfer-session','guest-session','member-link-session','editor-session','wopi-lock')").get().n,0);
   const record=id=>JSON.parse(restored.prepare('SELECT payload FROM chest_records WHERE id=?').get(id).payload);
   assert.equal(record('link').tokenHash,'');assert.ok(record('link').revokedAt);assert.equal(record('job').state,'cancelled');assert.equal(record('notice').email,'suppressed:restored_archive');assert.equal(record('checklist').sendReminders,false);
+  assert.deepEqual(record('checklist').guestRecipients,['guest@outside.test']);
+  assert.deepEqual(record('package'),records.find(([id])=>id==='package')[2]);
+  assert.deepEqual(record('receipt'),{transfer:'package',actor:'guest@outside.test',kind:'confirmed',item:'item',version:'v1',verifiedGuestChecksum:hash,at},'the verified receipt survives restore without carrying the download session');
   assert.equal(record('content-policy').enabled,false,'restored policy never starts processing egress automatically');assert.equal(record('content-policy').consentAt,at,'quarantine policy history remains');
   assert.equal(record('schedule').enabled,false);assert.equal(record('schedule').requestedAt,null);assert.equal(record('backup-execution').state,'interrupted');assert.ok(record('backup-execution').notifiedAt);assert.equal(record('filing-authority').enabled,false);assert.equal(record('link-authority').automatic,false);assert.ok(record('expired-job').expiredAt);assert.equal(record('unfinished').state,'interrupted');
   assert.notEqual(restored.prepare('SELECT claim_id FROM oa_bootstrap').get().claim_id,'old-bootstrap-authority');restored.close();

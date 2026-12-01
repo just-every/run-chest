@@ -1760,6 +1760,7 @@ Core · push-further · **done**
 **Acceptance.**
 1. Two vendor records, a stale file and then the approved replacement are reconciled, the intended recipient confirms, and reminders stop.
 2. A later revocation or superseding version reopens the issue with a proposed new delivery to the checklist's recipients only, and binding or delivering the new evidence does not approve it.
+3. For a named guest on the checklist, a verified explicit receipt for the exact current approved version through a pinned delivery satisfies that guest's confirmation. A view, completed download, provider acknowledgment, or receipt for a different version or recipient leaves it open. Revoking the delivery reopens the requirement when no other matching receipt is still valid.
 
 **Evidence.** `tests/chest/collection.mjs`; `tests/chest/browser-collection.mjs`; `docs/collections.md`
 **Gap.** None.
