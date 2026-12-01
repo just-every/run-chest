@@ -3,6 +3,7 @@
 ## 0.2.5 — 2026-12-01
 
 - **Files check on a busy machine.** `pnpm run test:browser:files` passes where a company's agent runs it: the resumed 150 MB upload fails only if its progress stops for three minutes (it was cut off at 93% by a fixed three-minute cap), the viewer tooltip is awaited on hover rather than after a fixed 350 ms, and the scan-field snapshots wait for the reloaded file page to load its styles before measuring width.
+- **Agent door.** Until a signed policy envelope binds this installation's Business, a Business token is refused with 401, as Base's agent door does (BASE-AGENT-004.8). Before, a token naming any Business was admitted while none was bound.
 - `@runeditrun/rer` is pinned to 0.2.161, which runs build, install and deploy inside an agent's sandbox without reading other processes.
 
 No database migrations are added in this release.
