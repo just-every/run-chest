@@ -278,7 +278,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "5a687d37aaa8d7960bb3ea9d790d034b3a232136c5237baae0db042d619a95b7",
+      "sha256": "5d8e8a8f567a8998517faf2dc3d5b3f9a4b9d37c3367153c2e74c37c408a6b9a",
       "executable": false
     },
     "CLAUDE.md": {
@@ -650,7 +650,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "acdd131058fd89687cb12a6d052cde7f22d4fae32140cc40904912b0099fb905",
+      "sha256": "55c47a6027e2773c3bcd3e3c2e79f1962bd9493670faf18eea2dcb106a60e018",
       "executable": false
     },
     "packaging.json": {
@@ -658,7 +658,7 @@
       "executable": false
     },
     "pnpm-lock.yaml": {
-      "sha256": "c22e0eec5cd21a9e93f9dbb4d793f3f0868965ea88fc3ddb5ca587a7cbf55322",
+      "sha256": "0844381ebdb206d44a78ad66e28151e529d538ab068b2162f27efb9fae147f8b",
       "executable": false
     },
     "public/brand/apple-touch-icon.png": {
@@ -1046,7 +1046,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "e857e2a2b3c827213c322d354464628ab577e74f053fc96e14a1e3b5ba9f6e2b",
+      "sha256": "1995545c518c4087a63ad62fa1516054e08f363b39f90ab8af51e5b8b0e00cea",
       "executable": false
     },
     "rer-project.json": {
@@ -2022,7 +2022,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "9dab99858755b50bcd5571a074115642c2763915359d82525468925a640b43de",
+      "sha256": "2a896d3a85b49a6ab5aa6a0ba69a796092291a67f3f8c0f46fcd0b3a6011274f",
       "executable": false
     },
     "services/collabora/compose.yaml": {
@@ -2046,7 +2046,7 @@
       "executable": false
     },
     "SOURCE.md": {
-      "sha256": "a63e34d10c66bef898e0d095d2a67addd3dae1da17e267f2c542f040c6a7da01",
+      "sha256": "cbb420e103b6380809b0985fca0d6ef985a1d5e5e873f013cdec0b59207f9ee2",
       "executable": false
     },
     "src/auth.server.ts": {
@@ -3790,7 +3790,7 @@
       "executable": false
     },
     "src/modules/agent-door/credentials.ts": {
-      "sha256": "c1d2e915a1a53c3588d62a466c005efb5bfe476aa898b7f50be671c75d7a5c66",
+      "sha256": "3142bda81a5ff37d225970f45b17f605c7461f915fde55f24f7c94521045160f",
       "executable": false
     },
     "src/modules/agent-door/erasure.ts": {
