@@ -1,3 +1,21 @@
+// Native players can fail before their controls display a useful message.
+for (const status of document.querySelectorAll('[data-media-error]')) {
+  const media = status.previousElementSibling
+  const showError = () => {
+    if (!media.error) return
+    const reason = {
+      1: 'Preview playback stopped.',
+      2: 'The browser could not load the rest of the preview.',
+      3: 'The browser could not decode the preview.',
+      4: 'The browser could not open the preview.',
+    }[media.error.code]
+    status.textContent = reason + ' If you still have download access, you can download the original.'
+    status.hidden = false
+  }
+  media.addEventListener('error', showError)
+  showError()
+}
+
 // Reading progress: while Chest is still reading a file or a scan, its section polls the reading status (each poll
 // also lets the server read the next page) and shows how far it has got; when nothing is left it reloads the page
 // once to show the text and any values read. Without this script the page shows the state as of loading.
