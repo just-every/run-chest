@@ -46,7 +46,14 @@ export async function createJob(env: Bindings, s: Session, input: any) {
  for (const key of ['space','parent','principal','role','expires','message','zone','confirmExternal','confirmNonMember']) if (input[key] !== undefined && input[key] !== '') args[key] = input[key]
  // The destination is explicit: a missing parent means the selected space's root.
  if (input.action === 'move' || input.action === 'copy') { insist(typeof input.space === 'string' && input.space, 'invalid_space'); args.parent = input.parent || null }
- const job = fresh<BulkJob>('bulk-job', { by: s.operator.email, at: now(), action: input.action, input: args, entries, state: 'active' })
+ // A selected folder takes precedence over the root selector. Remember its current space
+ // so a later relocation cannot redirect a queued move into a different space.
+ let destinationSpace: string | undefined
+ if (input.action === 'move') {
+  const folder = typeof args.parent === 'string' ? await maybe<Item>(env, 'item', args.parent) : null
+  destinationSpace = folder?.payload.space ?? input.space
+ }
+ const job = fresh<BulkJob>('bulk-job', { by: s.operator.email, at: now(), action: input.action, input: args, destinationSpace, entries, state: 'active' })
  const statements = input.action === 'move' && !sessionAgent(s) ? [{
   sql: 'INSERT INTO chest_bulk_move_authority (job_id,operator_id,operator_version) VALUES (?,?,?)',
   params: [job.id, s.operator.id, s.operator.version],
@@ -113,8 +120,12 @@ async function advanceJob(env: Bindings, s: Session, job: Row<BulkJob>, count: n
      receipt.payload.result = job.payload.action === 'copy' ? ops.find(o => o.row.kind === 'item' && !o.previous)?.row.id : entry.item
      return [{ row: receipt }]
     } })
-    const action = { move, copy, share, trash, restore }[job.payload.action]
-    await action(env, scoped, w, entry.item, job.payload.input)
+    if (job.payload.action === 'move') {
+     await move(env, scoped, w, entry.item, job.payload.input, job.payload.destinationSpace)
+    } else {
+     const action = { copy, share, trash, restore }[job.payload.action]
+     await action(env, scoped, w, entry.item, job.payload.input)
+    }
    }
   } catch (error) {
    // Read after *every* error. Commit may have succeeded even if its response or subsequent mail failed.

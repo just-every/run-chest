@@ -67,6 +67,31 @@ try {
  await h.api(`/bulk/${cancelledMove.id}/cancel`,people.worker,{});await h.scheduled();
  const cancelledReceipt=await h.api(`/bulk/${cancelledMove.id}`,people.worker);assert.equal(cancelledReceipt.state,'cancelled');assert.equal(cancelledReceipt.done,0);
  assert.equal((await h.api(`/items/${copies.id}`,people.worker)).children.length,1);
+
+ const relocated=await h.api('/items',people.manager,{space:space.id,type:'folder',name:'Relocated destination'});
+ const other=await h.api('/spaces',people.manager,{name:'Different audience'});
+ await h.api(`/spaces/${other.id}/members`,people.manager,{members:[{principal:'manager@example.test',role:'manager'},{principal:'worker@example.test',role:'contributor'}]});
+ const queued=await h.api('/bulk',people.worker,{action:'move',space:space.id,parent:relocated.id,items:[files[22].id]});
+ await h.api(`/items/${relocated.id}/move`,people.manager,{space:other.id});
+ await h.api(`/items/${relocated.id}`,people.worker);
+ await h.scheduled();
+ const relocatedReceipt=await h.api(`/bulk/${queued.id}`,people.worker);
+ assert.equal(relocatedReceipt.state,'partial');
+ assert.equal(relocatedReceipt.entries[0].reason,'destination_space_changed');
+ assert.equal((await h.api(`/items/${files[22].id}`,people.worker)).item.parent,dest.id);
+ assert.deepEqual((await h.api(`/items/${relocated.id}`,people.worker)).children,[]);
+
+ const beforeDeactivation=await h.api('/bulk',people.worker,{action:'move',space:space.id,parent:copies.id,items:[files[23].id]});
+ assert.equal(beforeDeactivation.background,true);
+ await h.api('/people',owner,{action:'deactivate',email:'worker@example.test'});
+ await h.scheduled();
+ await h.api('/people',owner,{action:'reactivate',email:'worker@example.test'});
+ await h.scheduled();
+ people.worker=await h.signIn('worker@example.test');
+ const reactivated=await h.api(`/bulk/${beforeDeactivation.id}`,people.worker);
+ assert.equal(reactivated.background,false);
+ assert.equal(reactivated.done,0);
+ assert.equal((await finish(people.worker,beforeDeactivation.id)).state,'complete');
  await h.api(`/bulk/${move.id}`,people.viewer,undefined,404);const csrf=await h.fetch(`/api/chest/bulk/${move.id}/run`,{method:'POST',headers:{cookie:people.worker,'content-type':'application/json'},body:'{}'});assert.equal(csrf.status,403);
- console.log('BULK-001: 200-file ZIP64/manifest, 197/3 move/share, scheduled restart with a revoked file, concurrent copy, trash/restore and cancellation passed');
+ console.log('BULK-001: ZIP64, 197/3 move/share, scheduled restart, live revocation, relocated destination refusal, manual resumption, copy, trash/restore and cancellation passed');
 } finally {await h.close()}

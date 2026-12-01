@@ -315,7 +315,8 @@ Core · target · **partial** · Cites BASE-OPS-004
 **Acceptance.** In the browser at 1440 and 390:
 1. 200 files across two subfolders, 5 of them under no-download, download as one archive whose tree, names and hashes match the manifest, with the 5 listed as excluded.
 2. A bulk move and bulk share where 3 items are refused by role or policy reports 197 successes and 3 refusals.
-3. After a server restart mid-move, scheduled runs finish permitted items once, with a refusal for any unprocessed file whose access was revoked. The stored receipt shows the per-item outcomes and no move or audit entry is duplicated.
+3. A server restart mid-job completes the job once, with no duplicate moves or audit entries.
+4. Scheduled moves continue after the browser closes. An unprocessed file whose access was revoked is refused, and the stored receipt shows each outcome.
 
 **Evidence.** `tests/chest/bulk.mjs`; `tests/chest/browser-bulk.mjs`; `docs/bulk.md`
 **Gap.** The Worker finishes new staff bulk moves after restart and records current-access refusals. Other actions use browser continuation. Unbounded trees remain.

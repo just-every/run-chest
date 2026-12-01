@@ -53,7 +53,7 @@ try {
     ['ticket','transfer-session',{transfer:'package',tokenHash:'OLD_TICKET_HASH'}],
     ['notice','notice',{item:'item',message:'History retained',email:'queued'}],
     ['job','send-job',{item:'item',state:'queued',token:'OLD_JOB_TOKEN'}],
-    ['bulk-move','bulk-job',{action:'move',by:'owner@example.test',at,state:'active',input:{space:'space',parent:null},entries:[{item:'earlier',root:0},{item:'item',root:1}]}],
+    ['bulk-move','bulk-job',{action:'move',by:'owner@example.test',at,state:'active',input:{space:'space',parent:null},destinationSpace:'space',entries:[{item:'earlier',root:0},{item:'item',root:1}]}],
     ['bulk-result:bulk-move:0','bulk-result',{job:'bulk-move',index:0,item:'earlier',at,outcome:'succeeded',result:'earlier'}],
     ['checklist','collection-checklist',{title:'Retain rules',sendReminders:true,enabled:true,requirements:[{item:'item',version:'v1'}]}],
     ['future','new-product-record',{id:'future',comments:['comment'],versions:['v1'],rules:{keep:true}}],

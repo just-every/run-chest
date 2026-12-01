@@ -88,11 +88,12 @@ async function subtree(env: Bindings, item: Row<Item>) {
  walk(item.id); return result
 }
 // Moving needs manage rights throughout the tree and contribute rights at the destination; inherited access follows it.
-export async function move(env: Bindings, s: Session, w: Who, key: string, input: any) {
+export async function move(env: Bindings, s: Session, w: Who, key: string, input: any, expectedSpace?: string) {
  const ctx = await context(env, w, key), item = ctx.chain.at(-1)!; demand(ctx, 'manage')
  const descendants = await subtree(env, item)
  for (const child of descendants) { const access = await context(env, w, child.id); demand(access, 'manage'); ctx.fences.push(...access.fences) }
  const dest = await place(env, w, input.space ?? item.payload.space, input.parent), parent = folderOf(dest)
+ insist(expectedSpace === undefined || dest.space.id === expectedSpace, 'destination_space_changed', 409)
  insist(!dest.chain.some(n => n.id === key), 'move_into_itself'); unique(await siblings(env, dest.space.id, parent), item.payload.name, key)
  const ops: Op[] = [{ row: next(item, { ...item.payload, governance: effectiveGovernance(ctx, item.payload), space: dest.space.id, parent, updatedAt: now() }), previous: item }]
  if (dest.space.id !== item.payload.space) for (const r of descendants) ops.push({ row: next(r, { ...r.payload, space: dest.space.id }), previous: r })

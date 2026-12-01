@@ -9,8 +9,10 @@ const press=(p,name)=>Promise.all([p.waitForNavigation(),p.getByRole('button',{n
 async function shot(p,width,state){assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),`${state} fits ${width}`);await p.screenshot({path:`test-results/${width}-bulk-${state}.png`,fullPage:true})}
 async function settled(p){await p.locator('[data-bulk-job][data-bulk-pending="false"]').waitFor({state:'visible',timeout:60000})}
 try{
- await mkdir('test-results',{recursive:true});await h.raw('/auth/bootstrap',null,{token:h.vars.SETUP_TOKEN,displayName:'Alex Morgan'});const cookie=await h.signIn(h.vars.OWNER_EMAIL);
- await h.fetch('/setup',{method:'POST',headers:{cookie,origin:h.origin,'content-type':'application/x-www-form-urlencoded'},body:'confirm=yes'});const space=(await h.api('/files',cookie)).personal;
+ await mkdir('test-results',{recursive:true});await h.raw('/auth/bootstrap',null,{token:h.vars.SETUP_TOKEN,displayName:'Alex Morgan'});const owner=await h.signIn(h.vars.OWNER_EMAIL);
+ await h.fetch('/setup',{method:'POST',headers:{cookie:owner,origin:h.origin,'content-type':'application/x-www-form-urlencoded'},body:'confirm=yes'});
+ await h.api('/people',owner,{action:'invite',email:'worker@example.test',name:'Staff member'});
+ const cookie=await h.signIn('worker@example.test',true),space=(await h.api('/files',cookie)).personal;
  browser=await chromium.launch({headless:true,args:['--use-mock-keychain','--password-store=basic']});
  for(const width of [1440,390]){
   const context=await browser.newContext({viewport:{width,height:900},ignoreHTTPSErrors:true,acceptDownloads:true});await context.addCookies(cookie.split('; ').map(v=>{const at=v.indexOf('=');return {name:v.slice(0,at),value:v.slice(at+1),url:h.origin}}));const p=await context.newPage();
