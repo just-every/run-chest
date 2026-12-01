@@ -37,7 +37,7 @@ export async function collaboraMentionJourney(h, owner, browser, stage) {
    const frame = page.frameLocator('iframe[name=chest-collabora]');
    const welcome = frame.locator('.iframe-welcome-wrap');
    // CODE can show its welcome slide after reporting that the document loaded.
-   await page.addLocatorHandler(welcome, () => frame.frameLocator('iframe[name=iframe-welcome-form]').locator('#welcome-close').click());
+   await page.addLocatorHandler(welcome, () => frame.frameLocator('iframe[name=iframe-welcome-form]').locator('#welcome-close').dispatchEvent('click'));
    const mobileEdit = frame.locator('#mobile-edit-button');
    if (await mobileEdit.isVisible()) await mobileEdit.click();
    const mobile = width === 390;
