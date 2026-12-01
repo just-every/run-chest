@@ -11,14 +11,15 @@ async function nav(page,name){if(page.viewportSize().width<=760)await page.getBy
 
 async function brandedRequest(browser, owner, origin, width, branding) {
  const visitor = await browser.newPage({viewport:{width,height:1000}});
+ const signIn = await owner.context().newPage();
  try {
   const assertBrand = async (page, accent) => {
    assert.equal(await page.locator('[data-rer-name]').textContent(), branding.name);
    assert.equal(await page.locator('html').evaluate((html, property) => getComputedStyle(html).getPropertyValue(property).trim(), accent), branding.primaryColor);
   };
   // Local sign-in requires the gate cookie. Keep the request visitor sessionless.
-  await owner.goto(origin+'/signin');
-  await assertBrand(owner, '--rer-accent');
+  await signIn.goto(origin+'/signin');
+  await assertBrand(signIn, '--rer-accent');
   const space = (await json(owner,origin,'/files')).personal;
   const folder = await json(owner,origin,'/items',{space,type:'folder',name:`Warranty intake ${width}`});
   const title = 'Send photos for your Saltmarsh warranty claim';
@@ -38,7 +39,7 @@ async function brandedRequest(browser, owner, origin, width, branding) {
    throw Error('The branded upload-only request or duplicate receipt did not render as expected');
   }
   assert.equal((await json(owner,origin,`/items/${folder.id}`)).children.length,1,'the duplicate stays outside the folder');
- } finally { await visitor.close(); }
+ } finally { await signIn.close(); await visitor.close(); }
 }
 
 // The Library work list and the ordinary completion form share this journey with push Verify.

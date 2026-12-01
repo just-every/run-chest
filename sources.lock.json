@@ -6101,7 +6101,7 @@
       "executable": false
     },
     "tests/chest/browser-flow.mjs": {
-      "sha256": "9c2698644a4dabb0a0dd536a815383c5d3e978fde10be45e212f9491236caf9f",
+      "sha256": "4a4244b393733598486cd73d720744e303aa83a81fdcb381a190b810b4724fac",
       "executable": false
     },
     "tests/chest/browser-governance.mjs": {
