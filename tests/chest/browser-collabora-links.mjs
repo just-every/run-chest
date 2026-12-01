@@ -22,6 +22,11 @@ export async function liveCollaboraChestLinksJourney(h, owner, browser, {stage})
   const visible = await create(`Approved contract ${width}.txt`, 'Approved renewal', folder.id);
   const secret = await create(`Hidden contract ${width}.txt`, 'Confidential draft', folder.id);
   const noShare = await create(`Reference contract ${width}.txt`, 'Reference copy', folder.id);
+  const setSharing = allowEditors => h.api('/link-policy', owner, {
+   scope: 'organisation', allowPublic: true, allowOrganisation: true, allowDiscovery: true,
+   defaultAudience: 'organisation', defaultRole: 'viewer', organizationDomains: ['example.test'],
+   allowExternal: true, allowNonMembers: true, allowEditors, warnExternal: false, trustedDomains: null,
+  });
   for (const person of [staff.allowed, staff.blocked]) await share(source.id, person, 'viewer');
   await share(source.id, staff.author, 'editor');
   await share(visible.id, staff.author, 'editor');
@@ -82,7 +87,10 @@ export async function liveCollaboraChestLinksJourney(h, owner, browser, {stage})
    const dialog = editor.page.getByRole('dialog', {name: 'Insert Chest link'});
    await editor.frame.locator('#document-container').click({position: {x: Math.min(200, width - 60), y: 160}});
    await editor.page.keyboard.press('Control+Home');
-   await openPicker.click();
+   if (width === 1440) {
+    await editor.frame.locator('#Insert-tab-label').click();
+    await editor.frame.getByText('Smart Picker', {exact: true}).filter({visible: true}).click();
+   } else await openPicker.click();
    await select(dialog, noShare.payload.name);
    await expect(dialog.getByText('Your role here does not allow sharing.')).toBeVisible();
    await expect(dialog.getByRole('button', {name: /Grant viewer access/})).toHaveCount(0);
@@ -97,10 +105,16 @@ export async function liveCollaboraChestLinksJourney(h, owner, browser, {stage})
    await select(dialog, visible.payload.name);
    await expect(dialog.getByRole('button', {name: 'Grant viewer access to Reader B'})).toBeVisible();
    await expect(dialog.getByText(/Reader A/)).toHaveCount(0);
+   if (width === 1440) {
+    await setSharing(false);
+    await dialog.getByRole('button', {name: 'Grant viewer access to Reader B'}).click();
+    await expect(dialog.getByRole('status')).toHaveText('Sharing policy allows only space managers to share this file.');
+    await setSharing(true);
+   }
    await dialog.getByRole('button', {name: 'Insert without sharing', exact: true}).click();
    await expect(dialog).toBeHidden();
    await editor.frame.locator('#document-container').press('Control+s');
-   const saved = await expect.poll(async () => {
+   await expect.poll(async () => {
     const file = await h.api(`/items/${source.id}`, owner);
     return file.versions.length;
    }, {timeout: 60000}).toBeGreaterThan(1);
@@ -116,11 +130,14 @@ export async function liveCollaboraChestLinksJourney(h, owner, browser, {stage})
    for (const person of [staff.allowed, staff.blocked]) {
     const reader = await open(person);
     assert.equal((await post(reader.token, person, {action: 'search', q: 'contract'})).status, 403);
-    const popup = reader.page.waitForEvent('popup', {timeout: 15000});
-    await reader.frame.locator('#document-container').click({position: {x: Math.min(200, width - 60), y: 160}});
+    const canvas = reader.frame.locator('#document-container');
+    if (width === 1440) await canvas.click({position: {x: 265, y: 231}});
+    else await canvas.tap({position: {x: 70, y: 92}});
     const hyperlink = reader.frame.locator('#hyperlink-pop-up');
+    const openExternal = reader.frame.getByRole('button', {name: 'Open link', exact: true});
+    await hyperlink.or(openExternal).first().waitFor({timeout: 5000});
     if (await hyperlink.isVisible()) await hyperlink.click();
-    const destination = await popup;
+    const [destination] = await Promise.all([reader.page.waitForEvent('popup'), openExternal.click()]);
     await destination.waitForURL(url);
     await expect(destination.getByRole('heading', {name: person === staff.allowed ? visible.payload.name : 'Request access', exact: true})).toBeVisible();
     if (person === staff.blocked) await expect(destination.getByText(visible.payload.name, {exact: true})).toHaveCount(0);
@@ -133,7 +150,14 @@ export async function liveCollaboraChestLinksJourney(h, owner, browser, {stage})
    await picker.getByRole('button', {name: 'Grant viewer access to Reader B'}).click();
    await expect(picker.getByText('Viewer access granted.', {exact: true})).toBeVisible();
    assert.equal((await h.api(`/items/${visible.id}`, staff.blocked.cookie)).role, 'viewer');
+   await h.api(`/items/${source.id}/unshare`, owner, {principal: staff.author.email});
+   assert.equal((await post(reopened.token, staff.author, {action: 'search', q: 'contract'})).status, 403);
    stage(width + ' reopened the document, verified both readers and accepted a separate viewer grant');
+  } catch (error) {
+   for (const [index, ctx] of sessions.entries()) {
+    for (const page of ctx.pages()) await page.screenshot({path: `test-results/${width}-chest-link-${index}.png`, fullPage: true}).catch(() => {});
+   }
+   throw error;
   } finally {
    await Promise.all(sessions.map(ctx => ctx.close()));
   }

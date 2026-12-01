@@ -2304,8 +2304,8 @@ ADMIN-006 runtime source is judged from commit 9d951ccdecac60aea1be5f560119bf2cd
 | Clauses | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
 | Published | 11 | 2 | 0 | 13 |
-| Target and push further | 30 | 49 | 78 | 157 |
-| All | 41 | 51 | 78 | 170 |
+| Target and push further | 30 | 50 | 77 | 157 |
+| All | 41 | 52 | 77 | 170 |
 
 | Clause | Title | Kind | Status | Evidence | Gap |
 | --- | --- | --- | --- | --- | --- |
@@ -2375,7 +2375,7 @@ ADMIN-006 runtime source is judged from commit 9d951ccdecac60aea1be5f560119bf2cd
 | `EDIT-007` | Review loop: attribution and @mentions | target | partial | `tests/chest/wopi-flow.mjs`; `tests/chest/collabora-live.mjs`; `tests/chest/role-review-flow.mjs` | Attributed comments and forged-author refusal are proven with real CODE; the mention people list, grant offers and notifications inside the editor remain. |
 | `EDIT-008` | Review loop: assigned comments and one thread everywhere | target | partial | `tests/chest/role-review-flow.mjs`; `tests/chest/annotation-flow.mjs` | File-page mentions and assignment exist; the editor-to-thread sync both ways, tasks from in-document comments and email replies reaching the document do not. |
 | `EDIT-009` | Review loop: commenters suggest, contributors decide | target | partial | `tests/chest/wopi-flow.mjs`; `tests/chest/collabora-live.mjs`; `tests/chest/role-review-flow.mjs` | DOCX tracked typing, refusals, decisions and read-only viewers are proven with real CODE; the XLSX, PPTX and ODT steps, the pending list and the suggestion notice remain. |
-| `EDIT-010` | Chest commands inside the editor | target | missing |  | No in-editor Chest commands exist. |
+| `EDIT-010` | Chest commands inside the editor | target | partial | `tests/chest/browser-collabora-links.mjs` (live CODE at 1440 and 390, invoked by `tests/chest/collabora-live.mjs --chest-links`) | Staff editing DOCX can search files they can open, insert stable named Chest links, and offer current document readers a viewer grant under sharing policy. Assigning from the editor comment box, checking pasted Chest URLs, guest authoring and checking guest audiences remain. |
 | `EDIT-011` | Download as another format | target | missing |  | Conversion is not delivered. |
 | `EDIT-012` | CODE production notice | target | partial | `tests/chest/administration-accounting-flow.mjs` (accountingJourney, invoked by `tests/chest/administration.mjs`): real CODE form refuses unacknowledged enablement without changing configuration; acknowledged enablement, reload and Worker restart preserve the complete production notice, subscription additions, saved edition and acknowledgement, including a fresh console page while an admitted CODE editor session is in use. Browser proof at 1440 and 390. | Trusted live provider-reported limits and independent editor operation remain unqualified; the provider-edge notice journey releases none of EDIT-001's installer and default-provider packaging, all-format co-authoring and desktop fidelity, formula and presentation acceptance, cross-provider ownership, native apps, capacity and cost, conversion, or shared thread, task, mention and email obligations. Existing provider-tenant and live licensed-limit holds remain unchanged. |
 | `EDIT-004` | New files from the New menu | target | partial | `tests/chest/new-files.mjs`; `tests/chest/browser-new-files.mjs`; `docs/office.md` | Browser creation of blank OOXML and ODF files with ACL, quota, audit and idempotency exists; creation into the shipped Collabora editor, provider creation, guests and group-scoped service-settings administration remain. Desktop Office repair-free checks are R-8. |
