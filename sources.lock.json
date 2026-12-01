@@ -6229,7 +6229,7 @@
       "executable": false
     },
     "tests/chest/folder-upload-flow.mjs": {
-      "sha256": "489ebe5041cac99f2a06919223c0ed5ce844aed79a033e98dfc92ba6331d02d9",
+      "sha256": "3acf27be4fb24512a4f7407cc48e0620cf8040d7f158400a4af7d586f31b188f",
       "executable": false
     },
     "tests/chest/governance.mjs": {

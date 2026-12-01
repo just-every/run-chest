@@ -85,13 +85,15 @@ export async function folderUploadJourney(h,page,width,space,parent){
   await checked(only(nestedChildren,'A resume.bin'),original);
   await checked(collision,'existing bytes');
   await checked(only(await children(`/items/${only(tree,'Other')}`),'A ready.txt'),'same basename in a different branch');
-  await page.getByRole('button',{name:'Show the new files'}).click();
+  await Promise.all([page.waitForNavigation(),page.getByRole('button',{name:'Show the new files'}).click()]);
   await page.getByRole('link',{name:root,exact:true}).waitFor();
 
   // Chromium's native drag data carries an on-disk directory, including its empty child.
   await mkdir(join(drop,'Nested'),{recursive:true});await mkdir(join(drop,'Empty'));
   await writeFile(join(drop,'Nested','drop.txt'),'dropped original');
-  const box=await page.locator('.upload-drop').boundingBox(),cdp=await page.context().newCDPSession(page);
+  const dropZone=page.locator('.upload-drop');
+  await dropZone.scrollIntoViewIfNeeded();
+  const box=await dropZone.boundingBox(),cdp=await page.context().newCDPSession(page);
   try{
    const drag={x:box.x+box.width/2,y:box.y+box.height/2,data:{items:[],files:[drop],dragOperationsMask:1}};
    for(const type of ['dragEnter','dragOver','drop'])await cdp.send('Input.dispatchDragEvent',{type,...drag});
