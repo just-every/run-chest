@@ -6189,7 +6189,7 @@
       "executable": false
     },
     "tests/chest/collabora-live.mjs": {
-      "sha256": "40f2c149cb2b4c4ba703bf244512870763c3d40bdd49d1f3b951b13a636850ec",
+      "sha256": "89f29976a5adff947454f8be11a9868cc808e2b4f0a06384eb66c0aabd76dc3d",
       "executable": false
     },
     "tests/chest/collection.mjs": {
