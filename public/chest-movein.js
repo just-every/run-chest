@@ -11,7 +11,7 @@
   const size = n => n < 1048576 ? `${Math.max(1, Math.round(n / 1024))} KB` : n < 1073741824 ? `${(n / 1048576).toFixed(1)} MB` : `${(n / 1073741824).toFixed(2)} GB`
   const wait = ms => new Promise(r => setTimeout(r, ms))
   const problems = {
-    invalid_name: 'Chest cannot use this name.', file_too_large: 'Larger than 4 GB, the most Chest takes in one file.', contribute_refused: 'You cannot add files there.',
+    invalid_name: 'Chest cannot use this name.', file_too_large: 'Larger than the 8 GiB upload limit.', contribute_refused: 'You cannot add files there.',
     access_required: 'You cannot add files there.', checksum_mismatch: 'The bytes Chest received did not match. Nothing was saved.', upload_expired: 'Left unfinished too long. Run the move-in again.',
     not_zip: 'This is not a .zip file Chest can read.', encrypted: 'This file is password-protected inside the zip.', method: 'This file is compressed in a way Chest cannot read yet (unzip the archive on your computer and choose the folder instead).',
     crc: 'This file is damaged inside the zip, so it was not kept.',

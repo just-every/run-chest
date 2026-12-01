@@ -1,7 +1,7 @@
 import type { FileRequest, FileVersion, Item } from './model'
 import { insist } from '../model'
 import { signature } from '../blobs'
-import { MAX } from './uploads'
+const MAX_REQUEST_SIZE = 4 * 1024 ** 3
 export type RequestPolicy = FileRequest & { checklist?: string[]; verification?: 'none'|'email'; allowReplacement?: boolean; late?: 'reject'|'quarantine'; duplicates?: 'keep'|'reject'|'quarantine' }
 export type Visitor = { request: string; tokenHash: string; expires: string; email?: string }
 export type RequestSubmission = { space: string; request: string; visitor: string; title: string; at: string; submitter: { name: string; email: string; verified: boolean }; checklist: string; status: 'accepted'|'quarantined'|'rejected'|'superseded'; reasons: string[]; files: { name: string; version: FileVersion; item?: string }[]; filing: Record<string,unknown>; replaces?: string; decidedBy?: string; decidedAt?: string }
@@ -15,8 +15,8 @@ export function policy(input: any) {
  insist(input.allowReplacement === undefined || [true,false,'true','false'].includes(input.allowReplacement),'invalid_replacement_policy')
  return { checklist, verification, late, duplicates, allowReplacement: input.allowReplacement === true || input.allowReplacement === 'true' } as Required<Pick<RequestPolicy,'checklist'|'verification'|'late'|'duplicates'|'allowReplacement'>>
 }
-export function requestSize(value: unknown) { if(value===undefined || value===null || value==='')return MAX; const n=Number(value);insist(Number.isFinite(n)&&n>0&&n*1_000_000<=MAX,'invalid_max_size');return Math.round(n*1_000_000) }
-export function validateFile(r: RequestPolicy, filename: string, size: number) { insist(Number.isSafeInteger(size)&&size>0,'invalid_size');insist(size<=r.maxBytes && size<=MAX,'file_too_large',413);insist(!r.types.length || r.types.includes(extension(filename)),'type_not_allowed',415) }
+export function requestSize(value: unknown) { if(value===undefined || value===null || value==='')return MAX_REQUEST_SIZE; const n=Number(value);insist(Number.isFinite(n)&&n>0&&n*1_000_000<=MAX_REQUEST_SIZE,'invalid_max_size');return Math.round(n*1_000_000) }
+export function validateFile(r: RequestPolicy, filename: string, size: number) { insist(Number.isSafeInteger(size)&&size>0,'invalid_size');insist(size<=r.maxBytes && size<=MAX_REQUEST_SIZE,'file_too_large',413);insist(!r.types.length || r.types.includes(extension(filename)),'type_not_allowed',415) }
 // Recognized formats must match their bytes. Executable and active document content is isolated, never rendered.
 export function inspectRequestContent(filename: string, bytes: Uint8Array) {
  const ext=extension(filename), kind=signature(bytes), known:Record<string,string>={pdf:'application/pdf',png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',gif:'image/gif',webp:'image/webp',heic:'image/heic',heif:'image/heic'}

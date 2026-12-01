@@ -11,7 +11,9 @@ import { day, name, type FileVersion, type Item } from './model'
 // version of a file, sends the bytes as numbered parts to an R2 multipart upload, and completes it. Parts already
 // received survive a lost connection, a reload or a restart: choosing the same file again in the same place resumes
 // the open session and sends only the missing parts. Completion verifies every byte before the file appears.
-export const PART = 8 * 1024 * 1024, MAX = 4 * 1024 ** 3
+export const PART = 8 * 1024 ** 2
+const LARGE_PART = 32 * 1024 ** 2
+const MAX = 8 * 1024 ** 3
 type Target = { space: string; parent: string | null; item: string | null }
 export type Upload = Target & { filing?: Item['filing']; owner: string; name: string; size: number; lastModified: number; checksum: string | null; partSize: number; key: string; multipart: string; state: 'open' | 'complete'; result?: { item: string; version: string }; createdAt: string; expiresAt: string }
 type Part = { upload: string; n: number; etag: string; size: number }
@@ -46,7 +48,9 @@ export async function begin(env: Bindings, s: Session, w: Who, input: any) {
   const updated=next(open,{...open.payload,filing});await commit(env,s,[{row:updated,previous:open}],{fences:ctx.fences});return view(env,updated)
  }
  const key = id(), staging = `uploads/${key}`, multipart = await env.BLOBS.createMultipartUpload(staging), at = now()
- const row = fresh<Upload>('upload', { ...target, filing, owner: w.email, name: value, size, lastModified, checksum: input.checksum ?? null, partSize: PART, key: staging, multipart: multipart.uploadId, state: 'open', createdAt: at, expiresAt: new Date(Date.now() + 6 * day).toISOString() }, key)
+ // Keep completion and cancellation within D1's batch budget. Resumed sessions keep their stored part size.
+ const partSize = size > 2 * 1024 ** 3 ? LARGE_PART : PART
+ const row = fresh<Upload>('upload', { ...target, filing, owner: w.email, name: value, size, lastModified, checksum: input.checksum ?? null, partSize, key: staging, multipart: multipart.uploadId, state: 'open', createdAt: at, expiresAt: new Date(Date.now() + 6 * day).toISOString() }, key)
  await commit(env, s, [{ row }], { fences:ctx.fences, audits: [{ action: 'upload.begin', object: key, detail: { ...target, size } }] })
  return view(env, row)
 }

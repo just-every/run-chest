@@ -284,7 +284,9 @@ try{
   // A 17 MB original in three parts: two arrive, the Worker restarts, and choosing the same file resumes with only the missing part.
   const big=Buffer.alloc(17*1024*1024+123);for(let i=0;i+4<=big.length;i+=4)big.writeUInt32LE(Math.imul(i,2654435761)>>>0,i);
   const begin={parent:space.contracts,name:'site-survey.bin',size:big.length,lastModified:1760000000000};
-  await h.api('/uploads',people.ben,begin,403);await h.api('/uploads',people.ana,{...begin,size:4*1024**3+1},413);
+  await h.api('/uploads',people.ben,begin,403);
+  for(const size of [8*1024**3+1,5_000_000_000_001])assert.equal((await h.api('/uploads',people.ana,{...begin,size},413)).error,'file_too_large');
+  assert.deepEqual(await h.api(`/uploads?parent=${space.contracts}`,people.ana),[]);
   const u=await h.api('/uploads',people.ana,begin),slice=n=>big.subarray((n-1)*u.partSize,Math.min(n*u.partSize,big.length));
   const put=(n,who='ana',body=slice(n))=>h.fetch(`/api/chest/uploads/${u.id}/parts/${n}`,{method:'PUT',headers:{cookie:people[who],origin:h.origin,'content-type':'application/octet-stream'},body});
   assert.deepEqual(u.parts,[]);assert.equal((await put(1)).status,200);

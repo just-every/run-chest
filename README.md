@@ -35,7 +35,7 @@ with ordinary forms.
 **Files.** Team spaces with viewer, commenter, contributor, content manager and
 manager roles, each person's **My files**, and nested folders. Uploads are
 dropped, picked or photographed on a phone, show progress and resume after a
-dropped connection, up to 4 GB per file; every original is SHA-256 checked.
+dropped connection, up to 8 GiB per file. Every original is SHA-256 checked.
 Each new upload over a file keeps the earlier versions, which can be restored
 as current, and a folder or space can be restored to a date with undo. Trash is
 self-service and reversible.

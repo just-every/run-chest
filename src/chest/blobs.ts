@@ -26,8 +26,7 @@ export async function inspect(bytes:Uint8Array,filename:string,actor:string,revi
  return {id:id(),filename,checksum:await digest(bytes),size:bytes.length,mediaType,preview,text,parser:text?'chest:utf8-text:1':'chest:signature-only:1',at:now(),actor,reviewer,state:'submitted',events:[]}
 }
 export async function retain(env:Bindings,bytes:Uint8Array,v:Version) { await env.BLOBS.put(`sha256/${v.checksum}`,bytes,{httpMetadata:{contentType:v.mediaType}});const stored=await env.BLOBS.get(`sha256/${v.checksum}`);insist(stored&&stored.size===v.size&&await digest(new Uint8Array(await stored.arrayBuffer()))===v.checksum,'storage_verification_failed',503);await scanUpload(env,v) }
-// Large originals (above the in-memory bound) are staged by resumable multipart upload. Their SHA-256 is computed by
-// streaming the staged bytes; R2 checks that digest again when it writes the content-addressed copy.
+// Large originals are staged by multipart upload. Read the staged bytes to compute the content address.
 // The DOM library's Crypto type hides the Workers runtime's streaming digest.
 const digester=()=>new (crypto as unknown as {DigestStream:typeof DigestStream}).DigestStream('SHA-256')
 const hex=(b:ArrayBuffer)=>Array.from(new Uint8Array(b),x=>x.toString(16).padStart(2,'0')).join('')
@@ -36,12 +35,43 @@ export async function streamDigest(env:Bindings,key:string) {
  const hash=digester();await blob.body.pipeTo(hash)
  return {checksum:hex(await hash.digest),size:blob.size}
 }
-export async function custody(env:Bindings,staging:string,checksum:string,size:number,mediaType:string,source:{filename:string;actor:string}) {
- if(!await env.BLOBS.head(`sha256/${checksum}`)){
-  const blob=await env.BLOBS.get(staging);insist(blob&&blob.size===size,'storage_verification_failed',503)
-  const fixed=new FixedLengthStream(size);await Promise.all([blob.body.pipeTo(fixed.writable),env.BLOBS.put(`sha256/${checksum}`,fixed.readable,{sha256:checksum,httpMetadata:{contentType:mediaType}})])
+// Leave headroom under R2's single-write limit. The copy uses bounded ranges with the same
+// length for every part except the last, regardless of the staged upload's part size.
+const SINGLE_WRITE = 4 * 1024 ** 3
+const COPY_PART = 64 * 1024 ** 2
+async function multipartCopy(env:Bindings,staging:string,key:string,size:number,mediaType:string) {
+ const upload=await env.BLOBS.createMultipartUpload(key,{httpMetadata:{contentType:mediaType}})
+ const parts:R2UploadedPart[]=[]
+ try {
+  for(let offset=0;offset<size;offset+=COPY_PART){
+   const length=Math.min(COPY_PART,size-offset)
+   const blob=await env.BLOBS.get(staging,{range:{offset,length}})
+   insist(blob&&blob.size===size,'storage_verification_failed',503)
+   const fixed=new FixedLengthStream(length)
+   const [,part]=await Promise.all([blob.body.pipeTo(fixed.writable),upload.uploadPart(parts.length+1,fixed.readable)])
+   parts.push(part)
+  }
+  await upload.complete(parts)
+ } catch(error) {
+  await upload.abort().catch(()=>{})
+  throw error
  }
- const stored=await env.BLOBS.head(`sha256/${checksum}`);insist(stored&&stored.size===size,'storage_verification_failed',503)
+}
+export async function custody(env:Bindings,staging:string,checksum:string,size:number,mediaType:string,source:{filename:string;actor:string}) {
+ const key=`sha256/${checksum}`
+ if(size>SINGLE_WRITE){
+  if(!await env.BLOBS.head(key))await multipartCopy(env,staging,key,size,mediaType)
+  // Multipart completion does not accept a whole-object SHA-256. Verify the retained
+  // original before publication, including when a previous attempt already copied it.
+  const stored=await streamDigest(env,key)
+  insist(stored.size===size&&stored.checksum===checksum,'storage_verification_failed',503)
+ } else {
+  if(!await env.BLOBS.head(key)){
+   const blob=await env.BLOBS.get(staging);insist(blob&&blob.size===size,'storage_verification_failed',503)
+   const fixed=new FixedLengthStream(size);await Promise.all([blob.body.pipeTo(fixed.writable),env.BLOBS.put(key,fixed.readable,{sha256:checksum,httpMetadata:{contentType:mediaType}})])
+  }
+  const stored=await env.BLOBS.head(key);insist(stored&&stored.size===size,'storage_verification_failed',503)
+ }
  await scanUpload(env,{checksum,size,...source})
 }
 const served=(v:Version,download:boolean)=>({'content-type':v.mediaType,'content-disposition':`${download?'attachment':'inline'}; filename*=UTF-8''${encodeURIComponent(v.filename)}`,'content-security-policy':"sandbox; default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; base-uri 'none'",'x-content-type-options':'nosniff','cache-control':'no-store'})

@@ -7,7 +7,7 @@
   if (!panels.length || !window.fetch) return
   const problems = {
     name_taken: 'A file with this name is already here. Rename one of them and try again.',
-    file_too_large: 'This file is larger than 4 GB, the most Chest takes in one file today.',
+    file_too_large: 'This file is larger than the 8 GiB upload limit.',
     suspect_upload_held: 'This upload source was paused. Suspect bytes were held before publication. Open Upload protection from Files to review and resume.',
     incident_downloads_paused: 'Downloads in this affected folder are paused. Open Upload protection from Files.',
     storage_limit_exceeded: 'This space has reached its storage limit. Ask the owner to raise the limit or permanently erase retained files.',
@@ -21,7 +21,7 @@
   const size = n => n < 1024 ? `${n} bytes` : n < 1048576 ? `${(n / 1024).toFixed(1)} KB` : n < 1073741824 ? `${(n / 1048576).toFixed(1)} MB` : `${(n / 1073741824).toFixed(2)} GB`
   const wait = ms => new Promise(r => setTimeout(r, ms))
   const clock = s => s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${String(s % 60).padStart(2, '0')} s`
-  // Checking every byte reads the whole file through twice on the server, one request with no progress of its own.
+  // Verification has no progress endpoint. Above 4 GiB, Chest also reads back the multipart copy.
   // Measured locally at 17 to 22 MB a second (1 GB took about 60 s), so the estimate uses the slower figure.
   const CHECK_RATE = 16 * 1048576
   class Refused extends Error { constructor(code, detail) { super(code); this.code = code; this.detail = detail } }
@@ -55,7 +55,8 @@
     if (job.state === 'verifying') {
       job.checking ??= { since: Date.now(), tick: setInterval(() => draw(job), 1000) }
       job.bar.removeAttribute('value')
-      job.bytes.textContent = `${clock(Math.round((Date.now() - job.checking.since) / 1000))} so far · up to about ${clock(Math.max(1, Math.round(total / CHECK_RATE)))} for ${size(total)}`
+      const estimate = total / CHECK_RATE * (total > 4 * 1024 ** 3 ? 1.5 : 1)
+      job.bytes.textContent = `${clock(Math.round((Date.now() - job.checking.since) / 1000))} so far · about ${clock(Math.max(1, Math.round(estimate)))} for ${size(total)}`
     } else {
       if (job.checking) { clearInterval(job.checking.tick); job.checking = null }
       job.bar.value = job.state === 'done' ? 100 : pct
