@@ -1,6 +1,35 @@
 # Run it locally
 
-Start Chest with one line, `curl -fsSL https://runeditrun.com/install.sh | sh -s -- dev just-every/run-chest`. git is required; rer brings Node and pnpm. Have Node 22 or later? `npx -y @runeditrun/rer dev just-every/run-chest` does the same; to only set it up, run `npx -y @runeditrun/rer setup just-every/run-chest`. Chest pins the published `@runeditrun/rer` 0.2.134; every verb runs that package. `rer demo` runs a throwaway demo with sample data; see [DEMO.md](DEMO.md).
+Start Chest with one line, `curl -fsSL https://runeditrun.com/install.sh | sh -s -- dev just-every/run-chest`. Git is required. With Node 22 or later you can also run `npx -y @runeditrun/rer dev just-every/run-chest`. Chest pins the published `@runeditrun/rer` 0.2.134 for project commands. `rer demo` runs a throwaway demo with sample data ([demo guide](DEMO.md)).
+
+## When tool downloads fail
+
+The installer puts `rer` in `~/.local/bin`. Add that directory to `PATH`
+in each shell or follow `~/.local/bin/rer cli path` for persistent setup.
+Chest uses the exact Node and pnpm versions in `package.json`. If automatic
+acquisition fails and your shell can reach the npm registry, install the
+pinned tools from npm and retry the original verb in that shell.
+
+```sh
+npm install --prefix "$HOME/.rer/chest-tools" --no-save node@22.20.0 pnpm@10.12.4
+export PATH="$HOME/.rer/chest-tools/node_modules/.bin:$HOME/.local/bin:$PATH"
+node --version
+pnpm --version
+rer install
+```
+
+If the checkout changes either pin, use its current versions in the fallback.
+
+## Resume a first launch
+
+`rer setup` starts a temporary app after building and applying migrations.
+If migrations succeeded and the temporary app timed out while Vite was
+starting, run `rer dev` in the same checkout and wait for `RER_READY`. The
+managed launch can take several minutes and can resume the saved setup. Verify
+the listener with `GET /health` on the `RER_READY` address. Open the private
+`RER_OPEN` link locally and complete the first-run form if it appears. For
+diagnostics, keep the launch output in a local file that only you can read and
+use the reported private server log.
 
 ## Launch with one command
 

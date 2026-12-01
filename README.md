@@ -4,15 +4,20 @@
 curl -fsSL https://runeditrun.com/install.sh | sh -s -- dev just-every/run-chest
 ```
 
-Have Node 22 or later? `npx -y @runeditrun/rer dev just-every/run-chest` does the same. git is required; rer brings Node and pnpm. The installer changes no shell settings, so if it prints an `export PATH=…` line, run that line to use `rer` again later. To set Chest up without starting it, use `setup` in place of `dev`.
+Have Node 22 or later? `npx -y @runeditrun/rer dev just-every/run-chest` starts the same app. Git is required. RER acquires Chest's pinned Node and pnpm versions for project work. If either download fails, follow the [pinned-tool fallback](RUN-LOCALLY.md#when-tool-downloads-fail).
 
-To start it again later, run `cd run-chest && rer dev`. To be the owner under your own address, run these from the checkout instead:
+To start it again later, run `cd run-chest && rer dev`. To use your own owner address from an existing Git checkout, run these in its root.
 
 ```sh
+curl -fsSL https://runeditrun.com/install.sh | sh
+export PATH="$HOME/.local/bin:$PATH"
 rer install
 rer setup --owner-email you@example.com
 rer dev
 ```
+
+Setup briefly starts the app to prepare the owner. If it applies migrations
+and then times out waiting for readiness, see [resume a first launch](RUN-LOCALLY.md#resume-a-first-launch).
 
 Chest is a private, owner-operated file system for a business's files: a free,
 open source alternative to Google Drive, Dropbox and Box that you run yourself.
@@ -23,8 +28,9 @@ The project site is live at https://run-chest.com, and https://run-chest.com/run
 shows how to run Chest. A local `rer dev` serves the same page at `/run` on the
 `RER_SITE` address it prints.
 
-Open the `RER_OPEN` link on this computer and finish first-run setup. Treat that
-link as a credential. Create staff from **People & settings**; with outbound
+Open the `RER_OPEN` link on this computer and complete the first-run form if
+shown. Keep that credential-bearing link out of logs and transcripts. Use
+`RER_READY` for the app address without sign-in. Create staff from **People & settings**. With outbound
 email configured they follow the emailed invitation and return through **Sign in**.
 Deactivation revokes their sessions; session inspection also supports individual
 revocation. Locally no email is sent: `rer dev --as their@email` opens Chest as
