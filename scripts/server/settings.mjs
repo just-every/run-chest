@@ -37,7 +37,7 @@ export async function serverSettings(root, args, inherited = process.env) {
   try { mail = mailSettings(env); }
   catch { fail('Configure MAIL_PROVIDER (sendgrid or resend), MAIL_FROM and MAIL_API_KEY or the provider API key in the private server environment.'); }
   return { origin, port, bindings: {
-    ...saved, AUTH_LOCAL: 'false', AUTH_ORIGIN: origin.origin,
+    ...saved, AUTH_LOCAL: 'false', AUTH_ORIGIN: origin.origin, CHEST_LOCAL_OCR: 'true',
     MAIL_PROVIDER: mail.provider, MAIL_FROM: mail.from, MAIL_API_KEY: mail.apiKey,
     ...(env.CHEST_OUTBOUND_HOSTS?.trim() ? { CHEST_OUTBOUND_HOSTS: env.CHEST_OUTBOUND_HOSTS.trim() } : {}),
   } };

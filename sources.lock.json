@@ -189,7 +189,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "4f09481e2352b762d1eec9a814479a65aa490111e78fe8d2aee4294fc3bd7cbc",
+      "sha256": "5025567043307f4055f1d19739801c228f8f414531229c3eb6e37b0a24a1bbc7",
       "executable": false
     },
     "agent-surface.json": {
@@ -221,7 +221,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "a8d4004bdaa0e3fb51bc036d2fe120752147684c45fd4c95db6de99a932a3ade",
+      "sha256": "ed327a4997fdae57e199f096fe2772f267a6d5f1c40ae0361ff5927fd1343465",
       "executable": false
     },
     "DEMO.md": {
@@ -261,7 +261,7 @@
       "executable": false
     },
     "docs/ask.md": {
-      "sha256": "a2b6b782694d61f9f0697feec59fb934cd548da72ecb42481ff63682a0835fc0",
+      "sha256": "03221684abca3cea4ea94eed59044ff87130b5e4ba9e6d41a9e3feabe0b1ed0a",
       "executable": false
     },
     "docs/backup-and-restore.md": {
@@ -357,7 +357,7 @@
       "executable": false
     },
     "docs/reading.md": {
-      "sha256": "8fed517616e86c6c3c7a6e0a0c02343d839a241b4a41344d570b1745c959e854",
+      "sha256": "eeb5056ed4b720f36845fd363279ac6145df41166ed88661fa5efcbab7587f92",
       "executable": false
     },
     "docs/review-threads.md": {
@@ -369,7 +369,7 @@
       "executable": false
     },
     "docs/search.md": {
-      "sha256": "2a1e4cae7b0af2d8ebdb9748c7fa6ca4e6a05635c21d885173aa42e0be152e86",
+      "sha256": "dce346be0619cc57c9670390d6b400ef4ebe6bc0700defb2177a59739f1e818c",
       "executable": false
     },
     "docs/security.md": {
@@ -581,7 +581,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "68aa158019e5c1796b8bfc16343243bb537bbe6ea8b9a83bcaec162e646e0baf",
+      "sha256": "5892d7e4b061d142bb19331535093a8c92528cce79b082f7096428c2686283a7",
       "executable": false
     },
     "packaging.json": {
@@ -589,7 +589,7 @@
       "executable": false
     },
     "pnpm-lock.yaml": {
-      "sha256": "c22e0eec5cd21a9e93f9dbb4d793f3f0868965ea88fc3ddb5ca587a7cbf55322",
+      "sha256": "b1b3461a321c99a582a22f560ec6267f2e2ffbe7bdb722348361aa432cfe8b9e",
       "executable": false
     },
     "public/brand/apple-touch-icon.png": {
@@ -965,7 +965,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "670d0b1346ac9ddb435c823810f4a35ee1058ff87e147d606c00f9879e7e70c7",
+      "sha256": "fe4132ffbb3f254b33275c009334fce52a29dac891f4c464583a95f0512c278f",
       "executable": false
     },
     "release-history/0.2.0.json": {
@@ -1885,7 +1885,7 @@
       "executable": false
     },
     "scripts/server/settings.mjs": {
-      "sha256": "3e0760b1b7b4f0ec7e441a9562688f0b4a4324e53b83a0bc41f4b508095a4102",
+      "sha256": "de4f25c1a8aa27ced41edd8e304f54836a10bace3dd6bfe5d33db46e6efb711f",
       "executable": false
     },
     "scripts/sync-companion/api.mjs": {
@@ -1981,7 +1981,7 @@
       "executable": false
     },
     "src/auth.server.ts": {
-      "sha256": "ffae2fe9568683b3d5906eb0d05a56468331c8021910922a27f4938c68b7b3cc",
+      "sha256": "5ebd0afaf905a458ce2a0224c5a80fb3bf239dfb2ce11c53ba8e262bbf7687ce",
       "executable": false
     },
     "src/base/contract-anchor.mjs": {
@@ -2713,7 +2713,7 @@
       "executable": false
     },
     "src/chest/files/ui.ts": {
-      "sha256": "3f3ff8f6628fe1ca8682399d837cee3ff85696acfb322ebe3ff84eca09fb897d",
+      "sha256": "1aa7e4cbe75af97a82242de4975f77eb8c2fda7d5c00f26c59887aa9d281cf0d",
       "executable": false
     },
     "src/chest/files/uploads.ts": {
@@ -3161,7 +3161,7 @@
       "executable": false
     },
     "src/chest/read/api.ts": {
-      "sha256": "d8b74a0101fa1090b39ce760fdc3dcdf73ad0254150ff7c9972286438f18511e",
+      "sha256": "1f4adc78b3a29b6c2f2ff3fe07cfa3522daaac1b43b5d7928070c11dc3ea6441",
       "executable": false
     },
     "src/chest/read/ask-library.ts": {
@@ -3209,7 +3209,15 @@
       "executable": false
     },
     "src/chest/read/jobs.ts": {
-      "sha256": "9f9bb134d09f12b3a392e0d7417cb16b1c0e9ddbe702dacff81405d1a3af5596",
+      "sha256": "a42c28ca72907d4dacf09bae0cd43302de7e1dd0fc63f5c1a2439196cf159f7a",
+      "executable": false
+    },
+    "src/chest/read/ocr.d.ts": {
+      "sha256": "dfa9085ff397a1d4d27c271ff3ab7059aecf5f9f3c11ccce5ed415ad97e0c123",
+      "executable": false
+    },
+    "src/chest/read/ocr.ts": {
+      "sha256": "05219ee8218d6991a1dea38ba43ed41640800fa23ccf48abee8755d9c60023c3",
       "executable": false
     },
     "src/chest/read/office.ts": {
@@ -3245,7 +3253,7 @@
       "executable": false
     },
     "src/chest/read/settings.ts": {
-      "sha256": "414b04f2ed223a8d81d02d19129ec35c0cd9f80b64b17091350fed4e19c02fee",
+      "sha256": "4afdde02a379f3324ac4ad1376189be9dc0a1b5b0b0a99c51ec35b66ddd20c01",
       "executable": false
     },
     "src/chest/read/tiff.ts": {
@@ -3253,7 +3261,7 @@
       "executable": false
     },
     "src/chest/read/ui.ts": {
-      "sha256": "3a98843819d09b1c0d2bd48715feb86678957344dc2fa5ba29404189f0fb66d6",
+      "sha256": "b324fa7924fa56195cd55a8b5f111695287230186c451cfc011418fb3c3ffce2",
       "executable": false
     },
     "src/chest/reviews.ts": {
@@ -6316,6 +6324,14 @@
       "sha256": "2b90d952cbd438e04a0bbf3bb6ac8d99868ba081e8f5714107629886de2bede5",
       "executable": false
     },
+    "tests/chest/ocr-invoice.jpg": {
+      "sha256": "d1899bfa6186ac077bd24da43e3811c57dc6dbbd2569415ddad2a0b5f7d5a061",
+      "executable": false
+    },
+    "tests/chest/ocr-receipt.jpg": {
+      "sha256": "7ebffc1fe6a20471d3ea1b75e68f6a8c8c6a470c87b87c64666dd50de43e32cd",
+      "executable": false
+    },
     "tests/chest/office-fixtures.mjs": {
       "sha256": "f20b7db6b64d3e57fc0a58db5734b884dc2d929396214151286f98edb7b7803a",
       "executable": false
@@ -6405,7 +6421,7 @@
       "executable": false
     },
     "tests/chest/reading.mjs": {
-      "sha256": "3b7a6f910da0f9235e34a5e10b897b50231639b3c9769cb6ab21b1ff6e537778",
+      "sha256": "ca4304b14529cdb0316fa5524640283b39085049abdcb860e1d456011be4bce4",
       "executable": false
     },
     "tests/chest/render-edge.mjs": {
@@ -6517,7 +6533,7 @@
       "executable": false
     },
     "THIRD-PARTY-LICENSES.md": {
-      "sha256": "5b7d44846f0eee64ec2c39e959a63792db7ca8632aad9a988c3a848d4f8aa8da",
+      "sha256": "57d42066d8263445b47782b21edf9eb8c44f33035fb8b80c7b4e0dd11fb37580",
       "executable": false
     },
     "tsconfig.json": {

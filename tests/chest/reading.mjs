@@ -1,11 +1,11 @@
-// Reading files through the public HTTP doors of the built Worker: PDF text layers are read with no key, scans and
-// photos are read by the installation's own AI model (faked only at its network edge, api.anthropic.com), search
-// finds the words inside, and every door filters what was read by current access.
+// Reading files through the built Worker's HTTP doors exercises bundled OCR, the configured AI provider
+// at its network edge, and the current access checks on extracted text.
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import {rtf,rtfPhrase} from './rtf-fixtures.mjs';
 import jpegJs from 'jpeg-js';
+import {PDFDocument} from 'pdf-lib';
 import {harness} from './harness.mjs';
 import {pdf as textPdf} from './fixtures.mjs';
 const calls=[];let activeKey='synthetic-chest-100',providerFailure=false,providerRequests=0,outputAllowance=null;
@@ -38,14 +38,14 @@ function scannedPdf(pages){
  return Buffer.concat(parts);
 }
 const people={},mgr={principal:'ana@example.test',role:'manager'};
-async function staff(){
- assert.equal((await h.raw('/auth/bootstrap',null,{token:h.vars.SETUP_TOKEN,displayName:'Owner'})).status,303);people.owner=await h.signIn(h.vars.OWNER_EMAIL);
- assert.equal((await h.fetch('/setup',{method:'POST',headers:{cookie:people.owner,origin:h.origin,'content-type':'application/x-www-form-urlencoded'},body:'confirm=yes'})).status,303);
- for(const name of ['ana','ben','dee']){await h.api('/people',people.owner,{action:'invite',email:`${name}@example.test`,name:name[0].toUpperCase()+name.slice(1)});people[name]=await h.signIn(`${name}@example.test`,true)}
+async function staff(instance=h,sessions=people){
+ assert.equal((await instance.raw('/auth/bootstrap',null,{token:instance.vars.SETUP_TOKEN,displayName:'Owner'})).status,303);sessions.owner=await instance.signIn(instance.vars.OWNER_EMAIL);
+ assert.equal((await instance.fetch('/setup',{method:'POST',headers:{cookie:sessions.owner,origin:instance.origin,'content-type':'application/x-www-form-urlencoded'},body:'confirm=yes'})).status,303);
+ for(const name of ['ana','ben','dee']){await instance.api('/people',sessions.owner,{action:'invite',email:`${name}@example.test`,name:name[0].toUpperCase()+name.slice(1)});sessions[name]=await instance.signIn(`${name}@example.test`,true)}
 }
 // Reading runs in the background; the status door also lets it read the next page. Waits until nothing is left.
-async function settled(path,who,done=r=>!['queued','reading'].includes(r.state)){
- for(let i=0;i<120;i++){const r=await h.api(`${path}?work=1`,who);const all=r.reading?[r.reading]:r.versions.flatMap(v=>[v.reading,v.fields].filter(Boolean));if(all.every(done)&&all.every(x=>x.state!=='waiting'))return r;await new Promise(f=>setTimeout(f,100))}
+async function settled(path,who,instance=h){
+ for(let i=0;i<120;i++){const r=await instance.api(`${path}?work=1`,who);const all=r.reading?[r.reading]:r.versions.flatMap(v=>[v.reading,v.fields].filter(Boolean));if(all.every(x=>!['queued','reading','waiting'].includes(x.state)))return r;await new Promise(f=>setTimeout(f,100))}
  assert.fail(`${path} still reading`);
 }
 const search=async(who,q)=>(await h.api(`/search?q=${encodeURIComponent(q)}`,people[who])).results.map(r=>r.name).sort();
@@ -198,3 +198,66 @@ try{
   assert.equal((await h.api('/search?q=Bluebell',people.ana)).results.length>0,true,'provider rotation and revocation preserve authorized searchable originals');
  });
 }finally{await h.close()}
+
+await check('SEARCH-001 local English and Spanish scans with current access',async()=>{
+ const scans=await harness({bindings:{CHEST_LOCAL_OCR:'true'}}),sessions={};
+ try {
+  await staff(scans,sessions);
+  const {owner,ben,dee}=sessions;
+  assert.equal((await scans.api('/reading/settings',owner)).saved,null);
+  assert.equal((await scans.api('/reading/policy',owner)).enabled,false);
+
+  const space=await scans.api('/spaces',owner,{name:'Accounts'});
+  const folder=await scans.api('/items',owner,{space:space.id,type:'folder',name:'Scanned paperwork'});
+  const group=await scans.api('/groups',owner,{name:'Accounts readers',members:['ben@example.test']});
+  await scans.api(`/items/${folder.id}/shares`,owner,{principal:group.id,role:'viewer'});
+
+  // The invoice PDF contains a single JPEG XObject and no searchable text layer.
+  const invoice=await PDFDocument.create();
+  const sheet=await invoice.embedJpg(await readFile('tests/chest/ocr-invoice.jpg'));
+  invoice.addPage([sheet.width,sheet.height]).drawImage(sheet,{x:0,y:0,width:sheet.width,height:sheet.height});
+  const originals=[
+   {name:'Invoice.pdf',bytes:await invoice.save(),source:'scan',code:'en',language:'English',phrase:'Replacement spindle bearings'},
+   {name:'Receipt.jpg',bytes:await readFile('tests/chest/ocr-receipt.jpg'),source:'photo',code:'es',language:'Spanish',phrase:'Lápices de madera'},
+  ];
+  const query=phrase=>`q=${encodeURIComponent(phrase.toUpperCase())}`;
+  const searchAs=(who,phrase)=>scans.api(`/search?${query(phrase)}`,who);
+  const searchPage=async(who,phrase)=>(await scans.raw(`/app/files/search?${query(phrase)}`,who)).text();
+  for(const original of originals){
+   const {name,bytes,source,code,language,phrase}=original;
+   const item=await scans.api('/items',owner,{parent:folder.id,name,base64:b64(bytes)});
+   original.id=item.id;
+   assert.equal(item.payload.versions[0].text,'','admission found no searchable text');
+   const {version,reading}=await settled(`/items/${item.id}/reading`,owner,scans);
+   assert.equal(version,item.payload.current);
+   assert.equal(reading.state,'done',reading.pages[0]?.problem??reading.problem);
+   assert.match(reading.parser,/^tesseract\.js-core@/);
+   assert.equal(reading.method,'read by local OCR');
+   assert.deepEqual(reading.pages.map(p=>[p.n,p.source,p.language]),[[1,source,code]]);
+   assert.ok(reading.pages[0].confidence>0&&reading.pages[0].confidence<=1);
+   const html=await (await scans.raw(`/app/items/${item.id}`,ben)).text();
+   assert.match(html,/aria-label="Text inside"/);
+   assert.match(html,new RegExp(`Page 1 · ${source} · \\d+ characters · ${language} · \\d+% sure`));
+   assert.ok(html.includes(phrase));
+   const hits=await searchAs(ben,phrase);
+   assert.equal(hits.count,1);
+   assert.deepEqual(hits.results.map(hit=>[hit.id,hit.matchedVersion]),[[item.id,version]]);
+   assert.ok(hits.results[0].snippet.includes(phrase));
+   assert.ok((await searchPage(ben,phrase)).includes(phrase));
+   assert.equal((await searchAs(dee,phrase)).count,0);
+  }
+  await scans.api(`/groups/${group.id}/members`,owner,{action:'remove',email:'ben@example.test'});
+  for(const {id,name,phrase} of originals){
+   const revoked=await searchAs(ben,phrase);
+   assert.equal(revoked.count,0);
+   assert.deepEqual(revoked.results,[]);
+   assert.deepEqual(revoked.types,{});
+   assert.ok(!revoked.options.locations.some(location=>location.id===folder.id));
+   const html=await searchPage(ben,phrase);
+   assert.match(html,/No accessible file matches/);
+   assert.ok(!html.includes(name)&&!html.includes('ft-snippet'));
+   await scans.api(`/items/${id}/reading`,ben,undefined,403);
+   assert.ok((await searchAs(owner,phrase)).results[0].snippet.includes(phrase));
+  }
+ } finally { await scans.close(); }
+});
