@@ -48,8 +48,14 @@ export async function hydrate(env: Bindings, s: Session, key: string, url: URL, 
 }
 // The copy is named after the device that made it; a second copy from the same device in the same folder is numbered.
 const conflictName = (name: string, device: string, taken: Set<string>) => {
- const dot = name.lastIndexOf('.'), stem = dot > 0 ? name.slice(0, dot) : name, ext = dot > 0 ? name.slice(dot) : '', from = device.replace(/[\x00-\x1f\/\\]/g, ' ').slice(0, 60)
- for (let n = 1; ; n++) { const copy = `${stem} (conflicted copy${n > 1 ? ` ${n}` : ''} from ${from})${ext}`; if (!taken.has(copy.toLowerCase())) return copy }
+ const dot = name.lastIndexOf('.'), hasExtension = dot > 0 && name.length - dot <= 32
+ const stem = hasExtension ? name.slice(0, dot) : name, ext = hasExtension ? name.slice(dot) : ''
+ const from = device.replace(/[\x00-\x1f\/\\]/g, ' ').slice(0, 60)
+ for (let n = 1; ; n++) {
+  const suffix = ` (conflicted copy${n > 1 ? ` ${n}` : ''} from ${from})${ext}`
+  const copy = stem.slice(0, 240 - suffix.length).trimEnd() + suffix
+  if (!taken.has(copy.toLowerCase())) return copy
+ }
 }
 export async function upload(env: Bindings, s: Session, key: string, request: Request) {
  const w = await who(env, s), base = request.headers.get('if-match'), body = new Uint8Array(await request.arrayBuffer()), device = (s as any).device as string
@@ -57,7 +63,9 @@ export async function upload(env: Bindings, s: Session, key: string, request: Re
  if (base === item.payload.current) return { conflict: false, item: (await addVersion(env, s, w, key, body, { device }, 'sync client', { expectedVersion: base })).id }
  insist(item.payload.versions.some(v => v.id === base), 'unknown_base_version', 409)
  const deviceName = (await get<{ name: string }>(env, 'device', device)).payload.name
+ const {restricted,noDownload,grants} = item.payload
  const copy = await createItem(env, s, w, { space: item.payload.space, parent: item.payload.parent, name: conflictName(item.payload.name, deviceName, new Set((await siblings(env, item.payload.space, item.payload.parent)).map(r => r.payload.name.toLowerCase()))), device }, 'conflict copy', body, {
+  conflictAccess: {restricted,noDownload,grants},
   fences: ctx.fences,
   ops: row => [{ row: fresh<SyncConflict>('sync-conflict', {
    owner: s.operator.email, device, item: key, offlineVersion: row.payload.current!,

@@ -97,6 +97,14 @@ try {
   await h.api('/sync-repair/conflict',member,{...choice,remoteVersion:'outdated'},409);
   await pick('Budget.txt',side);await shot('choice');
   assert.equal((await item(budgetId)).item.current,remoteVersion,'a saved choice waits for the companion');
+  await runCompanion({...options,pause:true});
+  const applyChoice=(id,copy,contents)=>h.fetch('/api/chest/sync/repair/conflict',{method:'POST',headers:{authorization:`Bearer ${enrolled.token}`,'content-type':'application/json'},
+   body:JSON.stringify({folder:folder.id,item:id,copy,localChecksum:hash(contents),localSize:Buffer.byteLength(contents)})});
+  const pausedChoice=await applyChoice(budgetId,budget.conflictItem,offlineBudget);
+  assert.equal(pausedChoice.status,409);
+  assert.equal((await pausedChoice.json()).error,'queue_paused');
+  await page.reload();
+  await Promise.all([page.waitForNavigation(),page.getByRole('button',{name:'Authorize this paused queue to resume',exact:true}).click()]);
   if(side==='offline'){
    let lost=false;
    await runCompanion({...options,fetch:async(url,init)=>{
@@ -130,8 +138,7 @@ try {
   await pick('Schedule.txt','offline');
   const pending=report.files.find(f=>f.path==='Schedule.txt'),scheduleVersion=(await item(scheduleId)).item.current;
   await h.api(`/items/${scheduleId}/settings`,owner,{restricted:true});
-  const apply=await h.fetch('/api/chest/sync/repair/conflict',{method:'POST',headers:{authorization:`Bearer ${enrolled.token}`,'content-type':'application/json'},
-   body:JSON.stringify({folder:folder.id,item:scheduleId,copy:pending.conflictItem,localChecksum:hash(offlineSchedule),localSize:Buffer.byteLength(offlineSchedule)})});
+  const apply=await applyChoice(scheduleId,pending.conflictItem,offlineSchedule);
   assert.equal(apply.status,403,'a still-enrolled device cannot apply a choice after its file grant is revoked');
   await h.stop();await h.start();await runCompanion(options);
   const schedule=await item(scheduleId,owner);

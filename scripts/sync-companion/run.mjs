@@ -26,7 +26,7 @@ export async function runCompanion(options) {
     const report = async () => {
       await save();
       const result = await api.report({ folder: state.folder, clientVersion: CLIENT_VERSION,
-        cache: { freeBytes: await disk.freeBytes() }, files: reportFiles(state) });
+        paused: state.paused, cache: { freeBytes: await disk.freeBytes() }, files: reportFiles(state) });
       if (result?.accepted !== true) throw new SyncError('report_not_accepted');
     };
     if (options.pause) { state.paused = true; await save(); }

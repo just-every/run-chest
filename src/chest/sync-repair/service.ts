@@ -26,6 +26,7 @@ export async function receiveReport(env: Bindings,s: Session,input: any) {
  const deviceId = (s as any).device as string;insist(deviceId,'device_required',403)
  const d = await device(env,s,deviceId)
  insist(typeof input.folder === 'string' && typeof input.clientVersion === 'string' && input.clientVersion.length <= 80,'invalid_sync_report')
+ insist(input.paused === undefined || typeof input.paused === 'boolean','invalid_sync_report')
  insist(input.cache && Number.isSafeInteger(input.cache.freeBytes) && input.cache.freeBytes >= 0 && Array.isArray(input.files) && input.files.length <= 500,'invalid_sync_report')
  const files: LocalFile[] = [], seen = new Set<string>()
  for(const f of input.files) {
@@ -41,7 +42,7 @@ export async function receiveReport(env: Bindings,s: Session,input: any) {
  let fences: Row[] = [d]
  try { const ctx=await folder(env,s,input.folder);fences.push(...ctx.fences) }
  catch(error){if(!(error instanceof ChestError) || ![403,404].includes(error.status) || !previous)throw error}
- const payload: Report={owner:s.operator.email,device:deviceId,folder:input.folder,clientVersion:input.clientVersion,cache:{freeBytes:input.cache.freeBytes},files,at:now(),paused:files.some(f=>f.state==='paused')}
+ const payload: Report={owner:s.operator.email,device:deviceId,folder:input.folder,clientVersion:input.clientVersion,cache:{freeBytes:input.cache.freeBytes},files,at:now(),paused:input.paused ?? files.some(f=>f.state==='paused')}
  await commit(env,s,[{row:previous?next(previous,payload):fresh('sync-report',payload,key),...previous?{previous}:{}}],{fences,audits:[{action:'sync.report',object:deviceId,detail:{folder:input.folder,files:files.length,paused:payload.paused}}]})
  return {accepted:true}
 }
@@ -169,6 +170,9 @@ export async function applyConflict(env: Bindings,s: Session,input: any) {
  const saved=await maybe<SyncConflict>(env,'sync-conflict',conflictKey(copyId))
  if(!saved || saved.payload.owner!==s.operator.email || saved.payload.device!==deviceId || saved.payload.item!==itemId || saved.payload.choice?.folder!==folderId)return {resolution:null}
  const {row,offline,current,copy,item,remote,fences}=await conflictScope(env,s,await who(env,s),deviceId,folderId,itemId,copyId)
+ const report=await get<Report>(env,'sync-report',reportKey(deviceId,folderId))
+ insist(!report.payload.paused,'queue_paused',409)
+ insist(report.payload.files.some(f=>f.item===itemId && f.conflictItem===copyId && f.state==='conflicted'),'sync_conflict_unavailable',409)
  const choice=row.payload.choice
  insist(choice && choice.folder===folderId && remote.id===(choice.appliedVersion??choice.remoteVersion),'sync_conflict_changed',409)
  insist(matches(localChecksum,localSize,offline) || choice.appliedVersion && matches(localChecksum,localSize,remote),'local_conflict_changed',409)
@@ -193,7 +197,7 @@ export async function applyConflict(env: Bindings,s: Session,input: any) {
   }
   ops.push({row:next(row,{...row.payload,choice:{...choice,appliedVersion:chosen.id}}),previous:row})
   await commit(env,s,ops,{
-   fences,changes:choice.side==='offline'?[{item:item.id,space:item.payload.space,kind:'version'}]:[],
+   fences:[report,...fences,...current.fences],changes:choice.side==='offline'?[{item:item.id,space:item.payload.space,kind:'version'}]:[],
    audits:[{action:'sync.conflict.apply',object:item.id,detail:{device:deviceId,copy:copyId,side:choice.side,version:chosen.id,remoteVersion:remote.id,offlineVersion:offline.id}}],
   })
  }
