@@ -12,11 +12,16 @@ Follow the [local install instructions](../../README.md#run-it-locally) through
 checkout root.
 
 ```sh
-rer setup --answers examples/saltmarsh-outdoor/setup.answers.json --non-interactive
+mkdir -p .rer/local
+install -m 600 examples/saltmarsh-outdoor/setup.answers.json .rer/local/saltmarsh.answers.json
+rer setup --answers .rer/local/saltmarsh.answers.json --non-interactive
 rer dev
 ```
 
-The answers contain an invented mailbox. On your computer, use the private
+RER requires a private answers file. The example uses an invented mailbox.
+If setup fails after applying migrations, follow the
+[startup recovery instructions](../../RUN-LOCALLY.md#resume-a-first-launch).
+On your computer, use the private
 `RER_OPEN` line and finish first-run setup if prompted. Setup writes the name and
 colour to this checkout's tracked `src/branding.json`. A business fork can
 commit its resulting branding file. Keep personal settings and credentials local.
@@ -54,13 +59,22 @@ commit its resulting branding file. Keep personal settings and credentials local
 3. Find **Order number** on the record row. Search for `sm-10428` in **Library**
    to find the same row. The search in the top bar searches Files.
 4. Keep the export private. The owner archive includes the document type,
-   order number and original. After restoring it to a fresh copy, open the
-   Library and search for the order number again.
+   its display option, the order number and the original.
 
    ```sh
    rer dev --stop
    rer export --output exports/saltmarsh-warranty.rer
    ```
+
+5. In a fresh checkout, run `rer install`. Copy the archive into its
+   `exports/` directory with mode 0600. Restore it before running setup.
+
+   ```sh
+   rer import --input exports/saltmarsh-warranty.rer --yes
+   ```
+
+   Run the setup commands above in the restored checkout to reapply the brand
+   and claim the owner. Open **Library** and search for `sm-10428` again.
 
 See [Adapt Chest for your business](../../docs/adapt-chest.md) for the settings
 behind this example.

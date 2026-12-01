@@ -8,6 +8,38 @@ import {signOutFlow} from './browser-session.mjs';
 // The rail's links, as a person reaches them: behind the "Menu" disclosure at phone width (760px and below), and
 // the workspace pages under the rail's "Workspace" fold.
 async function nav(page,name){if(page.viewportSize().width<=760)await page.getByText('Menu',{exact:true}).click();const rail=page.getByRole('navigation',{name:'Chest'}),link=rail.getByRole('link',{name,exact:true});if(!await link.isVisible())await rail.getByText('Workspace',{exact:true}).click();await link.click()}
+
+async function brandedRequest(browser, owner, origin, width, branding) {
+ const visitor = await browser.newPage({viewport:{width,height:1000}});
+ try {
+  const assertBrand = async accent => {
+   assert.equal(await visitor.locator('[data-rer-name]').textContent(), branding.name);
+   assert.equal(await visitor.locator('html').evaluate((html, property) => getComputedStyle(html).getPropertyValue(property).trim(), accent), branding.primaryColor);
+  };
+  await visitor.goto(origin+'/signin');
+  await assertBrand('--rer-accent');
+  const space = (await json(owner,origin,'/files')).personal;
+  const folder = await json(owner,origin,'/items',{space,type:'folder',name:`Warranty intake ${width}`});
+  const title = 'Send photos for your Saltmarsh warranty claim';
+  const message = 'Put your Saltmarsh order number in each filename.';
+  const request = await json(owner,origin,`/items/${folder.id}/file-requests`,{title,message,types:'png',duplicates:'quarantine'});
+  try {
+   for (const [file, receipt] of [['SM-10428.png','Files received'], ['SM-10428-copy.png','Files held for review']]) {
+    await visitor.goto(request.url);
+    await assertBrand('--chest-action');
+    await visitor.getByText(message,{exact:true}).waitFor();
+    await visitor.getByLabel('Files',{exact:true}).setInputFiles({name:file,mimeType:'image/png',buffer:png});
+    await visitor.getByRole('button',{name:'Upload',exact:true}).click();
+    await visitor.getByRole('heading',{name:receipt,exact:true}).waitFor();
+    await assertBrand('--chest-action');
+   }
+  } catch {
+   throw Error('The branded upload-only request or duplicate receipt did not render as expected');
+  }
+  assert.equal((await json(owner,origin,`/items/${folder.id}`)).children.length,1,'the duplicate stays outside the folder');
+ } finally { await visitor.close(); }
+}
+
 // The Library work list and the ordinary completion form share this journey with push Verify.
 export async function libraryWorkJourney({page,origin,docId,width,assertions=width===1440}){
  const path=`/app/documents/${docId}`,before=(await json(page,origin,`/documents/${docId}`)).payload;
@@ -52,13 +84,20 @@ export async function libraryWorkJourney({page,origin,docId,width,assertions=wid
  await page.screenshot({path:`test-results/${width}-library-work-after.png`,fullPage:true});
  console.log(`Library work dates and independent review completion passed at ${width}`);
 }
-export async function browserFlow({browser,origin,devKey,width}){
+export async function browserFlow({browser,origin,devKey,width,branding}){
  const ownerContext=await browser.newContext({viewport:{width,height:1000}}),owner=await ownerContext.newPage();await browserSignIn(owner,origin,devKey);
+ if(branding){
+  const wordmark=owner.locator('.wordmark');
+  assert.equal(await wordmark.locator('[data-rer-name]').textContent(),branding.name);
+  assert.ok(await wordmark.evaluate(mark=>mark.scrollWidth<=mark.clientWidth),'the full name fits in the app header');
+  assert.equal(await owner.locator('html').evaluate(html=>getComputedStyle(html).getPropertyValue('--chest-action').trim()),branding.primaryColor);
+  await brandedRequest(browser,owner,origin,width,branding);
+ }
  // Staff are dev personas, real operators at <as>@dev.localhost; each width has its own.
  const persona=width>760?'member':'admin',email=`${persona}@dev.localhost`,collectionName=`Supplier records ${width}`,schemaName=`Certificate ${width}`;
  const reviewerContext=await browser.newContext({viewport:{width,height:1000}}),reviewer=await reviewerContext.newPage();await browserSignIn(reviewer,origin,devKey,persona);
  await nav(owner,'People & settings');await owner.locator('.person').filter({hasText:email}).waitFor();
- await owner.getByLabel('Collection name').fill(collectionName);await owner.getByRole('button',{name:'Create collection'}).click();const createType=owner.locator('form').filter({has:owner.getByRole('button',{name:'Create document type',exact:true})});await createType.getByLabel('Type name').fill(schemaName);await createType.getByLabel('Field 1 name').fill('reference');await createType.locator('[name="f.0.required"]').check();await owner.getByRole('button',{name:'Create document type'}).click();
+ await owner.getByLabel('Collection name').fill(collectionName);await owner.getByRole('button',{name:'Create collection'}).click();const createType=owner.locator('form').filter({has:owner.getByRole('button',{name:'Create document type',exact:true})});await createType.getByLabel('Type name').fill(schemaName);await createType.getByLabel('Field 1 name').fill('reference');await createType.locator('[name="f.0.required"]').check();await createType.locator('[name="f.0.showInList"]').check();await owner.getByRole('button',{name:'Create document type'}).click();
  const data=await json(owner,origin,'/library'),collection=data.collections.find(r=>r.payload.name===collectionName),schema=data.schemas.find(r=>r.payload.name===schemaName);
  const group=await createReviewerGroup(owner,origin,email,width);
  // Collections are closed rows: open the named one, remove each grant on its row, then give each group its role.
@@ -67,6 +106,14 @@ export async function browserFlow({browser,origin,devKey,width}){
   for(const g of grants){const form=card().locator('form').filter({has:owner.getByRole('button',{name:'Give group access'})});await form.getByLabel('Group').selectOption(g.principal);await form.getByLabel('Role').selectOption(g.role);await Promise.all([owner.waitForNavigation(),form.getByRole('button',{name:'Give group access'}).click()]);await card().locator('summary').click()}};
  await access([{principal:group.id,role:'reviewer'}]);await nav(owner,'Library');await owner.getByText('Upload a document',{exact:true}).click();await owner.getByLabel('Title',{exact:true}).fill(`Acme certificate ${width}`);await owner.getByLabel(/^Collection/).selectOption(collection.id);await chooseType(owner,schemaName,{reference:'CERT-1'});await owner.getByLabel(/^Reviewer/).selectOption(email);await owner.getByLabel('Business relationship').selectOption('supplier');await owner.getByLabel('Relationship name').fill('Acme');await owner.getByLabel('Next review').fill('2026-12-01');await owner.getByLabel('Expiry',{exact:true}).fill('2027-01-01');await owner.getByLabel('Original file').setInputFiles({name:'certificate-A.txt',mimeType:'text/plain',buffer:Buffer.from('Approved supplier evidence A')});await owner.getByRole('button',{name:'Upload and submit'}).click();await owner.waitForURL('**/app/documents/*');const docId=owner.url().split('/').at(-1),docPath=`/app/documents/${docId}`;
  assert.deepEqual((await json(owner,origin,`/documents/${docId}`)).payload.fields,{reference:'CERT-1'});
+ const resultRow=reviewer.locator('article.rec').filter({has:reviewer.locator(`a[href="${docPath}"]`)});
+ await reviewer.goto(origin+'/app/library');
+ assert.equal(await resultRow.locator('.rec-fields dd').innerText(),'CERT-1');
+ await reviewer.locator('.lib-tools input[type=search]').fill('cert-1');
+ await reviewer.locator('.lib-tools').getByRole('button',{name:'Search',exact:true}).click();
+ await reviewer.waitForURL('**/app/library?q=cert-1');
+ assert.equal(await resultRow.locator('.rec-fields dt').innerText(),'reference');
+ assert.equal(await resultRow.locator('.rec-fields dd').innerText(),'CERT-1');
  // One click approves the exact version for its assigned reviewer; nobody else is offered the button.
  await owner.goto(origin+docPath);assert.equal(await owner.getByRole('button',{name:'Approve',exact:true}).count(),0);
  await reviewer.goto(origin+docPath);await reviewer.getByRole('button',{name:'Approve',exact:true}).click();await reviewer.waitForURL('**'+docPath);assert.equal(await reviewer.getByRole('button',{name:'Approve',exact:true}).count(),0);
@@ -75,7 +122,8 @@ export async function browserFlow({browser,origin,devKey,width}){
  await reviewer.reload();const replacement=reviewer.locator('article').filter({has:reviewer.getByRole('heading',{name:/certificate-B/})});await replacement.getByLabel('Decision').selectOption('approve');await replacement.getByRole('button',{name:'Record action'}).click();doc=await json(owner,origin,`/documents/${docId}`);assert.equal(doc.payload.approved,doc.payload.versions[1].id);
  await signOutFlow({browser,origin,devKey,persona,width,other:reviewer});
  await libraryWorkJourney({page:owner,origin,docId,width});assert.equal((await json(owner,origin,`/documents/${docId}`)).payload.completions.length,1);
- await access([]);assert.equal((await reviewer.goto(origin+docPath)).status(),404);await access([{principal:group.id,role:'reviewer'}]);assert.equal((await reviewer.goto(origin+docPath)).status(),200);
+ await access([]);await reviewer.goto(origin+'/app/library?q=cert-1');assert.equal(await resultRow.count(),0);
+ assert.equal((await reviewer.goto(origin+docPath)).status(),404);await access([{principal:group.id,role:'reviewer'}]);assert.equal((await reviewer.goto(origin+docPath)).status(),200);
  const content='Archive original retained with source gaps',archive={format:'chest-archive-1',source:`browser-archive-${width}`,items:[{path:'Acme/archive.txt',base64:Buffer.from(content).toString('base64'),size:Buffer.byteLength(content),sha256:createHash('sha256').update(content).digest('hex'),fields:{reference:'ARCH-1'},principals:['unresolved@example.test'],decisions:[{actor:'original owner',decision:'approved'}]}]};
  await owner.goto(origin+'/app/archive');await owner.getByLabel('Archive JSON file').setInputFiles({name:'archive.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(archive))});await owner.getByLabel('Destination collection').selectOption(collection.id);await owner.getByLabel(/^Document type/).selectOption(schema.id);await owner.getByLabel(/^Reviewer/).selectOption(email);const before=(await json(owner,origin,'/library')).count;await owner.getByRole('button',{name:'Preview archive'}).click();assert.equal((await json(owner,origin,'/library')).count,before);await owner.getByRole('button',{name:'Apply this reviewed fingerprint'}).click();const job=JSON.parse(await owner.locator('pre').innerText());assert.equal(job.state,'completed');assert.equal((await json(owner,origin,'/library')).count,before+1);
  await owner.goto(origin+'/app/archive');await owner.getByLabel('Batch reference').fill(job.id);await owner.getByLabel(/^Action/).selectOption('undo');await owner.getByRole('button',{name:'Run batch action'}).click();assert.equal(JSON.parse(await owner.locator('pre').innerText()).state,'undone');assert.equal((await json(owner,origin,'/library')).count,before);
@@ -118,5 +166,5 @@ export async function browserFlow({browser,origin,devKey,width}){
  for(const v of versions){const restored=await reviewer.request.get(origin+`/api/chest/documents/${docId}/bytes/${v.id}?download=true`);assert.equal(restored.status(),200);assert.deepEqual(await restored.body(),originals.get(v.filename));assert.match(restored.headers()['content-disposition'],/^attachment;/)}
  console.log(`Native text/raster/PDF previews, original bytes, safe headers and current preview/download ACL passed at ${width}`);
  const custody=await retainRecoveryRecords({owner,reviewer,origin,collection,schema,email,width,archive,group});
- const expected=await json(owner,origin,`/documents/${docId}`),cookie=async context=>(await context.cookies()).filter(c=>c.name!=='rer_dev_gate').map(c=>`${c.name}=${c.value}`).join('; ');const result={expected,custody,oldCookie:await cookie(ownerContext),oldMemberCookie:await cookie(reviewerContext),reviewerEmail:email,reviewerPersona:persona};await ownerContext.close();await reviewerContext.close();console.log(`Built UI journey passed at ${width}: ordinary staff, upload/replacement/approval, due evidence, grant/revoke, archive preview/apply/undo and reversible trash`);return result;
+ const expected=await json(owner,origin,`/documents/${docId}`),cookie=async context=>(await context.cookies()).filter(c=>c.name!=='rer_dev_gate').map(c=>`${c.name}=${c.value}`).join('; ');const result={expected,schema,custody,oldCookie:await cookie(ownerContext),oldMemberCookie:await cookie(reviewerContext),reviewerEmail:email,reviewerPersona:persona};await ownerContext.close();await reviewerContext.close();console.log(`Built UI journey passed at ${width}: typed field display/search, upload/replacement/approval, due evidence, grant/revoke, archive preview/apply/undo and reversible trash`);return result;
 }

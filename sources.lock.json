@@ -245,7 +245,7 @@
       "executable": false
     },
     "docs/adapt-chest.md": {
-      "sha256": "a457ed92fc6fb588a513f95b9b3545f14bb2a65bed59e8f6b5b511486e171bce",
+      "sha256": "8c84dafabd861a957656f24532c25e3dc700276a5a00d066e3a6a0087aa9514b",
       "executable": false
     },
     "docs/administration.md": {
@@ -425,7 +425,7 @@
       "executable": false
     },
     "examples/saltmarsh-outdoor/README.md": {
-      "sha256": "be529d6ffcb20bd1643ced00056a9581173f641c0d87a4dc435ea89d249bba80",
+      "sha256": "0f92f890a2bae7e277c835cf83a8393685915151a7130cc95a96b97382d5cbbf",
       "executable": false
     },
     "examples/saltmarsh-outdoor/setup.answers.json": {
@@ -645,7 +645,7 @@
       "executable": false
     },
     "public/chest-app.css": {
-      "sha256": "7e1dcc6bb161231709ff56347333d4d5bdd34abeb1f234f8e55b5d29aecd6be1",
+      "sha256": "6829c7ed8b5f5dd270ea947c4b78089f049d29c5ae624166c7efdf6adf66b5e9",
       "executable": false
     },
     "public/chest-ask.js": {
@@ -6101,7 +6101,7 @@
       "executable": false
     },
     "tests/chest/browser-flow.mjs": {
-      "sha256": "3bec60e2b880d8df3273864de573aac1769322c84bbb56e67b5e06e9fa2ca17f",
+      "sha256": "46a008e87650ede2dfe63157ddb3c3676ac4fdf103d629b5cc23d9f2ccad7972",
       "executable": false
     },
     "tests/chest/browser-governance.mjs": {
@@ -6293,7 +6293,7 @@
       "executable": false
     },
     "tests/chest/journey.mjs": {
-      "sha256": "83fce31e937b8317318f5a7400608c7411869725ea887151f586e4d93ed33832",
+      "sha256": "a4216577fe191ba182aba29e0ab149b2cbf7c24db79fec07e83d93d127b690c9",
       "executable": false
     },
     "tests/chest/link-discussions.mjs": {
@@ -6433,7 +6433,7 @@
       "executable": false
     },
     "tests/chest/restore.mjs": {
-      "sha256": "3bf708f06c40755a778e3b3e91a3242e69e737bedbab6f3b5142bc240502ee39",
+      "sha256": "1ee771e75eaf4dabe4db359bc8209489375a771267b42276b3a70ef736443302",
       "executable": false
     },
     "tests/chest/restriction-flow.mjs": {

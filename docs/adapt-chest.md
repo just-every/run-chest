@@ -7,6 +7,7 @@ has its own owner, sessions and data.
 ## Brand the installed workspace
 
 Use a setup answers JSON object with the exact keys from `rer-setup.json`.
+Save it inside the checkout with mode 0600, for example under `.rer/local/`.
 For a new local installation, set `APP_NAME`, `PRIMARY_COLOR` (six-digit
 hex, including `#`), and `OWNER_EMAIL`. Run
 `rer setup --answers PATH --non-interactive` in the checkout, then `rer dev`.
@@ -42,8 +43,9 @@ remains searchable even if its value is omitted from the row.
 Stop the local app and run `rer export --output exports/business.rer`. The
 full owner archive includes the document type, its display setting, the saved
 value and the retained original. Export covers the whole installation, so
-keep it private. [Local recovery](../RUN-LOCALLY.md#install-for-a-real-owner)
-describes how to restore to an empty copy.
+keep it private. In the empty checkout, run `rer install` and then `rer import`
+before setup. Install branding lives in `src/branding.json`. Restore with the
+same business fork or reapply the setup answers after import.
 
 ## Set an intake workflow
 
