@@ -4,7 +4,7 @@ import { get, list } from '../store'
 import { validPerson } from '../access'
 import { insist, now, type Group, type Row } from '../model'
 import { commit, fresh, maybe, next, type Op } from './repo'
-import { allowed, context, demand, descend, everything, isAdmin, level, start, type Who } from './access'
+import { allowed, context, demand, descend, everything, isAdmin, level, start, type Ctx, type Who } from './access'
 import { deliver, notice } from './notify'
 import { personLine } from '../names'
 import { day, live, rank, role, shareRoles, type AccessRequest, type Expiry, type Grant, type Item, type Link, type Notice, type Prefs, type Space } from './model'
@@ -33,15 +33,21 @@ async function expiryOps(env: Bindings, item: string, principal: string, grant?:
  const payload: Expiry = { item, principal, expires: grant.expires, by: grant.by }
  return [old ? { row: next(old, payload), previous: old } : { row: fresh('expiry', payload, expiryKey(item, principal)) }]
 }
-export async function share(env: Bindings, s: Session, w: Who, key: string, input: any) {
- const ctx = await context(env, w, key), item = ctx.chain.at(-1)!; demand(ctx, 'share')
+export async function namedSharePolicy(env: Bindings, w: Who, ctx: Ctx, emails: string[], input: any) {
+ const memberFences = await memberRecipients(env, ctx, emails), policy = await sharePolicy(env, w, ctx, emails, input)
+ return { ...policy, fences: [...memberFences, ...policy.fences] }
+}
+export async function share(env: Bindings, s: Session, w: Who, key: string, input: any, checked?: { target: Ctx; fences: Row[]; preconditions: { sql: string; params: unknown[] }[] }) {
+ const ctx = checked?.target ?? await context(env, w, key)
+ const item = (checked ? ctx.fences.find(r => r.id === key) : ctx.chain.at(-1))! as Row<Item>
+ demand(ctx, 'share')
  const r = role(input.role, shareRoles); insist(rank[r] <= rank[ctx.state.role!], 'role_above_own', 403)
  const { principal, emails } = await recipients(env, input.principal); insist(principal !== s.operator.email, 'cannot_share_with_self')
- const memberFences=await memberRecipients(env,ctx,emails),policy=await sharePolicy(env,w,ctx,emails,input)
+ const policy=await namedSharePolicy(env,w,ctx,emails,input)
  const message = optional(input.message, 'message'), expires = await expiry(env, input.expires, input.zone)
  const grant: Grant = { principal, role: r, by: s.operator.email, at: now(), ...(expires ? { expires } : {}), ...(message ? { message } : {}) }
  const notices = emails.filter(e => e !== s.operator.email).map(e => notice(e, 'share', key, s.operator.email, `${personLine(s.operator.displayName, s.operator.email)} shared "${item.payload.name}" with you as ${r}.${message ? `\n\n${message}` : ''}${expires ? `\n\nAccess expires ${expires.slice(0, 10)}.` : ''}`))
- await commit(env, s, [{ row: next(item, { ...item.payload, grants: [...item.payload.grants.filter(g => g.principal !== principal), grant] }), previous: item }, ...await expiryOps(env, key, principal, grant), ...notices.map(row => ({ row }))], { fences: [...ctx.fences,...memberFences,...policy.fences], changes: [{ item: key, space: ctx.space.id, kind: 'access' }], audits: [{ action: 'share.grant', object: key, detail: { ...policy.audit, principal, role: r, expires: expires ?? null } }] })
+ await commit(env, s, [{ row: next(item, { ...item.payload, grants: [...item.payload.grants.filter(g => g.principal !== principal), grant] }), previous: item }, ...await expiryOps(env, key, principal, grant), ...notices.map(row => ({ row }))], { fences: [...ctx.fences,...policy.fences,...(checked?.fences ?? [])], preconditions: checked?.preconditions, changes: [{ item: key, space: ctx.space.id, kind: 'access' }], audits: [{ action: 'share.grant', object: key, detail: { ...policy.audit, principal, role: r, expires: expires ?? null } }] })
  await deliver(env, s, notices)
  return get<Item>(env, 'item', key)
 }

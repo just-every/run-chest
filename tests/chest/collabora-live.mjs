@@ -10,6 +10,7 @@ import {chromium} from '@playwright/test';
 import {observedHost} from './observed-host.mjs';
 import {docx} from './office-fixtures.mjs';
 import {liveCollaboraReviewJourney} from './wopi-flow.mjs';
+import {liveCollaboraChestLinksJourney} from './browser-collabora-links.mjs';
 import {restrictionFlow} from './restriction-flow.mjs';
 const editorPort=Number(process.env.CHEST_COLLABORA_PORT??29984);assert.ok(Number.isInteger(editorPort)&&editorPort>1024&&editorPort<65536,'valid dedicated editor port');
 const image='collabora/code@sha256:bb8f3c9c5c9016045f25fccb5f0649be94469ebc7c7cc379f3576e470cccf33d',container=`sx-chest-c-next4-collabora-${crypto.randomUUID()}`,editor=`http://127.0.0.1:${editorPort}`,directory=await mkdtemp(join(tmpdir(),'chest-collabora-'));
@@ -30,8 +31,10 @@ try{
  await h.raw('/auth/bootstrap',null,{token:h.vars.SETUP_TOKEN,displayName:'Alex Morgan'});const owner=await h.signIn(h.vars.OWNER_EMAIL),space=(await h.api('/files',owner)).personal;await h.fetch('/setup',{method:'POST',headers:{cookie:owner,origin:h.origin,'content-type':'application/x-www-form-urlencoded'},body:'confirm=yes'});
  await h.api('/administration/editor',owner,{edition:'CODE',enabled:true,documents:20,connections:20,annualUsd:0,quote:'Synthetic test service declared capacity',confirm:true,codeAcknowledged:true});
  const post=(path,data,cookie)=>h.fetch(path,{method:'POST',headers:{origin:h.origin,'content-type':'application/x-www-form-urlencoded',...(cookie?{cookie}:{})},body:new URLSearchParams(data).toString()});
- browser=await chromium.launch({headless:true,args:['--use-mock-keychain','--password-store=basic']});
- for(const width of [1440,390]){
+ const executablePath=process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH;
+ browser=await chromium.launch({headless:true,executablePath,args:['--use-mock-keychain','--password-store=basic',...(executablePath?['--no-sandbox']:[])]});
+ const linksOnly=process.argv.includes('--chest-links');
+ if(!linksOnly)for(const width of [1440,390]){
   const file=await h.api('/items',owner,{space,name:`Shared agreement ${width}.docx`,base64:Buffer.from(docx()).toString('base64')}),link=await h.api(`/items/${file.id}/links`,owner,{audience:'guests',guests:['guest@outside.test'],role:'editor',expires:new Date(Date.now()+3*86400000).toISOString().slice(0,10)}),base=new URL(link.url).pathname;
   const response=await post(base+'/verify',{email:'guest@outside.test'}),challenge=(await response.text()).match(/name="challenge" value="([^"]+)"/)[1],pin=h.mails.at(-1).text.match(/PIN is (\d{6})/)[1],verified=await post(base+'/pin',{email:'guest@outside.test',challenge,pin}),guestCookie=verified.headers.getSetCookie()[0].split(';')[0];assert.equal(verified.status,303);
   const options={viewport:{width,height:1000},ignoreHTTPSErrors:true,...(width===390?{isMobile:true,hasTouch:true,userAgent:'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36'}:{})},staff=await browser.newContext(options),guest=await browser.newContext(options);for(const[context,cookie,path]of [[staff,owner,'/'],[guest,guestCookie,base]])await context.addCookies(cookie.split('; ').map(c=>{const i=c.indexOf('=');return{name:c.slice(0,i),value:c.slice(i+1),domain:'127.0.0.1',path,secure:true,httpOnly:true,sameSite:'Lax'}}));
@@ -50,8 +53,11 @@ try{
   await h.api(`/public-links/${link.link.id}/revoke`,owner,{});const before=result.versions.length;await b.keyboard.type('Revoked edit must not save.');await b.keyboard.press('Control+s');await new Promise(r=>setTimeout(r,3000));assert.equal((await h.api(`/items/${file.id}`,owner)).versions.length,before,'revoked open guest editor publishes no save');
   await guest.close();await staff.close();stage(width+' shared edits, attribution and revoke passed');
  }
- await liveCollaboraReviewJourney(h,owner,browser,{stage,diagnostics,redact});
- await restrictionFlow({browserProof:true,collaboraUrl:editor});stage('real Collabora rendered restriction journey passed');
+ await liveCollaboraChestLinksJourney(h,owner,browser,{stage});
+ if(!linksOnly){
+  await liveCollaboraReviewJourney(h,owner,browser,{stage,diagnostics,redact});
+  await restrictionFlow({browserProof:true,collaboraUrl:editor});stage('real Collabora rendered restriction journey passed');
+ }
  const head=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim();console.log('COLLABORA_LIVE_RESULT '+JSON.stringify({head,image,widths:[1440,390],run:'sx-chest-c-next4-collabora-live',stages}));
 }catch(error){if(browser){let i=0;for(const c of browser.contexts())for(const p of c.pages()){try{await p.screenshot({path:`test-results/collabora-failure-${i++}.png`,fullPage:true});diagnostics.push(redact((await p.locator('body').innerText()).slice(0,3000)))}catch{}}}if(started){try{await writeFile('test-results/collabora-diagnostics.txt',redact((()=>{const r=spawnSync('docker',['--host=unix:///var/run/docker.sock','logs','--tail','300',container],{env:dockerEnv,encoding:'utf8'});return r.stdout+r.stderr})())+'\nBrowser errors: '+redact(JSON.stringify(diagnostics)))}catch{}}console.error(String(error.stack??error).replace(/(access_token=)[^&\s"']+/gi,'$1[redacted]'));process.exitCode=1}
 finally{await browser?.close();if(started){try{docker(['stop','--time','10',container])}finally{docker(['rm',container])}}await h?.close();await rm(directory,{recursive:true,force:true})}
