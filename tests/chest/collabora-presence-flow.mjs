@@ -29,7 +29,11 @@ export async function liveCollaboraPresenceJourney(h, owner, browser, {stage}) {
    const editors = [];
    for (const [cookie, path] of [[owner, filePath(workbook.id)], [staff, filePath(workbook.id)], [guest, guestFile]]) {
     const context = await browser.newContext({
-     viewport:{width, height:900}, ignoreHTTPSErrors:true, isMobile:width===390, hasTouch:width===390,
+     viewport:{width, height:900}, ignoreHTTPSErrors:true,
+     ...(width===390 ? {
+      isMobile:true, hasTouch:true,
+      userAgent:'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36',
+     } : {}),
     });
     contexts.push(context);
     await context.addCookies(cookie.split('; ').map(value => {
@@ -40,13 +44,31 @@ export async function liveCollaboraPresenceJourney(h, owner, browser, {stage}) {
      };
     }));
     const page = await context.newPage();
+    await page.addInitScript(() => {
+     window.editorLoading = [];
+     window.addEventListener('message', event => {
+      if (event.source !== document.querySelector('iframe[name="chest-collabora"]')?.contentWindow) return;
+      try {
+       const message = typeof event.data === 'string' ? JSON.parse(event.data) : event.data;
+       if (message?.MessageId === 'App_LoadingStatus') window.editorLoading.push(message.Values?.Status);
+      } catch {}
+     });
+    });
     await page.goto(h.origin + path);
     await page.getByRole('button', {name:'Open in Collabora Online', exact:true}).click();
     const roster = page.locator('[data-collabora-presence]');
     await expect(roster).toBeHidden();
-    await page.getByRole('button', {name:'Continue to Collabora', exact:true}).click();
-    await expect(page.frameLocator('iframe[title="Collabora Online editor"]').locator('#document-container')).toBeVisible({timeout:60000});
-    await expect(page.locator('[data-collabora-status]')).toContainText('Editor connected', {timeout:60000});
+    const heartbeat = page.waitForResponse(response => new URL(response.url()).pathname.endsWith('/state') &&
+     response.request().method()==='POST' && response.request().postDataJSON()?.event==='presence', {timeout:60000});
+    const [joined] = await Promise.all([heartbeat, (async () => {
+     await page.getByRole('button', {name:'Continue to Collabora', exact:true}).click();
+     await expect(page.frameLocator('iframe[title="Collabora Online editor"]').locator('#document-container')).toBeVisible({timeout:60000});
+     await expect(page.locator('[data-collabora-status]')).toContainText('Editor connected', {timeout:60000});
+    })()]).catch(async error => {
+     const loading = await page.evaluate(() => window.editorLoading).catch(() => []);
+     throw new Error(`Workbook ${width}, editor ${editors.length+1}, Collabora loading events ${JSON.stringify(loading)}: ${error.message}`);
+    });
+    assert.equal(joined.status(), 200, `editor ${editors.length+1} heartbeat: ${joined.ok() ? '' : JSON.stringify(await joined.json())}`);
     editors.push({page, roster, path});
    }
    const files = [];

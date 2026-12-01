@@ -15,11 +15,11 @@ type LiveSession = { id: string; email: string; name: string }
 type EditorAccess = Awaited<ReturnType<typeof editorAccess>>
 const fingerprint = (session: string) => digest(new TextEncoder().encode(session))
 
-async function presentEditor(env: Bindings, itemId: string, candidate: Candidate): Promise<PresentPerson | null> {
- const row = await maybe<EditorSession>(env, 'editor-session', candidate.editor!)
- if (!row || row.payload.email !== candidate.email) return null
+async function presentEditor(env: Bindings, itemId: string, editorId: string, email: string): Promise<PresentPerson | null> {
+ const row = await maybe<EditorSession>(env, 'editor-session', editorId)
+ if (!row || row.payload.email !== email) return null
  try {
-  const { s, ctx } = await editorAccess(env, row, itemId)
+  const { s, ctx } = await editorAccess(env, row, itemId, { touch: false })
   return { email: s.operator.email, name: s.operator.displayName || s.operator.email, mode: allowed(ctx, 'contribute') ? 'editing' : 'viewing' }
  } catch (error) {
   if (error instanceof ChestError && [401, 403, 404, 410].includes(error.status)) return null
@@ -78,9 +78,9 @@ export async function presence(env: Bindings, actor: Session, itemId: string, in
   if (current.state.trash || !allowed(current, 'view')) return null
   const sessions = active.filter(person => person.email === email)
   const mode = allowed(current, 'contribute') && sessions.some(person => person.mode === 'editing') ? 'editing' : 'viewing'
-  return { email, name: sessions[0].name, mode } as PresentPerson
+  return { email, name: sessions[0].name, mode } satisfies PresentPerson
  }))
- const editorPeople = await Promise.all(candidates.filter(person => person.editor).map(person => presentEditor(env, itemId, person)))
+ const editorPeople = await Promise.all(candidates.flatMap(person => person.editor ? [presentEditor(env, itemId, person.editor, person.email)] : []))
  const people = new Map<string, PresentPerson>()
  for (const person of [...editorPeople, ...browserPeople]) {
   if (person && (!people.has(person.email) || people.get(person.email)?.mode === 'viewing' && person.mode === 'editing')) people.set(person.email, person)

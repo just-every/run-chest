@@ -3,7 +3,7 @@ for (const host of document.querySelectorAll('[data-collabora]')) {
  const form = host.querySelector('form'), frame = host.querySelector('iframe'), status = host.querySelector('[data-collabora-status]');
  const roster = host.querySelector('[data-collabora-presence]');
  const origin = host.dataset.origin, token = form.elements.access_token.value;
- let loaded = false, started = false, stopped = false, checking = false, pending = false, notified = host.dataset.restore;
+ let loaded = false, stopped = false, checking = false, pending = false, notified = host.dataset.restore;
  const send = (MessageId, Values = {}) => frame.contentWindow.postMessage(JSON.stringify({MessageId, SendTime: Date.now(), Values}), origin);
  for (const button of host.querySelectorAll('[data-review-decision]')) button.addEventListener('click', () => {
   if (!loaded || stopped || pending) return;
@@ -13,7 +13,7 @@ for (const host of document.querySelectorAll('[data-collabora]')) {
   status.textContent = 'Collabora is saving the suggestion decision.';
  });
  form.addEventListener('submit', () => {
-  started = true; loaded = false; frame.hidden = false; form.hidden = true;
+  loaded = false; frame.hidden = false; form.hidden = true;
   status.textContent = 'Opening Collabora Online…';
  });
  window.addEventListener('message', event => {
@@ -27,7 +27,7 @@ for (const host of document.querySelectorAll('[data-collabora]')) {
    if (message.Values?.Status === 'Frame_Ready') send('Host_PostmessageReady');
    if (message.Values?.Status === 'Document_Loaded') {
     loaded = true; pending = false;
-    roster.hidden = false;
+    frame.hidden = false; form.hidden = true; roster.hidden = false;
     for (const button of host.querySelectorAll('[data-review-decision]')) button.disabled = false;
     status.textContent = 'Editor connected. Restores are checked automatically.';
     check();
@@ -41,7 +41,7 @@ for (const host of document.querySelectorAll('[data-collabora]')) {
   }
  });
  async function check() {
-  if (!started || !loaded || stopped || checking) return;
+  if (!loaded || stopped || checking) return;
   checking = true;
   try {
    const response = await fetch(host.dataset.state, {method: 'POST', headers: {authorization: 'Bearer ' + token, 'content-type': 'application/json'}, body: JSON.stringify({event: 'presence'}), cache: 'no-store'});

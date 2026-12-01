@@ -60,11 +60,12 @@ later C. Review and expiry dates have separate completion evidence. Only the
 owner moves Library records to trash or restores them; trash retains all
 originals and history. Library originals are limited to 8 MB.
 
-PDF and raster previews use browser viewers. UTF-8 text is served as sandboxed
-plain text. Other formats, including Office files, download; there is no
-in-browser editor and no desktop or phone sync app yet (**Sync devices** says
-so and points to browser and phone uploads). HTML and SVG never render as
-active content.
+PDF, raster and Office previews open in the browser. UTF-8 text is served as
+sandboxed plain text. With Collabora Online configured, staff and verified guests
+can edit together and see who else is editing alongside the document and on its
+Chest file page. HTML and SVG never render as active content. **Sync devices**
+points to browser and phone uploads while desktop and phone sync apps are pending.
+[Office files in Chest](docs/office.md)
 
 ## Move-in and recovery
 

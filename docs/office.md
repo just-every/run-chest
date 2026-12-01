@@ -8,6 +8,10 @@ The editor changes existing text runs and cell values. It does not redesign docu
 
 **Presence** shows other signed-in people viewing or editing the same file. Heartbeats expire after 45 seconds and recheck current sessions and access. Saving independent fields merges with the latest version when their structure is unchanged; overlapping or structurally stale edits are refused. The built-in editor uses explicit saves. With Collabora configured, staff and verified guests can type together in the engine; DOCX commenters record tracked changes and contributors decide them. The broader shared review thread and email loop remain under EDIT-001 and EDIT-003.
 
+In Collabora, the **Also editing** line above the document shows the other co-authors once the editor loads. The Chest file page and the verified guest file page show the same editors, alongside any people viewing in Chest. Names refresh every 12 seconds while the roster is in use. A revoked guest disappears at the next refresh. The editor shows a staff member's display name and a guest's verified email.
+
+On a fresh test checkout with the Worker built, Docker running and Playwright Chromium installed, run `CHEST_TEST_CHECKOUT=1 node tests/chest/collabora-live.mjs --presence-only` to exercise the workbook roster with the pinned Collabora image.
+
 People with comment access can post a version-bound comment. Chest creates a notice and sends the file owner an email using the installation's mail provider. In a personal space the owner is the space's owner; in a team space it is the person who created the file, provided they still have access. RER Managed currently shows one line that email is not available yet because its outbound connection is pending. Self-hosted installs use their configured mail provider. Provider acceptance is not a delivery receipt.
 
 Viewers receive previews and cannot fetch editor fields or save edits. A public link must still be active and unlocked; its restricted paths, no-download setting, expiry and limits also gate Office previews. Revoking it ends preview access. Visitors to a link for anyone cannot edit or comment. Verified guest links use their granted role.

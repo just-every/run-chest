@@ -57,6 +57,6 @@ try{
  await liveCollaboraReviewJourney(h,owner,browser,{stage,diagnostics,redact});
  await restrictionFlow({browserProof:true,collaboraUrl:editor});stage('real Collabora rendered restriction journey passed');
  }
- const head=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim();console.log('COLLABORA_LIVE_RESULT '+JSON.stringify({head,image,widths:[1440,390],run:'sx-chest-c-next4-collabora-live',stages}));
+ const head=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim();console.log('COLLABORA_LIVE_RESULT '+JSON.stringify({head,image,widths:[1440,390],run:presenceOnly?'collabora-presence':'sx-chest-c-next4-collabora-live',stages}));
 }catch(error){if(browser){let i=0;for(const c of browser.contexts())for(const p of c.pages()){try{await p.screenshot({path:`test-results/collabora-failure-${i++}.png`,fullPage:true});diagnostics.push(redact((await p.locator('body').innerText()).slice(0,3000)))}catch{}}}if(started){try{await writeFile('test-results/collabora-diagnostics.txt',redact((()=>{const r=spawnSync('docker',['--host=unix:///var/run/docker.sock','logs','--tail','300',container],{env:dockerEnv,encoding:'utf8'});return r.stdout+r.stderr})())+'\nBrowser errors: '+redact(JSON.stringify(diagnostics)))}catch{}}console.error(redact(error.stack??error));process.exitCode=1}
 finally{await browser?.close();if(started){try{docker(['stop','--time','10',container])}finally{docker(['rm',container])}}await h?.close();await rm(directory,{recursive:true,force:true})}
