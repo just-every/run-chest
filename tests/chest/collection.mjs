@@ -2,9 +2,11 @@ import assert from 'node:assert/strict';
 import {harness} from './harness.mjs';
 const h=await harness();
 const cookieOf=r=>r.headers.getSetCookie().map(c=>c.split(';')[0]).join('; ');
+const post=(path,cookie,body)=>h.fetch(path,{method:'POST',headers:{origin:h.origin,...(cookie?{cookie}:{})},body:new URLSearchParams(body)});
 try {
  await h.raw('/auth/bootstrap',null,{token:h.vars.SETUP_TOKEN,displayName:'Alex Morgan'});
  const owner=await h.signIn(h.vars.OWNER_EMAIL),recipientEmail='recipient@example.test',otherEmail='other@example.test';
+ await post('/setup',owner,{confirm:'yes'});
  for(const email of [recipientEmail,otherEmail])await h.api('/people',owner,{action:'invite',email,name:email===recipientEmail?'Dana Recipient':'Other colleague'});
  const recipient=await h.signIn(recipientEmail,true),other=await h.signIn(otherEmail,true),space=await h.api('/spaces',owner,{name:'Vendor collection'});
  const members=[{principal:h.vars.OWNER_EMAIL,role:'manager'},{principal:recipientEmail,role:'viewer'},{principal:otherEmail,role:'viewer'}];
@@ -29,6 +31,28 @@ try {
  const refused=await h.api(endpoint+'/confirm',recipient,{requirement:collection.requirements[0].id,item:agreementItem.id,version:agreementVersion,confirm:true},409);assert.equal(refused.error,'collection_exact_approved_version_required');
  await h.api(`/items/${agreementItem.id}/versions/${agreementVersion}/review`,owner,{action:'changes',message:'Send the currently signed agreement.'});
  await h.api(`/items/${taxItem.id}/versions/${taxVersion}/review`,owner,{action:'approve'});
+ const guest='vendor@example.test',otherGuest='other-vendor@example.test';
+ async function delivery(guests) {
+  const pack=await h.api('/transfers',owner,{item:agreementItem.id,receipt:true,...(guests?{audience:'guests',guests,sendTo:guest}:{})});
+  return {id:pack.id,path:new URL(pack.url).pathname};
+ }
+ async function verify(path,email) {
+  const requested=await post(path+'/verify',null,{email});assert.equal(requested.status,200);
+  const message=h.mails.findLast(m=>[m.to].flat().includes(email)&&m.subject==='Verify your email to open a Chest link');
+  assert.ok(message,'the provider received the verification message');
+  const token=new URL(message.text.match(/https?:\/\/[^\s]+/)[0]).searchParams.get('token');
+  const response=await post(path+'/confirm',null,{token});assert.equal(response.status,303);
+  return cookieOf(response);
+ }
+ async function startDelivery(path,identity) {
+  const response=await post(path+'/start',identity,{});
+  assert.equal(response.status,303);
+  return [identity,cookieOf(response)].filter(Boolean).join('; ');
+ }
+ async function receive(path,cookie) {
+  assert.equal((await post(path+'/received',cookie,{received:'yes'})).status,303);
+ }
+ const staleDelivery=await delivery([guest]);
  const reminderMail=()=>h.mails.filter(m=>m.text.includes('/app/collection?checklist='));
  await h.api(endpoint+'/remind',owner,{});const sent=reminderMail().length;assert.equal(sent,1);assert.deepEqual(reminderMail()[0].to,[recipientEmail]);
  await h.api(endpoint+'/remind',owner,{});assert.equal(reminderMail().length,sent,'approved cadence prevents repeated reminder mail');
@@ -52,5 +76,51 @@ try {
  for(const e of collection.evidence)await confirm(e);assert.equal((await get()).state,'accepted');
  await h.api(`/items/${taxItem.id}/versions`,owner,{base64:Buffer.from('Later replacement tax record').toString('base64')});
  collection=await get();assert.equal(collection.state,'open');assert.match(collection.evidence[1].reasons.join(' '),/superseded/);
- console.log('AGENT-004 exact request/version/approval, intended authenticated recipient, reminder cadence/stop, revoke and replacement reopening passed');
+
+ // Create through the owner form, then bind the approved submission through the collection API.
+ const created=await post('/app/action',owner,{path:'/collection',returnTo:'/app/collection',title:'Vendor sign-off',guestRecipients:guest,cadenceHours:'24',request1:JSON.stringify({request:request.request.id,checklist:'Signed agreement',folder:folder.id})});
+ assert.equal(created.status,303);
+ const guestCollection=(await h.api('/collection',owner)).checklists.find(c=>c.title==='Vendor sign-off');
+ assert.ok(guestCollection,'the owner can create a guest-only checklist');
+ const guestEndpoint=`/collection/${guestCollection.id}`,guestPage=`/app/collection?checklist=${guestCollection.id}`,getGuest=()=>h.api(guestEndpoint,owner);
+ await h.api(guestEndpoint+'/requirements',owner,{requirements:[requirements[0]]});
+ const checkPending=async reason=>assert.equal((await getGuest()).state,'open',reason);
+ const staleIdentity=await verify(staleDelivery.path,guest);
+ await receive(staleDelivery.path,await startDelivery(staleDelivery.path,staleIdentity));
+ const staleEvents=(await h.api('/transfers/'+staleDelivery.id,owner)).events;
+ assert.equal(staleEvents.find(e=>e.kind==='confirmed')?.version,agreementVersion);
+ await checkPending('a verified confirmation of stale material leaves the checklist open');
+
+ const anonymous=await delivery();
+ await receive(anonymous.path,await startDelivery(anonymous.path));
+ await checkPending('anonymous confirmation of the exact version leaves the checklist open');
+
+ const matching=await delivery([guest,otherGuest]);
+ await checkPending('mail provider acceptance leaves the checklist open');
+ const identity=await verify(matching.path,guest);
+ const viewed=await h.fetch(matching.path,{headers:{cookie:identity}});
+ assert.equal(viewed.status,200);
+ await checkPending('a verified page view leaves the checklist open');
+ const otherIdentity=await verify(matching.path,otherGuest);
+ await receive(matching.path,await startDelivery(matching.path,otherIdentity));
+ await checkPending('the wrong verified guest cannot confirm for the named recipient');
+ const guestCookie=await startDelivery(matching.path,identity);
+ const downloaded=await h.fetch(matching.path+'/f/'+agreementItem.id,{headers:{cookie:guestCookie}});
+ assert.equal(downloaded.status,200);assert.equal(await downloaded.text(),'Current signed agreement');
+ await checkPending('serving the complete approved version leaves the checklist open');
+ await receive(matching.path,guestCookie);
+ const accepted=await getGuest();
+ assert.equal(accepted.state,'accepted');
+ assert.equal(accepted.evidence[0].recipients[0].deliveryReceipt,'confirmed');
+ assert.ok((await (await h.fetch(guestPage,{headers:{cookie:owner}})).text()).includes('confirmed via verified delivery receipt'));
+ assert.equal((await h.api(guestEndpoint+'/remind',owner,{})).state,'accepted');
+ assert.equal((await h.fetch('/api/chest'+guestEndpoint,{headers:{cookie:guestCookie}})).status,401,'guest verification grants no checklist access');
+
+ await h.api(`/transfers/${matching.id}/revoke`,owner,{});
+ const reopened=await getGuest();
+ assert.equal(reopened.state,'open');
+ assert.equal(reopened.evidence[0].state,'mismatch');
+ assert.equal(reopened.evidence[0].recipients[0].deliveryReceipt,'unavailable');
+ assert.ok((await (await h.fetch(guestPage,{headers:{cookie:owner}})).text()).includes('send a new pinned package for confirmation'));
+ console.log('AGENT-004 exact request/version/approval, staff confirmation and reminders, verified guest delivery and revocation passed');
 } finally {await h.close()}

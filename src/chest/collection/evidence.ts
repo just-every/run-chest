@@ -4,12 +4,13 @@ import { ChestError, insist, now, type Row } from '../model'
 import { facts } from '../audit/journal'
 import { identityRedactor } from '../audit/privacy'
 import { id } from '../model'
-import { get, list } from '../store'
 import { allowed, context, demand, whoFor } from '../files/access'
 import { commit, maybe, next, where } from '../files/repo'
 import type { Item } from '../files/model'
 import type { RequestPolicy, RequestSubmission } from '../files/request-model'
-import type { Checklist, Confirmation, Evidence, TransferEvidence } from './model'
+import type { Event } from '../transfers/model'
+import { verifiedReceipt } from '../transfers/public'
+import type { Checklist, Confirmation, Evidence } from './model'
 
 export async function active(env:Bindings,email:string) { return !!await env.DB.prepare("SELECT 1 FROM oa_operators WHERE email=? AND status='active'").bind(email).first() }
 export async function collectionContext(env:Bindings,s:Session,row:Row<Checklist>,write=false) {
@@ -30,7 +31,8 @@ export async function recipientAccess(env:Bindings,email:string,key:string) {
  } catch(e) {if(e instanceof ChestError&&[403,404].includes(e.status))return {access:false,permission:null,fences:[] as Row[]};throw e}
 }
 export async function inspect(env:Bindings,row:Row<Checklist>) {
- const confirmations=await where<Confirmation>(env,'collection-confirmation','$.collection',row.id),events=await list<TransferEvidence>(env,'transfer-event'),fences:Row[]=[row],evidence:Evidence[]=[]
+ const confirmations=await where<Confirmation>(env,'collection-confirmation','$.collection',row.id),fences:Row[]=[row],evidence:Evidence[]=[]
+ const guests=row.payload.guestRecipients??[],audience=new Set([...row.payload.recipients,...guests])
  for(const r of row.payload.requirements) {
   const request=await maybe<RequestPolicy>(env,'file-request',r.request),submissions=await where<RequestSubmission>(env,'request-submission','$.request',r.request)
   if(request)fences.push(request)
@@ -53,8 +55,23 @@ export async function inspect(env:Bindings,row:Row<Checklist>) {
    recipients.push({email,access:a.access,permission:a.permission,confirmed:a.access&&reasons.length===0&&confirmed})
   }
   if(recipients.some(r=>!r.access))reasons.push('An approved recipient no longer has download access; propose a new delivery for owner review')
-  const state=reasons.length?'mismatch':recipients.every(r=>r.confirmed)?'accepted':'awaiting_confirmation'
-  evidence.push({requirement:r,state,reasons,submission:matching?.id??null,approval:version?.review?.state==='approved'?{actor:version.review.actor??version.review.reviewer,at:version.review.at??''}:null,confirmations:confirmations.filter(c=>c.payload.requirement===r.id),transfer:events.filter(t=>t.payload.item===r.item&&t.payload.version===r.version&&row.payload.recipients.includes(t.payload.actor)),recipients,candidates})
+  const transfer=r.item?(await where<Event>(env,'transfer-event','$.item',r.item)).filter(t=>t.payload.version===r.version&&audience.has(t.payload.actor)):[]
+  for(const email of guests){
+   let deliveryReceipt:NonNullable<Evidence['recipients'][number]['deliveryReceipt']>='pending'
+   if(item&&version&&!reasons.length)for(const event of transfer){
+    const receipt=await verifiedReceipt(env,event,item.id,version.id,version.checksum,email)
+    if(!receipt)continue
+    if(receipt.active){
+     fences.push(...receipt.fences)
+     deliveryReceipt='confirmed'
+     break
+    }
+    deliveryReceipt='unavailable'
+   }
+   recipients.push({email,access:deliveryReceipt==='confirmed',permission:null,confirmed:deliveryReceipt==='confirmed',deliveryReceipt})
+  }
+  const state=reasons.length||recipients.some(r=>r.deliveryReceipt==='unavailable')?'mismatch':recipients.every(r=>r.confirmed)?'accepted':'awaiting_confirmation'
+  evidence.push({requirement:r,state,reasons,submission:matching?.id??null,approval:version?.review?.state==='approved'?{actor:version.review.actor??version.review.reviewer,at:version.review.at??''}:null,confirmations:confirmations.filter(c=>c.payload.requirement===r.id),transfer,recipients,candidates})
  }
  return {evidence,fences,confirmations,state:evidence.length&&evidence.every(e=>e.state==='accepted')?'accepted':'open'}
 }

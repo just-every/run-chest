@@ -2,15 +2,16 @@ import { meterOriginal } from '../administration/egress'
 import { assertContent } from '../content-security/scan'
 import { activity } from '../content-security/activity'
 import type { Bindings } from '../../auth.server'
-import { insist, now } from '../model'
+import { ChestError, insist, now, type Row } from '../model'
 import { commit, fresh, maybe, next, where } from '../files/repo'
-import { guestEmail, verifyPage } from '../files/guest-links'
+import { guestIdentity, verifyPage, type GuestSession } from '../files/guest-links'
 import { randomToken, tokenHash, unlocked } from '../files/capability'
-import { fileThrough, reachable, resolveLink, type Resolved } from '../files/public-links'
+import { fileThrough, reachable, resolveLink, resolveLinkRecord, type Resolved } from '../files/public-links'
 import { publicVersion } from '../files/link-snapshots'
-import { passwordPage, publicPage, refusedLink } from '../files/ui-public'
+import type { PublicLink } from '../files/model'
+import { passwordPage, publicPage } from '../files/ui-public'
 import { esc, stamp } from '../ui-shared'
-import { event, mergeRanges, record, type Package, type Ticket } from './model'
+import { event, mergeRanges, record, type Event, type Package, type Ticket } from './model'
 const prefix='chest_delivery_'
 async function ticket(env:Bindings,request:Request,pkg:string,actor:string) {
  const token=(request.headers.get('cookie')??'').split(/;\s*/).find(c=>c.startsWith('chest_delivery='))?.slice(15)??''
@@ -38,17 +39,43 @@ async function start(env:Bindings,request:Request,r:Resolved,pkg:any,base:string
  await commit(env,null,[{row},{row:next(pkg,{...p,started:p.started+1}),previous:pkg},{row:event(pkg.id,actor,'started',{session:row.id})}],{by:actor,fences:r.fences})
  return new Response(null,{status:303,headers:{location:base,'cache-control':'no-store','set-cookie':`chest_delivery=${token}; Path=${base}; HttpOnly; Secure; SameSite=Lax; Max-Age=604800`}})
 }
-async function received(env:Bindings,request:Request,r:Resolved,pkg:any,base:string,actor:string) {
+async function received(env:Bindings,request:Request,r:Resolved,pkg:Row<Package>,base:string,actor:string,guest?:Row<GuestSession>) {
  insist(pkg.payload.receipt,'receipt_not_requested',403)
  const session=await ticket(env,request,pkg.id,actor);insist(session,'download_session_required',403)
  insist((await request.formData()).get('received')==='yes','explicit_confirmation_required')
  if(!session.payload.confirmed){
-  const files=await reachable(env,r),events=[]
-  for(const {row} of files){const v=publicVersion(row,r.link.payload);if(v){const live=await fileThrough(env,r,row.id);insist(live,'file_unavailable',410);events.push({row:event(pkg.id,actor,'confirmed',{session:session.id,item:row.id,version:v.id})})}}
+  const files=await reachable(env,r),events=[],fences=new Map<string,Row>()
+  for(const {row} of files){
+   const live=await fileThrough(env,r,row.id),v=live&&publicVersion(live.row,r.link.payload)
+   insist(live&&v,'file_unavailable',410)
+   for(const fence of live.fences)fences.set(`${fence.id}:${fence.revision}`,fence)
+   events.push({row:event(pkg.id,actor,'confirmed',{session:session.id,item:row.id,version:v.id})})
+  }
   insist(events.length,'package_empty',410)
-  await commit(env,null,[{row:next(session,{...session.payload,confirmed:now()}),previous:session},...events],{by:actor,fences:r.fences})
+  await commit(env,null,[{row:next(session,{...session.payload,confirmed:now()}),previous:session},...events],{by:actor,fences:[pkg,...fences.values(),...(guest?[guest]:[])]})
  }
  return new Response(null,{status:303,headers:{location:base}})
+}
+// A confirmed ticket is a historical statement by the email verified at the delivery door.
+// Recheck the package's live download authority without requiring the guest's browser session.
+export async function verifiedReceipt(env:Bindings,receipt:Row<Event>,item:string,version:string,checksum:string,email:string) {
+ const e=receipt.payload
+ if(e.kind!=='confirmed'||!e.session||e.item!==item||e.version!==version||e.actor!==email)return null
+ const [pkg,session]=await Promise.all([maybe<Package>(env,'transfer-package',e.transfer),maybe<Ticket>(env,'transfer-session',e.session)])
+ if(!pkg?.payload.receipt||!session?.payload.confirmed||session.payload.transfer!==pkg.id||session.payload.actor!==email)return null
+ const link=await maybe<PublicLink>(env,'public-link',pkg.payload.link)
+ if(!link||link.payload.item!==pkg.payload.item||link.payload.audience!=='guests'||!link.payload.guests?.includes(email)||link.payload.versionMode!=='pinned')return null
+ const l=link.payload,pinned=l.snapshot?l.snapshot.find(f=>f.item===item)?.version:l.item===item?l.version:null
+ if(pinned!==version)return null
+ try {
+  const resolved=await resolveLinkRecord(env,link)
+  if('refused' in resolved)return {active:false,fences:[]}
+  const file=await fileThrough(env,resolved,item),v=file&&publicVersion(file.row,l)
+  return {active:v?.id===version&&v.checksum===checksum,fences:[receipt,pkg,session,...(file?.fences??resolved.fences)]}
+ } catch(error) {
+  if(error instanceof ChestError&&error.status===404)return {active:false,fences:[]}
+  throw error
+ }
 }
 // Record only fully consumed response intervals; a cancelled response never claims bytes completed.
 async function completed(env:Bindings,r:Resolved,pkg:string,sessionId:string,actor:string,item:string,version:string,size:number,range:[number,number]) {
@@ -77,12 +104,14 @@ export async function transferPublic(env:Bindings,request:Request,secret:string,
  if(sub==='verify'||sub==='confirm'||sub==='pin'||!sub&&request.method==='POST')return null
  const resolved=await resolveLink(env,secret);if('refused' in resolved)return null
  const [pkg]=await where<Package>(env,'transfer-package','$.link',resolved.link.id);if(!pkg)return null
- const actor=await guestEmail(env,request,resolved),base=`/l/${secret}`
+ const audience=resolved.link.payload.audience??'public'
+ const identity=audience==='public'?null:await guestIdentity(env,request,resolved)
+ const actor=audience==='public'?'anyone with the link':identity?.email,base=`/l/${secret}`
  if(!actor)return verifyPage(base)
  if(resolved.link.payload.password&&!await unlocked(env,request,resolved.link.id,resolved.link.payload.password.hash))return passwordPage(base)
  if(!sub&&(request.method==='GET'||request.method==='HEAD'))return open(env,request,resolved,pkg,base,actor)
  if(sub==='start'&&request.method==='POST')return start(env,request,resolved,pkg,base,actor)
- if(sub==='received'&&request.method==='POST')return received(env,request,resolved,pkg,base,actor)
+ if(sub==='received'&&request.method==='POST')return received(env,request,resolved,pkg,base,actor,identity?.session)
  if(sub==='f'&&key&&request.method==='GET')return bytes(env,request,resolved,pkg,actor,key)
  return null
 }
