@@ -39,3 +39,23 @@ Press **Remove** on the grant. The change reaches every door at once:
 the library list, counts, search, the record, previews and downloads. To stop
 someone entirely, use **Deactivate and revoke sessions** in **People & settings**;
 their sessions end immediately.
+
+## Check a teammate's access
+
+In **People & settings → People and sign-in**, invite the teammate by their
+actual email. Leave their installation role as ordinary staff. Give them a
+**reader** grant on one Library collection. Team-space roles under **Files**
+are separate from Library grants.
+
+For a local check, stop the owner run and use `rer dev --as their@email` with
+the same invited address. Use the private `RER_OPEN` link in a separate
+browser profile. The `member` shortcut creates a development persona, so it
+does not check the invited person's grants. When finished, stop that run and
+use `rer dev` to return to the owner.
+
+Search for a record in the granted collection and open and download its
+original. Search for a control record in a second collection with no grant.
+It should be absent, and its direct record URL should return 404. Check that
+filing, replacement and approval controls are absent on the readable record.
+After a restore, repeat this check with fresh sign-in and the same email to
+exercise the restored grants.

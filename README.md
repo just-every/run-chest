@@ -107,6 +107,11 @@ open the restored installation. Keep archives under `exports/`, outside served
 assets; export refuses public directories and builds refuse archived public data.
 Protect host storage and keep a separate backup copy under owner custody.
 
+If you are adapting Chest for a business, keep the business changes in your
+own commits and rehearse upgrades on a restored copy. See
+[Upgrade an adapted Chest](docs/upgrading.md) and
+[Check a teammate's access](docs/access.md#check-a-teammates-access).
+
 `rer reset --yes` removes local data and settings; review its inventory and export
 first if data should survive. Setup reruns preserve saved identity, private
 settings and data. See [RUN-LOCALLY.md](RUN-LOCALLY.md) for command flags and

@@ -241,7 +241,7 @@
       "executable": false
     },
     "docs/access.md": {
-      "sha256": "3f9e4c84125f3becfc138cbfaf7615555ce8b6d81dd7d4e20617ef45e557915e",
+      "sha256": "0c6c3dac9f2494388868574d8a96d6a80ef97d1c73829a706dff92c77f0a707a",
       "executable": false
     },
     "docs/administration.md": {
@@ -393,7 +393,7 @@
       "executable": false
     },
     "docs/site.json": {
-      "sha256": "030f67afa5d0240ca3ef51f5eddacad1f6df18f3bc795933ece54bf694f7452a",
+      "sha256": "0b133e0cac87c9c0633999fbca96f5c30904c52c3b9c2934da6af7de8dbeed8d",
       "executable": false
     },
     "docs/sync-repair.md": {
@@ -965,7 +965,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "670d0b1346ac9ddb435c823810f4a35ee1058ff87e147d606c00f9879e7e70c7",
+      "sha256": "73f7aca918dc5b0afceede2f954ec639c7b9eafb11e5413dfb3edab53028d2d6",
       "executable": false
     },
     "release-history/0.2.0.json": {

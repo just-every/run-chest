@@ -35,6 +35,7 @@
       "pages": [
         { "slug": "move-in", "title": "Move in from Google Drive, Dropbox or Box", "file": "move-in.md", "summary": "Download your files from Google Drive, Dropbox or Box, or choose a folder, and bring them into Chest with their folders." },
         { "slug": "backup-and-restore", "title": "Backup and restore", "file": "backup-and-restore.md", "summary": "Export everything to one file and restore it into a fresh Chest." },
+        { "slug": "upgrading", "title": "Upgrade an adapted Chest", "file": "upgrading.md", "summary": "Merge a release into your own edition, then rehearse it with restored data." },
         { "slug": "content-security", "title": "Content security", "file": "content-security.md", "summary": "Quarantine, classification, separately deployed scanning and scoped mass-activity alerts." },
         { "slug": "server", "title": "Run Chest on your Linux server", "file": "server.md", "summary": "Serve staff over HTTPS with your mail and storage, then move the installation to your Cloudflare account." },
         { "slug": "hosting", "title": "Put Chest online", "file": "hosting.md", "summary": "Run Chest yourself, get help setting it up, or deploy it to your own Cloudflare account." }
