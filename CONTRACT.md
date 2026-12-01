@@ -2232,6 +2232,8 @@ Proof Chest cannot produce in its own repository. Each row is visible on the /co
 
 The owner-approved page-s1 homepage (the hero, then one supplier's folder from the move-in on Sat, Sep 26 to the renewal, then the closing; `src/site/landing/`) maps every capability claim to the clauses that promise it. The page's one limit ("Not in Chest yet.") states what the contract leaves out and is not a claim.
 
+The table preserves the original claim text as the contract baseline. The current Move in section shows an example local Dropbox history bundle. MIGRATE-003 records the delivered scope and remaining gaps.
+
 | # | Section | Claim | Clauses |
 | --- | --- | --- | --- |
 | 1 | Hero | "Chest stores … your team's files" | SPACE-001, CHEST-03 |
