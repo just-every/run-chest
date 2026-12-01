@@ -49,7 +49,7 @@ export function client({ origin, token, allowHttp = false, fetch: fetchImpl = gl
     upload: (item, base, body) => json(`/items/${encodeURIComponent(item)}/content`, {
       method: 'PUT', headers: { 'if-match': base, 'content-type': 'application/octet-stream' }, body,
     }),
-    enrolBackup: (source, name) => json('/backups', send('POST', { source, name })),
+    enrolBackup: (source, name, folder) => json('/backups', send('POST', { source, name, folder })),
     completeBackup: (folder, cursor) => json(`/backups/${encodeURIComponent(folder)}/complete`, send('POST', { cursor })),
     createBackupItem: (backup, parent, name, type, body) => json('/items' + query({ backup, parent, name, type }), {
       method: 'POST', headers: { 'content-type': 'application/octet-stream' }, body,

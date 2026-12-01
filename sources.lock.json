@@ -1889,11 +1889,11 @@
       "executable": false
     },
     "scripts/sync-companion/api.mjs": {
-      "sha256": "f816555fc0683b6a6d4096696f58329bd628f10b999ffda9b47dcf7cd5be885a",
+      "sha256": "59021825a5dd001245771ff357920bd137f9d0770643303174d786fb2792b0e7",
       "executable": false
     },
     "scripts/sync-companion/backup.mjs": {
-      "sha256": "60582a81671582a83b0326d98bdd437c60bc3089ebdc3a5fa0a6217214ee08e4",
+      "sha256": "be561176e975ec0261a06aa65521846f084a184801fb60daa232f91eccd82e33",
       "executable": false
     },
     "scripts/sync-companion/cli.mjs": {
@@ -2637,7 +2637,7 @@
       "executable": false
     },
     "src/chest/files/sync.ts": {
-      "sha256": "fb033d0dd26afaffa97317f0a6a5e14a5f810cd387ee217cb064541a56f07e4f",
+      "sha256": "4af80fcdcacaa1691ed90a61bba1e5493a95135ef27b3b04dfd902e5e09677d6",
       "executable": false
     },
     "src/chest/files/trash.ts": {
@@ -6233,7 +6233,7 @@
       "executable": false
     },
     "tests/chest/folder-backup.mjs": {
-      "sha256": "436ceca8b8153b894dc2c6bc86f30baff1047a1f21ee438a842cac326b433411",
+      "sha256": "4fa702277d3bfc9aad8c57d8d3455264c2532c4b5a776ede3326daa23aeba6ee",
       "executable": false
     },
     "tests/chest/governance.mjs": {

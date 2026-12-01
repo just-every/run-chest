@@ -102,7 +102,7 @@ export async function backUp(options) {
     validatePaths(local);
     if (local.some(entry => entry.size > 8_000_000)) throw new SyncError('backup_file_too_large');
     if (!state.folder) await save();
-    const backup = await api.enrolBackup(state.source, name);
+    const backup = await api.enrolBackup(state.source, name, state.folder);
     if (!backupId.test(backup?.id) || state.folder && state.folder !== backup.id) throw new SyncError('backup_state_scope_mismatch');
     const folder = state.folder = backup.id;
     await save();

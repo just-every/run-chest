@@ -59,7 +59,7 @@ export async function folderBackupFlow() {
    }
    return response;
   };
-  const backup = () => runCompanion({ origin: h.origin, token: source.token, root, backup: true, fetch });
+  const backup = (token = source.token) => runCompanion({ origin: h.origin, token, root, backup: true, fetch });
   const restore = (token, folder, root = destination, transform = response => response) => runCompanion({
    origin: h.origin, token, root, restore: folder,
    fetch: async (url, init) => transform(await workerFetch(url, init), new URL(url).pathname),
@@ -80,6 +80,10 @@ export async function folderBackupFlow() {
   assert.ok(!(await devicesPage(owner)).includes(folder), 'another account cannot see the backup or its status');
   assert.equal((await h.raw(`/app/items/${folder}`, member)).status, 200);
   await assert.rejects(restore(other.token, folder), { code: 'not_found', status: 404 });
+  await assert.rejects(backup(target.token), { code: 'backup_state_scope_mismatch', status: 409 });
+  assert.ok(!(await h.api(`/spaces/${personal}`, member)).children.some(item => item.name === 'Replacement laptop'));
+  await assert.rejects(backup(other.token), { code: 'backup_state_scope_mismatch', status: 409 });
+  assert.ok(!(await devicesPage(owner)).includes('No successful backup yet'));
   const foreignWrite = await h.fetch(`/api/chest/sync/items?backup=${encodeURIComponent(folder)}&parent=${encodeURIComponent(folder)}&name=intruder.txt`, {
    method: 'POST', headers: { authorization: `Bearer ${target.token}` }, body: 'second device must only restore',
   });

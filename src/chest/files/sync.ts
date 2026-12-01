@@ -39,27 +39,30 @@ const unusedBackupName = (space: string, parent: string | null, value: string) =
  params: [space, parent, value],
 }]
 
-export async function enrolBackup(env: Bindings, s: Session, input: { source?: string; name?: string }) {
+export async function enrolBackup(env: Bindings, s: Session, input: { source?: string; name?: string; folder?: string }) {
  const value = name(input?.name), source = input?.source
  insist(typeof source === 'string' && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(source), 'invalid_backup_source')
- const device = await get<Device>(env, 'device', deviceId(s)), w = await who(env, s)
- const key = `backup:${device.id}:${source}`, parent = deviceFolder(device.id)
+ const device = deviceId(s), key = `backup:${device}:${source}`, parent = deviceFolder(device)
+ insist(input.folder === undefined || input.folder === key, 'backup_state_scope_mismatch', 409)
  const existing = await maybe<Item>(env, 'item', key)
+ const w = await who(env, s)
  if (existing) {
   await backupScope(env, s, w, key, key, true)
   return backupView(existing)
  }
+ insist(input.folder === undefined, 'backup_folder_missing', 404)
  const space = (await personal(env, s)).id
  let container = await maybe<Item>(env, 'item', parent)
  if (!container) {
-  const label = name(device.payload.name.replace(/[\x00-\x1f\x7f/\\]/g, ' ').trim().replace(/^\.{1,2}$/, '') || 'Computer')
+  const enrolled = await get<Device>(env, 'device', device)
+  const label = name(enrolled.payload.name.replace(/[\x00-\x1f\x7f/\\]/g, ' ').trim().replace(/^\.{1,2}$/, '') || 'Computer')
   const taken = (await siblings(env, space, null)).some(row => row.payload.name.toLowerCase() === label.toLowerCase())
-  const title = taken ? `${label} (${device.id.slice(0, 8)})` : label
+  const title = taken ? `${label} (${device.slice(0, 8)})` : label
   container = await createItem(env, s, w, { space, name: title, type: 'folder' }, 'sync client', undefined, { key: parent, preconditions: unusedBackupName(space, null, title) })
  }
  insist(container.payload.space === space && !container.payload.parent, 'backup_device_folder_moved', 409)
  const row = await createItem(env, s, w, { parent, name: value, type: 'folder' }, 'sync client', undefined, {
-  key, backup: { backup: { device: device.id, lastSuccess: null } },
+  key, backup: { backup: { device, lastSuccess: null } },
   fences: [container], preconditions: unusedBackupName(space, parent, value),
  })
  return backupView(row)
