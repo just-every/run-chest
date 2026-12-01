@@ -5,6 +5,7 @@ import { insist } from '../model'
 
 export type ReviewRecord = { key:string; author:string; value:string; kind:'comment'|'ins'|'del'; part:string; id:string }
 const mainNs = /(?:wordprocessingml|spreadsheetml|presentationml)/
+const writerNs = /^(?:http:\/\/schemas\.openxmlformats\.org\/wordprocessingml\/2006\/main|http:\/\/purl\.oclc\.org\/ooxml\/wordprocessingml\/main)$/
 const tracked = new Set(['ins','del','moveFrom','moveTo','rPrChange','pPrChange','tblPrChange','trPrChange','tcPrChange','sectPrChange','numberingChange'])
 export function packageParts(bytes:Uint8Array) {
  new OfficeArchive(bytes)
@@ -47,10 +48,12 @@ export function reviewRecords(bytes:Uint8Array):ReviewRecord[]{
 }
 
 // Writer exports rich comment links as either relationships or HYPERLINK fields.
+const writerElements = (node: Node, name: string) => descendants(node, name).filter(element => writerNs.test(element.namespaceURI ?? ''))
 function writerFieldLinks(comment: Element) {
  const links: string[] = []
  let field: { instruction: string; label: string; result: boolean } | undefined
- for (const run of descendants(comment, 'r')) for (const node of elements(run)) {
+ for (const run of writerElements(comment, 'r')) for (const node of elements(run)) {
+  if (!writerNs.test(node.namespaceURI ?? '')) continue
   if (node.localName === 'fldChar') {
    const type = attr(node, 'fldCharType')
    if (type === 'begin') field = { instruction: '', label: '', result: false }
@@ -76,11 +79,11 @@ export function newWriterMentions(source: Uint8Array, content: Uint8Array, profi
   if (attr(rel, 'Type').endsWith('/hyperlink') && attr(rel, 'TargetMode') === 'External') links.set(attr(rel, 'Id'), attr(rel, 'Target'))
  }
  const original = packageParts(source)['word/comments.xml']
- const previous = new Set(original ? descendants(parseXml(original), 'comment').map(node => attr(node, 'id')) : [])
+ const previous = new Set(original ? writerElements(parseXml(original), 'comment').map(node => attr(node, 'id')) : [])
  const entries = []
- for (const node of descendants(parseXml(comments), 'comment')) {
+ for (const node of writerElements(parseXml(comments), 'comment')) {
   if (previous.has(attr(node, 'id'))) continue
-  const targets = [...writerFieldLinks(node), ...descendants(node, 'hyperlink').filter(link => link.textContent?.startsWith('@')).map(link => links.get(attr(link, 'id')))]
+  const targets = [...writerFieldLinks(node), ...writerElements(node, 'hyperlink').filter(link => link.textContent?.startsWith('@')).map(link => links.get(attr(link, 'id')))]
   const emails = [...new Set(targets.flatMap(target => {
    if (!target?.startsWith(profile)) return []
    let email: string
@@ -88,7 +91,7 @@ export function newWriterMentions(source: Uint8Array, content: Uint8Array, profi
    return email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? [email.toLowerCase()] : []
   }))]
   if (!emails.length) continue
-  const message = descendants(node, 'p').map(p => descendants(p, 't').map(t => t.textContent).join('')).join('\n').replaceAll('\u00a0', ' ').trim()
+  const message = writerElements(node, 'p').map(p => writerElements(p, 't').map(t => t.textContent).join('')).join('\n').replaceAll('\u00a0', ' ').trim()
   insist(emails.length <= 20 && entries.length < 20 && message.length <= 4000, 'invalid_mentions')
   if (message) entries.push({ message, emails })
  }
