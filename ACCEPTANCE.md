@@ -10,8 +10,8 @@ The primary journey: create a team space, move originals and rights in, install 
 | --- | ---: | ---: | ---: | ---: |
 | Core | 40 | 50 | 33 | 123 |
 | Agent surface | 0 | 2 | 24 | 26 |
-| Later | 1 | 4 | 16 | 21 |
-| Full target | 41 | 56 | 73 | 170 |
+| Later | 1 | 5 | 15 | 21 |
+| Full target | 41 | 57 | 72 | 170 |
 
 Judged from the code and tests at commit `9e923814f40e83242ce8b8e8c6cc73fcae7a8ab7` (21 October 2026). Field proof register: 25 rows; 0 passed, 0 failed, 25 not run.
 
@@ -2368,7 +2368,7 @@ Later · target · **missing** · From SEARCH-001
 
 #### EDIT-010 — Chest commands inside the editor
 
-Later · target · **missing** · From EDIT-001
+Later · target · **partial** · From EDIT-001
 
 **Requirement.** Inside the editor's comment box, as with Google Docs' "Assign to", the author assigns a comment by mentioning one person and choosing **Assign**. An **Insert Chest link** command in the toolbar and Insert menu, with a shortcut, searches files the author can open and inserts a stable Chest link with the item's name. A link opens under the reader's access, and a reader without access sees Request access. When readers of the document cannot open the linked item, the author is told who and offered a one-step grant where they may share, or the refusal with the rule named. A pasted Chest URL behaves the same.
 
@@ -2377,8 +2377,8 @@ Later · target · **missing** · From EDIT-001
 2. Insert Chest link finds a contract in a restricted folder the author can open, and finds nothing the author cannot open.
 3. The author is told that colleague B cannot open the link and offered a viewer grant; declined, B following the link sees Request access.
 
-**Evidence.** None.
-**Gap.** No in-editor Chest commands exist.
+**Evidence.** `tests/chest/browser-collabora-links.mjs` (live CODE at 1440 and 390, invoked by `tests/chest/collabora-live.mjs --chest-links`)
+**Gap.** Staff editing DOCX can search files they can open, insert stable named Chest links, and offer current staff readers a viewer grant under sharing policy. The command uses Collabora's Insert tab Smart Picker, with a named button and shortcut on the Chest host page. A named command and shortcut inside the frame, other formats, assigning from the editor comment box, checking pasted Chest URLs, guest authoring and checking guest audiences remain.
 
 #### EDIT-011 — Download as another format
 

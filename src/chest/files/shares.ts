@@ -34,10 +34,13 @@ async function expiryOps(env: Bindings, item: string, principal: string, grant?:
  const payload: Expiry = { item, principal, expires: grant.expires, by: grant.by }
  return [old ? { row: next(old, payload), previous: old } : { row: fresh('expiry', payload, expiryKey(item, principal)) }]
 }
+export async function namedSharePolicy(env: Bindings, w: Who, ctx: Ctx, emails: string[], input: any) {
+ const memberFences = await memberRecipients(env, ctx, emails), policy = await sharePolicy(env, w, ctx, emails, input)
+ return { ...policy, fences: [...memberFences, ...policy.fences] }
+}
 async function grantPolicy(env: Bindings, s: Session, w: Who, ctx: Ctx, principal: string, emails: string[], input: any) {
  insist(principal !== s.operator.email, 'cannot_share_with_self')
- const members = await memberRecipients(env, ctx, emails), policy = await sharePolicy(env, w, ctx, emails, input)
- return { fences: [...members, ...policy.fences], audit: policy.audit }
+ return namedSharePolicy(env, w, ctx, emails, input)
 }
 // Move-in records the exact source deadline, while enforcing the same policy and expiry duties as a new grant.
 export async function prepareImportedGrant(env: Bindings, s: Session, w: Who, ctx: Ctx, principal: string, r: Grant['role'], expires: string | null) {
@@ -53,15 +56,17 @@ export async function prepareImportedGrant(env: Bindings, s: Session, w: Who, ct
  const grant: Grant = { principal, role: r, at: now(), by: s.operator.email, ...(expires ? { expires } : {}) }
  return { grant, ops: await expiryOps(env, object, principal, grant), fences: [...policy.fences, ...(maximum ? [maximum] : [])], audit: { action: 'share.grant', object, detail: { ...policy.audit, principal, role: r, expires } } }
 }
-export async function share(env: Bindings, s: Session, w: Who, key: string, input: any) {
- const ctx = await context(env, w, key), item = ctx.chain.at(-1)!; demand(ctx, 'share')
+export async function share(env: Bindings, s: Session, w: Who, key: string, input: any, checked?: { target: Ctx; fences: Row[]; preconditions: { sql: string; params: unknown[] }[] }) {
+ const ctx = checked?.target ?? await context(env, w, key)
+ const item = (checked ? ctx.fences.find(r => r.id === key) : ctx.chain.at(-1))! as Row<Item>
+ demand(ctx, 'share')
  const r = role(input.role, shareRoles); insist(rank[r] <= rank[ctx.state.role!], 'role_above_own', 403)
  const { principal, emails } = await recipients(env, input.principal)
  const policy = await grantPolicy(env, s, w, ctx, principal, emails, input)
  const message = optional(input.message, 'message'), expires = await expiry(env, input.expires, input.zone)
  const grant: Grant = { principal, role: r, by: s.operator.email, at: now(), ...(expires ? { expires } : {}), ...(message ? { message } : {}) }
  const notices = emails.filter(e => e !== s.operator.email).map(e => notice(e, 'share', key, s.operator.email, `${personLine(s.operator.displayName, s.operator.email)} shared "${item.payload.name}" with you as ${r}.${message ? `\n\n${message}` : ''}${expires ? `\n\nAccess expires ${expires.slice(0, 10)}.` : ''}`))
- await commit(env, s, [{ row: next(item, { ...item.payload, grants: [...item.payload.grants.filter(g => g.principal !== principal), grant] }), previous: item }, ...await expiryOps(env, key, principal, grant), ...notices.map(row => ({ row }))], { fences: [...ctx.fences,...policy.fences], changes: [{ item: key, space: ctx.space.id, kind: 'access' }], audits: [{ action: 'share.grant', object: key, detail: { ...policy.audit, principal, role: r, expires: expires ?? null } }] })
+ await commit(env, s, [{ row: next(item, { ...item.payload, grants: [...item.payload.grants.filter(g => g.principal !== principal), grant] }), previous: item }, ...await expiryOps(env, key, principal, grant), ...notices.map(row => ({ row }))], { fences: [...ctx.fences,...policy.fences,...(checked?.fences ?? [])], preconditions: checked?.preconditions, changes: [{ item: key, space: ctx.space.id, kind: 'access' }], audits: [{ action: 'share.grant', object: key, detail: { ...policy.audit, principal, role: r, expires: expires ?? null } }] })
  await deliver(env, s, notices)
  return get<Item>(env, 'item', key)
 }

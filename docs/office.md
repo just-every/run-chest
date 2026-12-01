@@ -38,6 +38,14 @@ For a reviewed file, choose **Create link › Audience › Anyone with the link*
 
 `tests/chest/wopi-flow.mjs` covers the authenticated state door, stale-write refusal and host protocol. Its `liveCollaboraRestoreFlow` runs against an explicitly provisioned engine with trusted local TLS and proves DOCX and XLSX remote restores at 1440 and 390 through the engine's original-read audit and exact downloaded bytes. This configured integration does not establish the other EDIT-001 requirements.
 
+## Insert Chest links in Word documents
+
+While editing a Word document in Collabora Online, choose **Insert Chest link** above the editor or **Smart Picker** on Collabora’s **Insert** tab. **Alt+Shift+K** also opens the picker when focus is on the Chest host page. Search by file name or contents and select a result to insert its name as a link.
+
+Chest checks which active staff can open the document and shows who needs access to the linked file. Choose **Grant viewer access** for a colleague when sharing policy allows it. If policy requires a warning for a recipient outside the organization domains, choose **Confirm external viewer grant**. You can also choose **Insert without sharing**. The link opens the file under the reader’s current access. A reader who needs permission sees **Request access**.
+
+In a fresh test checkout with a built Worker, Docker and Playwright Chromium, run `CHEST_TEST_CHECKOUT=1 node tests/chest/collabora-live.mjs --chest-links` for the 1440- and 390-pixel browser journey against pinned Collabora CODE.
+
 ## Tracked suggestions in the built-in DOCX editor
 
 Commenters open **Suggest changes** on a DOCX file. Their text becomes attributed

@@ -4,6 +4,8 @@ for (const host of document.querySelectorAll('[data-collabora]')) {
  const origin = host.dataset.origin, token = form.elements.access_token.value;
  let loaded = false, started = false, stopped = false, checking = false, pending = false, offline = false, notified = host.dataset.restore;
  const send = (MessageId, Values = {}) => frame.contentWindow.postMessage(JSON.stringify({MessageId, SendTime: Date.now(), Values}), origin);
+ const links = host.querySelector('[data-chest-links]');
+ const linkPicker = links && chestLinkPicker(links, token, send, () => loaded && !stopped && !pending);
  for (const button of host.querySelectorAll('[data-review-decision]')) button.addEventListener('click', () => {
   if (!loaded || stopped || pending) return;
   send('Send_UNO_Command', {Command: '.uno:NextTrackedChange'});
@@ -26,6 +28,7 @@ for (const host of document.querySelectorAll('[data-collabora]')) {
    if (message.Values?.Status === 'Frame_Ready') send('Host_PostmessageReady');
    if (message.Values?.Status === 'Document_Loaded') {
     loaded = true; pending = false;
+    linkPicker?.ready();
     for (const button of host.querySelectorAll('[data-review-decision]')) button.disabled = false;
     status.textContent = 'Editor connected. Restores are checked automatically.';
     check();
@@ -36,6 +39,7 @@ for (const host of document.querySelectorAll('[data-collabora]')) {
    else if (message.Values?.success === true) status.textContent = 'Collabora saved the document.';
    else status.textContent = 'Collabora did not confirm the save. Keep your work and check your current access.';
   }
+  if (message?.MessageId === 'UI_PickLink') linkPicker?.open();
   if (message?.MessageId === 'App_VersionRestore' && message.Values?.Status === 'Pre_Restore_Ack' && pending) {
    // Collabora acknowledges only after its save and close; it reloads the current WOPI original itself.
    loaded = false; pending = false;
@@ -75,4 +79,164 @@ for (const host of document.querySelectorAll('[data-collabora]')) {
  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
  window.addEventListener('pagehide', () => { stopped = true; clearInterval(timer); fetch(host.dataset.state, {method:'POST', headers:{authorization:'Bearer '+token}, keepalive:true, cache:'no-store'}).catch(()=>{}); });
  if (host.hasAttribute('data-auto-start')) form.requestSubmit();
+}
+
+function chestLinkPicker(panel, token, send, editable) {
+ const trigger = panel.querySelector('[data-chest-link-open]');
+ const dialog = panel.querySelector('dialog');
+ const form = panel.querySelector('form');
+ const query = form.querySelector('input');
+ const status = panel.querySelector('[data-chest-link-status]');
+ const results = panel.querySelector('[data-chest-link-results]');
+ const selection = panel.querySelector('[data-chest-link-selection]');
+ let activeRequest;
+
+ function open() {
+  if (!editable() || dialog.open) return;
+  dialog.showModal();
+ }
+ const button = (label, onClick, variant = 'btn-outline') => {
+  const element = document.createElement('button');
+  element.type = 'button';
+  element.className = 'btn ' + variant;
+  element.textContent = label;
+  element.addEventListener('click', onClick);
+  return element;
+ };
+ const text = (tag, content) => {
+  const element = document.createElement(tag);
+  element.textContent = content;
+  return element;
+ };
+ async function fetchAction(input, signal) {
+  const response = await fetch(panel.dataset.endpoint, {
+   method: 'POST',
+   headers: {authorization: 'Bearer ' + token, 'content-type': 'application/json'},
+   body: JSON.stringify(input), signal,
+  });
+  const data = await response.json();
+  return response.ok ? {data} : {error: data.message || 'Chest could not finish that action. Check your access and try again.'};
+ }
+ async function inspect(input, signal) {
+  const result = await fetchAction(input, signal);
+  if (result.error) return result;
+  const readers = new Map();
+  let page = result.data;
+  for (;;) {
+   for (const reader of page.readers) readers.set(reader.email, reader);
+   if (page.nextOffset === null) return {data: {...result.data, readers: [...readers.values()]}};
+   const next = await fetchAction({...input, offset: page.nextOffset}, signal);
+   if (next.error) return next;
+   page = next.data;
+  }
+ }
+ async function request(input, message, receive, load = fetchAction) {
+  if (!editable() || activeRequest) return;
+  const controller = new AbortController();
+  activeRequest = controller;
+  status.textContent = message;
+  dialog.setAttribute('aria-busy', 'true');
+  try {
+   const {data, error} = await load(input, controller.signal);
+   if (controller.signal.aborted || !dialog.open) return;
+   if (error) {
+    status.textContent = error;
+    return;
+   }
+   if (!editable()) {
+    status.textContent = 'Wait for the editor to reconnect and try again.';
+    return;
+   }
+   status.textContent = '';
+   receive(data);
+  } catch {
+   if (!controller.signal.aborted) status.textContent = 'Chest could not be reached. Try again.';
+  } finally {
+   if (activeRequest === controller) {
+    activeRequest = undefined;
+    dialog.removeAttribute('aria-busy');
+   }
+  }
+ }
+
+ function choose(file) {
+  selection.hidden = true;
+  request({action: 'inspect', file: file.id}, 'Checking who can open the link…', ({name, readers}) => {
+   const heading = text('h3', name);
+   heading.tabIndex = -1;
+   selection.replaceChildren(heading);
+   const insert = button(readers.length ? 'Insert without sharing' : 'Insert link', () => {
+    request({action: 'insert', file: file.id}, 'Checking the file…', link => {
+     send('Send_UNO_Command', {Command: '.uno:SetHyperlink', Args: {
+      'Hyperlink.Text': {type: 'string', value: link.name},
+      'Hyperlink.URL': {type: 'string', value: link.url},
+     }});
+     dialog.close();
+    });
+   }, '');
+   let missing = readers.length;
+   if (missing) {
+    selection.append(text('p', 'These document readers need access to open this link.'));
+    const list = document.createElement('ul');
+    list.className = 'chest-link-list';
+    for (const reader of readers) {
+     const row = document.createElement('li');
+     row.append(text('p', reader.name ? `${reader.name} (${reader.email})` : reader.email));
+     if (reader.refusal) row.append(text('p', reader.refusal.message));
+     else {
+      if (reader.warning) row.append(text('p', reader.warning));
+      const label = reader.warning ? 'Confirm external viewer grant' : 'Grant viewer access';
+      const grant = button(label, () => {
+       request({action: 'grant', file: file.id, email: reader.email, confirmExternal: Boolean(reader.warning)}, 'Checking sharing policy…', () => {
+        grant.replaceWith(text('p', 'Viewer access granted.'));
+        status.textContent = `Viewer access granted to ${reader.name || reader.email}.`;
+        if (--missing === 0) insert.textContent = 'Insert link';
+       });
+      });
+      grant.setAttribute('aria-label', `${label} to ${reader.name || reader.email}`);
+      row.append(grant);
+     }
+     list.append(row);
+    }
+    selection.append(list);
+   }
+   selection.append(insert);
+   selection.hidden = false;
+   results.replaceChildren();
+   heading.focus();
+  }, inspect);
+ }
+ form.addEventListener('submit', event => {
+  event.preventDefault();
+  if (activeRequest) return;
+  selection.hidden = true;
+  results.replaceChildren();
+  request({action: 'search', q: query.value}, 'Searching…', ({files}) => {
+   status.textContent = files.length ? `${files.length} matching files.` : 'No matching files.';
+   for (const file of files) {
+    const row = document.createElement('li');
+    row.append(button(file.name, () => choose(file)), text('span', file.space));
+    results.append(row);
+   }
+  });
+ });
+ trigger.addEventListener('click', open);
+ panel.querySelector('[data-chest-link-close]').addEventListener('click', () => dialog.close());
+ dialog.addEventListener('close', () => {
+  activeRequest?.abort();
+  activeRequest = undefined;
+  dialog.removeAttribute('aria-busy');
+  form.reset();
+  status.textContent = '';
+  results.replaceChildren();
+  selection.replaceChildren();
+  selection.hidden = true;
+ });
+ document.addEventListener('keydown', event => {
+  if (event.altKey && event.shiftKey && event.code === 'KeyK' && editable()) {
+   event.preventDefault();
+   open();
+  }
+ });
+ return {open, ready() { panel.hidden = false; trigger.disabled = false; }};
 }
