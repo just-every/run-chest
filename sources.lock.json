@@ -345,7 +345,7 @@
       "executable": false
     },
     "docs/office.md": {
-      "sha256": "2c342d0e54d6ba7a23a26b486de90eb5b09e524cf8b99dd08ca93dc7fd68f854",
+      "sha256": "ed133e1fc615187cdd561cb528c331262496309a5565c823f5b08f685f9aa28b",
       "executable": false
     },
     "docs/open-source.md": {
@@ -2485,7 +2485,7 @@
       "executable": false
     },
     "src/chest/files/guest-mutations.ts": {
-      "sha256": "09802fdfb4cee68ac51103950820fd22ef49378e5dd67f7ba05b4dc7a6d9a815",
+      "sha256": "833b0d82a1a452881e304f9d56eeb36520c7f580b61030d8e80e601fa75f58aa",
       "executable": false
     },
     "src/chest/files/guest-policy.ts": {
@@ -2549,7 +2549,7 @@
       "executable": false
     },
     "src/chest/files/public.ts": {
-      "sha256": "6d85f9456325724e131d6e8c9300085fb8019bc6eb610c79835d9f40854df12e",
+      "sha256": "b7cddf70f2f311fff07d8c5407ec8e8827ab2a8f21dbb8060736e045e455a2da",
       "executable": false
     },
     "src/chest/files/repo.ts": {
@@ -2997,7 +2997,7 @@
       "executable": false
     },
     "src/chest/office/editor-access.ts": {
-      "sha256": "698ca7281aca2bec23d2dfbcdf62e4d5cdfa247d7f8e8aff36a23de519e14d5d",
+      "sha256": "f3b4699d22bb5506fcd9928f82c6af93803fa3abc186748d803080664a55cabf",
       "executable": false
     },
     "src/chest/office/images.ts": {
@@ -6521,7 +6521,7 @@
       "executable": false
     },
     "tests/chest/wopi-flow.mjs": {
-      "sha256": "1df9adf7ee1779819bc8d1af12d8fd0a0e702c2b6182a60e803644c99b2b396b",
+      "sha256": "a285d6af14e8abe1cfa0e890cf34dfb1bc0dd9d8694331dc3e5542d4fe422977",
       "executable": false
     },
     "THIRD-PARTY-LICENSES.md": {

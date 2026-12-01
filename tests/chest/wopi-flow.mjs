@@ -24,9 +24,23 @@ export async function wopiFlow({browserProof=false}={}){
   assert.deepEqual((await(await heartbeat(staff)).json()).editors,['writer@outside.test']);
   assert.deepEqual((await h.api(presencePath,owner)).people,[{email:'writer@outside.test',name:'writer@outside.test',mode:'editing'}]);
   assert.equal((await h.fetch(base+`/presence/${file.id}`,{headers:{cookie:guestCookie}})).status,401,'the guest roster requires the same password admission as the editor');
-  const otherFile=await h.api('/items',owner,{space,name:'Private agreement.docx',base64:Buffer.from(docx()).toString('base64')});
+  const folder=await h.api('/items',owner,{space,type:'folder',name:'Agreements'});
+  const otherFile=await h.api('/items',owner,{parent:folder.id,name:'Private agreement.docx',base64:Buffer.from(docx()).toString('base64')});
   await h.api(`/items/${otherFile.id}/presence`,owner,{mode:'editing'});
   assert.equal((await h.fetch(base+`/presence/${otherFile.id}`,{headers:{cookie}})).status,403,'a verified guest cannot read presence outside the grant');
+  const snapshot=await h.api(`/items/${folder.id}/links`,owner,{audience:'guests',guests:['reader@outside.test'],role:'viewer',versionMode:'pinned'});
+  const snapshotPath=new URL(snapshot.url).pathname;
+  const laterFile=await h.api('/items',owner,{parent:folder.id,name:'Later agreement.docx',base64:Buffer.from(docx()).toString('base64')});
+  await h.api(`/items/${laterFile.id}/presence`,owner,{mode:'editing'});
+  const snapshotChallenge=await post(snapshotPath+'/verify',{email:'reader@outside.test'});
+  const snapshotId=(await snapshotChallenge.text()).match(/name="challenge" value="([^"]+)"/)[1];
+  const snapshotPin=h.mails.at(-1).text.match(/PIN is (\d{6})/)[1];
+  const snapshotVerified=await post(snapshotPath+'/pin',{email:'reader@outside.test',challenge:snapshotId,pin:snapshotPin});
+  assert.equal(snapshotVerified.status,303);
+  const snapshotCookie=snapshotVerified.headers.getSetCookie()[0].split(';')[0];
+  assert.equal((await h.fetch(`${snapshotPath}/f/${otherFile.id}`,{headers:{cookie:snapshotCookie}})).status,200);
+  assert.equal((await h.fetch(`${snapshotPath}/presence/${laterFile.id}`,{headers:{cookie:snapshotCookie}})).status,403,'a pinned folder does not reveal who is editing later files');
+  assert.equal((await post(`${snapshotPath}/editor/${otherFile.id}`,{},snapshotCookie)).status,403,'a pinned guest cannot launch the live editor');
   assert.equal((await call(staff,'POST','contents',{},changed('Refused without a lock'))).status,401); // token is bound to the exact file, including its path
   assert.equal((await call(staff,'POST','/contents',{'X-WOPI-Lock':'synthetic-chest-1'},changed('No lock'))).status,409);
   const lock='synthetic-chest-1';assert.equal((await call(staff,'POST','',{'X-WOPI-Override':'LOCK','X-WOPI-Lock':lock})).status,200);

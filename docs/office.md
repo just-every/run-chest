@@ -8,7 +8,7 @@ The editor changes existing text runs and cell values. It does not redesign docu
 
 **Presence** shows other signed-in people viewing or editing the same file. Heartbeats expire after 45 seconds and recheck current sessions and access. Saving independent fields merges with the latest version when their structure is unchanged; overlapping or structurally stale edits are refused. The built-in editor uses explicit saves. With Collabora configured, staff and verified guests can type together in the engine; DOCX commenters record tracked changes and contributors decide them. The broader shared review thread and email loop remain under EDIT-001 and EDIT-003.
 
-In Collabora, the **Also editing** line above the document shows the other co-authors once the editor loads. The Chest file page and the verified guest file page show the same editors, alongside any people viewing in Chest. Names refresh every 12 seconds while the roster is in use. A revoked guest disappears at the next refresh. The editor shows a staff member's display name and a guest's verified email.
+In Collabora, the **Also editing** line above the document shows the other co-authors once the editor loads. The Chest file page and the verified guest file page for links that follow current versions show the same editors, alongside any people viewing in Chest. Names refresh every 12 seconds while the roster is in use. A revoked guest disappears at the next refresh. The editor shows a staff member's display name and a guest's verified email.
 
 On a fresh test checkout with the Worker built, Docker running and Playwright Chromium installed, run `CHEST_TEST_CHECKOUT=1 node tests/chest/collabora-live.mjs --presence-only` to exercise the workbook roster with the pinned Collabora image.
 

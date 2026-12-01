@@ -7,7 +7,7 @@ import { sessionPredicate, snapshot } from '../store'
 import { maybe } from '../files/repo'
 import { context, demand, who } from '../files/access'
 import { guestIdentityForSession, type GuestSession } from '../files/guest-links'
-import { guestAuthorityForIdentity } from '../files/guest-mutations'
+import { guestAuthorityForIdentity, guestLiveOffice } from '../files/guest-mutations'
 import { resolveLinkRecord } from '../files/public-links'
 import type { PublicLink } from '../files/model'
 
@@ -23,6 +23,7 @@ export async function editorAccess(env: Bindings, row: Row<EditorSession>, item:
  let s:Session
  if(row.payload.guest){
   const link=await maybe<PublicLink>(env,'public-link',row.payload.guest.link);insist(link,'guest_grant_revoked',403);const r=await resolveLinkRecord(env,link);insist(!('refused' in r),'guest_grant_revoked',403)
+  insist(guestLiveOffice(r.link.payload),'guest_live_office_unavailable',403)
   const guest=await maybe<GuestSession>(env,'guest-session',row.payload.guest.session),identity=await guestIdentityForSession(env,r,guest??undefined);insist(identity && identity.email === row.payload.email,'guest_pin_required',403)
   const admission=row.payload.guest.admission?await maybe(env,'member-link-session',row.payload.guest.admission):null
   s=(await guestAuthorityForIdentity(env,r,identity,admission)).s
