@@ -115,7 +115,7 @@ try {
   await adb('shell', 'getprop', 'sys.boot_completed').then(value => assert.equal(value.trim(), '1'));
   await adb('shell', 'wm', 'size', '540x960');
   await adb('shell', 'wm', 'density', '160');
-  await adb('shell', 'input', 'keyevent', '82');
+  await adb('shell', 'svc', 'power', 'stayon', 'true');
   await adb('install', '-r', 'android/app/build/outputs/apk/debug/app-debug.apk');
   await adb('install', '-r', 'android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk');
   await adb('shell', 'pm', 'clear', app);
@@ -128,6 +128,8 @@ try {
       '-d', 'file:///sdcard/Download/' + name);
   }
   await wifi('enable');
+  await adb('shell', 'input', 'keyevent', 'KEYCODE_WAKEUP');
+  await adb('shell', 'wm', 'dismiss-keyguard');
   const test = await adb('shell', 'am', 'instrument', '-w', '-e', 'origin', origin, '-e', 'enrollment', enrollment,
     '-e', 'class', 'com.runeditrun.chest.SelectPhotosTest', app + '.test/androidx.test.runner.AndroidJUnitRunner');
   assert.ok(test.includes('OK (1 test)'), test);

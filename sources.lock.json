@@ -209,11 +209,11 @@
       "executable": false
     },
     "android/app/build.gradle": {
-      "sha256": "5351e23c0b7398b82faf7f3c44678b84869dbe3b56484047b46329f0f3cf3d8f",
+      "sha256": "2dcbfc72b9f694b4ba9475ba1d8401b8e489b64c619b1ca07a69eff381cf61cd",
       "executable": false
     },
     "android/app/src/androidTest/java/com/runeditrun/chest/SelectPhotosTest.java": {
-      "sha256": "2c472e24b4966a87a3b9b8b345ca1ec0663207fd1bb0d412a948d73a7de598d5",
+      "sha256": "2b66c15e7d47a18991d9d7a2c866a1036f7c291ac074cb17015d37c74b3d8637",
       "executable": false
     },
     "android/app/src/debug/AndroidManifest.xml": {
@@ -229,7 +229,7 @@
       "executable": false
     },
     "android/app/src/main/java/com/runeditrun/chest/MainActivity.java": {
-      "sha256": "19d412b5623b80ecc309ce8d3e7d1ebfb014aa0deeb683d7b3b6f45c92cf1ff5",
+      "sha256": "4e49ba5d72d47ba0d210869e02ca0c658328a3f1073c0f764012290379e10da0",
       "executable": false
     },
     "android/app/src/main/java/com/runeditrun/chest/PhotoUpload.java": {
@@ -325,7 +325,7 @@
       "executable": false
     },
     "docs/android-photos.md": {
-      "sha256": "75159ced6757ec196dab8e5545949765864e1c9c84a745a423ba9ebffdefa390",
+      "sha256": "a90fb22ae3a5c9e288dd00a4bd9acf0ed554a7de0aaa00ed289e781a5856e99a",
       "executable": false
     },
     "docs/ask.md": {
@@ -2697,7 +2697,7 @@
       "executable": false
     },
     "src/chest/files/sync-api.ts": {
-      "sha256": "dca556b1c0824a77e6b7b43ee9adbea0684c5d2ece55aad024bc2706df06cac0",
+      "sha256": "9151cf81c531918d1ca32e85a27ff00db938d61e4083b0c38fd5a192c378519e",
       "executable": false
     },
     "src/chest/files/sync.ts": {
@@ -6053,7 +6053,7 @@
       "executable": false
     },
     "tests/chest/android-photo-queue.mjs": {
-      "sha256": "69f6d2882df4660cfa617d1f961322c6f6aecd3ec34299a171f0821fc8ac0f6e",
+      "sha256": "caa07f0630998719bf87d32cd6e09d30bfb6c053220e92e6f249242e309f163c",
       "executable": false
     },
     "tests/chest/annotation-flow.mjs": {
@@ -6381,7 +6381,7 @@
       "executable": false
     },
     "tests/chest/mobile-uploads-flow.mjs": {
-      "sha256": "1716a234175d5accb81b3e1c083f3b55e9efdfa31f1518ccca2b05e3466a4670",
+      "sha256": "36d757269199bbda201a8413220bdfcacc643e294ebe81f2be158c4b37deb30f",
       "executable": false
     },
     "tests/chest/new-files.mjs": {
@@ -6425,7 +6425,7 @@
       "executable": false
     },
     "tests/chest/organization-link-controls-flow.mjs": {
-      "sha256": "4a68f7e409cda8d5a488c3e2881d6c68ae12bec1988e8862491e203d07e9b4d1",
+      "sha256": "e6736d0a4419208547642e9381eae9ee4eeb337a6f009c30d1618522529e5a93",
       "executable": false
     },
     "tests/chest/owner-cloud-restore.mjs": {

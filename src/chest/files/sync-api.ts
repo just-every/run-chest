@@ -27,7 +27,18 @@ export async function syncRoute(env: Bindings, request: Request, path: string): 
   }
   if (key && !sub && method === 'GET') return status(env, w, key, s)
   if (key && sub === 'parts' && part && method === 'PUT') return receive(env, s, w, key, Number(part), request)
-  if (key && sub === 'complete' && !part && method === 'POST') return complete(env, s, w, key)
+  if (key && sub === 'complete' && !part && method === 'POST') {
+   try { return await complete(env, s, w, key) }
+   catch (error) {
+    // A concurrent attempt may have published the file before this attempt reached R2 or D1.
+    const receipt = await (async () => {
+     const current = await deviceSession(env, request)
+     return status(env, await who(env, current), key, current)
+    })().catch(() => null)
+    if (receipt?.state === 'complete') return receipt
+    throw error
+   }
+  }
   insist(false, 'not_found', 404)
  }
  if (method === 'POST' && path === '/sync/items') return create(env, s, url, request)

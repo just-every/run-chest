@@ -93,9 +93,15 @@ export async function mobileUploadsFlow() {
     assert.equal(resumed.received, started.partSize);
     assert.deepEqual(resumed.parts, [1]);
     await device(resource + '/parts/2', 'PUT', photo.subarray(started.partSize));
+    const finish = () => h.fetch('/api/chest/sync' + resource + '/complete', { method: 'POST', headers });
+    const attempts = await Promise.all([finish(), finish()]);
+    assert.ok(attempts.some(result => result.ok), 'a concurrent completion published the file');
     const receipt = await device(resource + '/complete', 'POST');
     assert.equal(receipt.received, photo.length);
-    assert.deepEqual((await device(resource + '/complete', 'POST')).result, receipt.result);
+    for (const result of attempts) {
+      if (result.ok) assert.deepEqual((await result.json()).result, receipt.result);
+      else assert.equal(result.status, 503, 'an unfinished racing response is retryable');
+    }
     assert.deepEqual((await begin()).result, receipt.result, 'a lost completion response cannot publish twice');
     const published = await list();
     assert.deepEqual(published.map(item => item.name), [name]);
@@ -104,13 +110,26 @@ export async function mobileUploadsFlow() {
     assert.equal(checksum(Buffer.from(await original.arrayBuffer())), payload.checksum);
     assert.equal((await h.api(`/items/${receipt.result.item}`, owner)).versions.length, 1);
 
+    const heldOriginal = photo.subarray(0, 32), heldName = 'held.jpg';
+    const held = await begin({ ...payload, queueId: randomUUID(), name: heldName, size: heldOriginal.length, checksum: checksum(heldOriginal) });
+    await h.api(`/spaces/${space}/quota`, owner, { storageLimitBytes: photo.length + 1 });
+    await device(`/uploads/${held.id}/parts/1`, 'PUT', heldOriginal);
+    const limit = await device(`/uploads/${held.id}/complete`, 'POST', undefined, 413);
+    assert.equal(limit.error, 'storage_limit_exceeded');
+    assert.equal(limit.scope, 'space');
+    assert.equal(limit.usedBytes, photo.length);
+    assert.equal(limit.limitBytes, photo.length + 1);
+    assert.match(limit.message, /Space storage limit/);
+    await h.api(`/spaces/${space}/quota`, owner, { storageLimitBytes: photo.length + 64 });
+    assert.equal((await device(`/uploads/${held.id}/complete`, 'POST')).state, 'complete');
+
     const paused = await begin({ ...payload, queueId: randomUUID(), name: 'revoked.jpg' });
     await device(`/uploads/${paused.id}/parts/1`, 'PUT', photo.subarray(0, paused.partSize));
     const enrolled = (await h.api('/devices', staff)).find(row => row.name === 'Android upload test');
     await h.api(`/devices/${enrolled.id}/revoke`, staff, {});
     await device(`/uploads/${paused.id}/parts/2`, 'PUT', photo.subarray(paused.partSize), 401);
     await device(`/uploads/${paused.id}/complete`, 'POST', undefined, 401);
-    assert.deepEqual((await list()).map(item => item.name), [name]);
+    assert.deepEqual((await list()).map(item => item.name).sort(), [name, heldName]);
     console.log('MOBILE-001 device enrollment, ACL, durable parts and exact-once publication passed');
   } finally {
     await h.close();

@@ -5,12 +5,15 @@ import android.content.ClipData;
 import android.content.Intent;
 import android.database.Cursor;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.OpenableColumns;
 import android.text.InputType;
 import android.view.ViewGroup;
+import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputMethodManager;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.EditText;
@@ -127,6 +130,8 @@ public final class MainActivity extends Activity {
         // The one-time credential stays out of saved view state and autofill.
         key.setSaveEnabled(false);
         key.setImportantForAutofill(EditText.IMPORTANT_FOR_AUTOFILL_NO);
+        if (Build.VERSION.SDK_INT >= 30) key.setImportantForContentCapture(EditText.IMPORTANT_FOR_CONTENT_CAPTURE_NO);
+        key.setImeOptions(EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
         page.addView(key);
         Button connect = button("Connect");
         page.addView(connect);
@@ -145,6 +150,7 @@ public final class MainActivity extends Activity {
                 return;
             }
             connect.setEnabled(false);
+            getSystemService(InputMethodManager.class).hideSoftInputFromWindow(key.getWindowToken(), 0);
             message.setText("Connecting…");
             network.execute(() -> {
                 try {

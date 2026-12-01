@@ -1,5 +1,3 @@
-# Upload photos from Android
-
 Build Chest for Android from a checkout of the same Chest source that your company runs. You need Java 17 or later and the Android SDK with platform 36, build tools 35.0.0 and platform-tools. With your phone connected to adb, install the local build.
 
 ```sh
@@ -11,6 +9,8 @@ cd android
 2. Open **Chest** on your phone. Enter the company’s Chest HTTPS address and the one-time key. Keep the key private. **Sync devices** lists the enrollment and lets you revoke it.
 3. Select a writable destination, then choose whether new photos should **Wait for Wi-Fi**. Select **Choose photos** and pick one or more images in Android’s picker. The destination and Wi-Fi choice are saved with those photos.
 4. In **Upload queue**, each photo shows the percentage Chest has received. A Wi-Fi-only photo waits when Wi-Fi is unavailable. Android schedules the queue in the background, and reopening Chest after a force-stop resumes the same entries. **Uploaded** means Chest verified and published the original. A held photo shows the storage limit or other refusal and can be retried once resolved.
+
+For local development with a debug build on the Android emulator, use `http://10.0.2.2:<port>` with the Chest app port printed by `rer dev`. The emulator maps this address to the development computer’s loopback interface. Create the key from **Sync devices** in the desktop browser.
 
 Give the phone enough free space for the selected originals. Chest temporarily stages them inside the app and removes each staged copy when the original is published. Each photo keeps its name. If the destination already contains that name, choose a different folder or rename the source before adding it again.
 
