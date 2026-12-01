@@ -3,7 +3,7 @@ import { OfficeArchive } from './archive'
 import { attr, elements, parseXml, serializeXml, type Element, type Node } from './xml'
 import { insist } from '../model'
 
-export type ReviewRecord = { key:string; author:string; value:string; kind:'comment'|'ins'|'del'; part:string; id:string }
+export type ReviewRecord = { key:string; author:string; value:string; kind:'comment'|'ins'|'del'; part:string; id:string; wordMessage?:string }
 const mainNs = /(?:wordprocessingml|spreadsheetml|presentationml)/
 const tracked = new Set(['ins','del','moveFrom','moveTo','rPrChange','pPrChange','tblPrChange','trPrChange','tcPrChange','sectPrChange','numberingChange'])
 export function packageParts(bytes:Uint8Array) {
@@ -24,6 +24,19 @@ function commentMarkerRevision(node:Element){
  const runs=elements(node)
  return runs.length>0&&runs.every(run=>run.localName==='r'&&elements(run).length>0&&elements(run).every(e=>e.localName==='rPr'||['commentReference','annotationRef'].includes(e.localName??'')))&&runs.some(run=>elements(run).some(e=>['commentReference','annotationRef'].includes(e.localName??'')))
 }
+function wordCommentMessage(comment:Element){
+ const ns=comment.namespaceURI!,paragraphs=Array.from(comment.getElementsByTagNameNS(ns,'p'))
+ return paragraphs.map(paragraph=>{
+  let text=''
+  visit(paragraph,node=>{
+   if(node.namespaceURI!==ns)return
+   if(node.localName==='t')text+=node.textContent
+   if(node.localName==='tab')text+='\t'
+   if(node.localName==='br'||node.localName==='cr')text+='\n'
+  })
+  return text
+ }).join('\n').trim()
+}
 export function reviewRecords(bytes:Uint8Array):ReviewRecord[]{
  const parts=packageParts(bytes),records:ReviewRecord[]=[],keys=new Set<string>()
  for(const [part,bytes]of Object.entries(parts))if(isXml(part)){
@@ -38,7 +51,8 @@ export function reviewRecords(bytes:Uint8Array):ReviewRecord[]{
    }
    if((name==='comment'&&/wordprocessingml/.test(ns))||(name==='cm'&&/presentationml/.test(ns))||(name==='comment'&&/spreadsheetml/.test(ns))){
     const id=attr(e,'id')||attr(e,'idx')||attr(e,'ref'),author=/wordprocessingml/.test(ns)?attr(e,'author'):/spreadsheetml/.test(ns)?Array.from(doc.getElementsByTagName('*')).filter(x=>x.localName==='author')[Number(attr(e,'authorId'))]?.textContent??'':Array.from(parseXml(parts['ppt/commentAuthors.xml']??strToU8('<authors/>')).getElementsByTagName('*')).find(x=>x.localName==='cmAuthor'&&attr(x,'id')===attr(e,'authorId'))?.getAttribute('name')??''
-    insist(id&&author,'invalid_review_author',403);records.push({key:`${part}#comment:${id}`,id,part,kind:'comment',author,value:canonical(e)})
+    insist(id&&author,'invalid_review_author',403)
+    records.push({key:`${part}#comment:${id}`,id,part,kind:'comment',author,value:canonical(e),...(/wordprocessingml/.test(ns)?{wordMessage:wordCommentMessage(e)}:{})})
    }
   })
  }

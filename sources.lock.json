@@ -189,7 +189,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "4f09481e2352b762d1eec9a814479a65aa490111e78fe8d2aee4294fc3bd7cbc",
+      "sha256": "7925a14182d8ebacc4b0652eaec755498629d5b63e297757fb0fab9dac6e3add",
       "executable": false
     },
     "agent-surface.json": {
@@ -221,7 +221,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "a8d4004bdaa0e3fb51bc036d2fe120752147684c45fd4c95db6de99a932a3ade",
+      "sha256": "9f643d329df5e60f831c38b1453ec6cdf5445fc8cfc0e6919ff1fde0d9abae00",
       "executable": false
     },
     "DEMO.md": {
@@ -2449,7 +2449,7 @@
       "executable": false
     },
     "src/chest/files/comments.ts": {
-      "sha256": "875ee1cc4d170a561ff29df6460ef4b24e38d79108ded472401c6fc137f01e66",
+      "sha256": "a22b53767a0c7c8c84f54c4c97c452cafe70e96f6ea18bf6ff5a91b279e950e3",
       "executable": false
     },
     "src/chest/files/compare.ts": {
@@ -3009,7 +3009,7 @@
       "executable": false
     },
     "src/chest/office/review-package.ts": {
-      "sha256": "4d059ebb15d5a15899819c7172923a1beedfc439e8287d689ea5b0f3dfa5f599",
+      "sha256": "643ded12bac7d13e4011fbef62e03dd920f85c15e8e5bf4aba39ca217379fdfa",
       "executable": false
     },
     "src/chest/office/service.ts": {
@@ -3029,7 +3029,7 @@
       "executable": false
     },
     "src/chest/office/wopi-review.ts": {
-      "sha256": "049654efa5b2aae565205bc1760ab1d7815809541cfb1cefccb54a1627e3817b",
+      "sha256": "459054e1e2b37e4920a8a4b505f00d40db15ee35fe4766c17eb5bf58cc9d7b9a",
       "executable": false
     },
     "src/chest/office/wopi-source.ts": {
@@ -3037,7 +3037,7 @@
       "executable": false
     },
     "src/chest/office/wopi.ts": {
-      "sha256": "d40c2b22d51bb9082bc762fdcc077b58e4a7e6203060d7856ff4acb84e0c61ee",
+      "sha256": "38a382ade689f028ac464c7ef919b6bb0d58ed145fa6494d8baedb631b8e251c",
       "executable": false
     },
     "src/chest/office/word.ts": {
@@ -6513,7 +6513,7 @@
       "executable": false
     },
     "tests/chest/wopi-flow.mjs": {
-      "sha256": "905b44fff9e0b5e089c9787745d88ad06c1640b8d265b71f18afbe9642b71edb",
+      "sha256": "d653c5312a5a23271d1e49342aa6d681c338ef4f3b5a0d3c37f66aaece7ad48e",
       "executable": false
     },
     "THIRD-PARTY-LICENSES.md": {

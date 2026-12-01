@@ -883,9 +883,10 @@ Core · target · **partial** · From EDIT-001, EDIT-003
 3. B resolves the comment on the file page; it shows resolved inside the document and leaves B's task list.
 4. A's reply inside the document shows on the file-page thread within 60 seconds.
 5. Reassigning moves the task and notifies both people.
+6. A posts and saves a new Word comment in Collabora. Within 60 seconds B sees one thread on the file page with A's identity and a link to the saved version. A saves again while the editor remains open, and the first thread keeps its original version without duplicating.
 
-**Evidence.** `tests/chest/role-review-flow.mjs`; `tests/chest/annotation-flow.mjs`
-**Gap.** File-page mentions and assignment exist; the editor-to-thread sync both ways, tasks from in-document comments and email replies reaching the document do not.
+**Evidence.** `tests/chest/role-review-flow.mjs`; `tests/chest/annotation-flow.mjs`; `tests/chest/wopi-flow.mjs`; `tests/chest/collabora-live.mjs`
+**Gap.** File-page mentions and assignment exist. New Word comments in accepted Collabora saves create attributed, version-linked file-page threads. Text anchors, other formats, further editor thread state and reply sync in both directions, in-document assignments and notifications remain open.
 
 #### EDIT-009 — Review loop: commenters suggest, contributors decide
 

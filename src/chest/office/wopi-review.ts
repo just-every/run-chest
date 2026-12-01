@@ -26,7 +26,7 @@ async function same(env:Bindings,a:Uint8Array,b:Uint8Array,extension:string,repo
  if(report&&signatures[0]!==signatures[1]){const left=new Map(JSON.parse(signatures[0]) as [string,unknown][]),right=new Map(JSON.parse(signatures[1]) as [string,unknown][]);const reviewParts=[...new Set([...left.keys(),...right.keys()])].filter(path=>JSON.stringify(left.get(path))!==JSON.stringify(right.get(path)));throw Object.assign(new ChestError('suggest_only',403),{reviewReason:'base_content_changed',reviewParts})}
  return signatures[0]===signatures[1]
 }
-export async function validateWopiReview(env:Bindings,source:Uint8Array,content:Uint8Array,current:FileVersion,actor:{email:string;name:string},commenter:boolean):Promise<FileVersion['suggestion']>{
+export async function validateWopiReview(env:Bindings,source:Uint8Array,content:Uint8Array,current:FileVersion,actor:{email:string;name:string},commenter:boolean){
  const extension=current.filename.split('.').at(-1)!.toLowerCase(),before=reviewRecords(source),after=reviewRecords(content),previous=new Map(before.map(r=>[r.key,r])),allowedAuthors=new Set([actor.email,actor.name])
  let engineRecords:Map<string,ReviewRecord>|undefined
  const equivalent=async(prior:ReviewRecord,record:ReviewRecord)=>{
@@ -37,6 +37,8 @@ export async function validateWopiReview(env:Bindings,source:Uint8Array,content:
   return engineRecords.get(record.key)?.value===record.value
  }
  for(const record of after){const prior=previous.get(record.key);if(prior)insist(prior.author===record.author,'author_mismatch',403);if(!allowedAuthors.has(record.author))insist(prior&&await equivalent(prior,record),'author_mismatch',403)}
+ const comments=extension==='docx'?after.flatMap(record=>record.wordMessage&&!previous.has(record.key)?[record.wordMessage]:[]):[]
+ const pending=current.suggestion&&!current.suggestion.decision?current.suggestion:undefined
  if(commenter){
   if(extension==='docx')suggestOnly(trackingEnabled(content)!==false,'tracking_disabled')
   else suggestOnly(after.every(record=>record.kind==='comment'),'comment_only')
@@ -45,15 +47,15 @@ export async function validateWopiReview(env:Bindings,source:Uint8Array,content:
   const removed=before.filter(r=>r.kind!=='comment'&&!after.some(next=>next.key===r.key));suggestOnly(!removed.length,'tracked_change_removed')
   suggestOnly(await same(env,projectReview(source,new Map(),true),projectReview(content,new Map(),true),extension,true),'base_content_changed')
   const added=after.find(r=>r.kind!=='comment'&&(!previous.has(r.key)||previous.get(r.key)!.value!==r.value))
-  return added?{author:actor.email,at:now(),sourceVersion:current.id}:current.suggestion&&!current.suggestion.decision?current.suggestion:undefined
+  return {comments,suggestion:added?{author:actor.email,at:now(),sourceVersion:current.id}:pending}
  }
  const removed=before.filter(r=>r.kind!=='comment'&&!after.some(next=>next.key===r.key))
  if(removed.length){
   insist(removed.length===1,'save_each_suggestion_decision',409)
   const record=removed[0]
-  for(const decision of ['accept','reject'] as const)if(await same(env,projectReview(source,new Map([[record.key,decision]])),projectReview(content),extension))return {author:record.author,at:current.suggestion?.at??current.at,sourceVersion:current.id,decision,decidedBy:actor.email,decidedAt:now()}
+  for(const decision of ['accept','reject'] as const)if(await same(env,projectReview(source,new Map([[record.key,decision]])),projectReview(content),extension))return {comments,suggestion:{author:record.author,at:current.suggestion?.at??current.at,sourceVersion:current.id,decision,decidedBy:actor.email,decidedAt:now()}}
   insist(false,'suggestion_decision_conflict',409)
  }
  const added=after.find(r=>r.kind!=='comment'&&!previous.has(r.key))
- return added?{author:actor.email,at:now(),sourceVersion:current.id}:current.suggestion&&!current.suggestion.decision?current.suggestion:undefined
+ return {comments,suggestion:added?{author:actor.email,at:now(),sourceVersion:current.id}:pending}
 }
