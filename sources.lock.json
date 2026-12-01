@@ -6181,7 +6181,7 @@
       "executable": false
     },
     "tests/chest/collabora-live.mjs": {
-      "sha256": "531008e79d89779fd7bd671e8c436df1773554cc0b8ad35af59c3c1c93f86757",
+      "sha256": "3bbf4ac383351091810720d5bc1e74abe858b55ea729144a574a3b34b80e21d1",
       "executable": false
     },
     "tests/chest/collection.mjs": {
@@ -6513,7 +6513,7 @@
       "executable": false
     },
     "tests/chest/wopi-flow.mjs": {
-      "sha256": "d653c5312a5a23271d1e49342aa6d681c338ef4f3b5a0d3c37f66aaece7ad48e",
+      "sha256": "6ec53fffc99f797a8853bab83feefcd3bf31fddef0ea58e16b082edc84360a53",
       "executable": false
     },
     "THIRD-PARTY-LICENSES.md": {
