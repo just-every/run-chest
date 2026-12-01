@@ -8,10 +8,10 @@ The primary journey: create a team space, move originals and rights in, install 
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 40 | 45 | 38 | 123 |
+| Core | 40 | 46 | 37 | 123 |
 | Agent surface | 0 | 2 | 24 | 26 |
 | Later | 1 | 4 | 16 | 21 |
-| Full target | 41 | 51 | 78 | 170 |
+| Full target | 41 | 52 | 77 | 170 |
 
 Judged from the code and tests at commit `9e923814f40e83242ce8b8e8c6cc73fcae7a8ab7` (21 October 2026). Field proof register: 25 rows; 0 passed, 0 failed, 25 not run.
 
@@ -322,7 +322,7 @@ Core · target · **partial** · Cites BASE-OPS-004
 
 #### BULK-002 — Archives for guests and request recipients
 
-Core · target · **missing** · From BULK-001
+Core · target · **partial** · From BULK-001
 
 **Requirement.** Guests on a folder link (SHARE-001, SHARE-005) and request recipients get the same archive download within their grant.
 
@@ -330,8 +330,8 @@ Core · target · **missing** · From BULK-001
 1. A guest downloads a 6 GB folder through a folder link as a valid ZIP64 archive containing only granted items.
 2. A request recipient's archive holds only what their grant covers.
 
-**Evidence.** None.
-**Gap.** Guest and request-recipient archive grants and the 6 GB guest run do not exist.
+**Evidence.** `tests/chest/guest-folder-archive.mjs`; `tests/chest/browser-guest-links.mjs`; `docs/bulk.md`
+**Gap.** Point 1 covers a 6 GB ZIP64 download through a verified guest link, with exact member hashes, restricted descendants omitted and refusal after revocation. Point 2, file-request recipient archives, remains open.
 
 #### SYNC-001 — Sync protocol for clients
 

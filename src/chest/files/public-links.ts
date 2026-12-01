@@ -88,10 +88,10 @@ export async function resolveLink(env: Bindings, secret: string): Promise<Resolv
  const [link] = await where<PublicLink>(env, 'public-link', '$.tokenHash', await tokenHash(secret)); if (!link) return { refused: 'not_found' }
  return resolveLinkRecord(env,link)
 }
-export async function resolveLinkRecord(env:Bindings,link:Row<PublicLink>):Promise<Resolved|Refusal>{
+export async function resolveLinkRecord(env:Bindings,link:Row<PublicLink>,{startedDownload=false}={}):Promise<Resolved|Refusal>{
  if (link.payload.custodyRevokedAt && !link.payload.revokedAt) return { refused: 'unavailable' }
  if(link.payload.audience==='guests'&&await guestExpiry(env,link.payload)<=Date.now())return {refused:'expired'}
- const s = linkState(link.payload); if (s !== 'active') return { refused: s === 'revoked' ? 'revoked' : s === 'expired' ? 'expired' : 'limit' }
+ const s = linkState(link.payload); if (s !== 'active' && !(startedDownload && s === 'limit reached')) return { refused: s === 'revoked' ? 'revoked' : s === 'expired' ? 'expired' : 'limit' }
  const ctx = await stillSharing(env, link.payload.custodian ?? link.payload.createdBy, link.payload.item); if (!ctx) return { refused: 'unavailable' }
  const policy=await creatorLinkPolicy(env,link.payload.custodian ?? link.payload.createdBy,ctx.space.id);if(publicPolicyReason(policy.rules,link.payload))return {refused:'policy'}
  if(!await contentReadable(env,ctx.chain.at(-1)!.payload.versions,'',true))return {refused:'policy'}
@@ -103,22 +103,33 @@ export async function resolveLinkRecord(env:Bindings,link:Row<PublicLink>):Promi
 }
 // A folder link reaches only live, unrestricted descendants. Above the declared bound it refuses explicitly.
 export async function reachable(env: Bindings, r: Resolved) {
- if (r.root.payload.type === 'file') return [{ row: r.root, path: '' }]
- const rows = (await spaceItems(env, r.root.payload.space)).filter(x => !x.payload.trash && !x.payload.restricted), out: { row: Row<Item>; path: string }[] = []
+ if (r.root.payload.type === 'file') return [{ row: r.root, path: '', canDownload: !r.state.noDownload }]
+ const rows = (await spaceItems(env, r.root.payload.space)).filter(x => !x.payload.trash && !x.payload.restricted), out: { row: Row<Item>; path: string; canDownload: boolean }[] = []
  const seen=new Set<string>(),children=new Map<string,Row<Item>[]>()
  for(const row of rows){if(row.payload.parent){const list=children.get(row.payload.parent)??[];list.push(row);children.set(row.payload.parent,list)}}
- const walk = (parent: string, path: string,depth=0) => { insist(depth<=100,'folder_link_too_deep',413);for (const x of (children.get(parent)??[]).sort((a, b) => a.payload.name.localeCompare(b.payload.name))) { insist(!seen.has(x.id),'tree_corrupt',503);seen.add(x.id);insist(seen.size<=5000,'folder_link_too_large',413); if (x.payload.type === 'folder') walk(x.id, `${path}${x.payload.name} / `,depth+1); else out.push({ row: x, path }) } }
- walk(r.root.id, ''); const safe=[],security=await contentPolicy(env);for(const file of out)if(await contentReadable(env,file.row.payload.versions,'',true,security))safe.push(file);if(!r.link.payload.snapshot)return safe
- const current=new Map(safe.map(f=>[f.row.id,f]));return r.link.payload.snapshot.flatMap(f=>{const live=current.get(f.item);return live && publicVersion(live.row,r.link.payload)?[{row:{...live.row,payload:{...live.row.payload,name:f.name}},path:f.path}]:[]})
+ const walk = (parent: string, path: string, canDownload: boolean, depth = 0) => {
+  insist(depth <= 100, 'folder_link_too_deep', 413)
+  for (const row of (children.get(parent) ?? []).sort((a, b) => a.payload.name.localeCompare(b.payload.name))) {
+   insist(!seen.has(row.id), 'tree_corrupt', 503)
+   seen.add(row.id)
+   insist(seen.size <= 5000, 'folder_link_too_large', 413)
+   const allowed = canDownload && !row.payload.noDownload
+   if (row.payload.type === 'folder') walk(row.id, `${path}${row.payload.name} / `, allowed, depth + 1)
+   else out.push({ row, path, canDownload: allowed })
+  }
+ }
+ walk(r.root.id, '', !r.state.noDownload)
+ const safe=[],security=await contentPolicy(env);for(const file of out)if(await contentReadable(env,file.row.payload.versions,'',true,security))safe.push(file);if(!r.link.payload.snapshot)return safe
+ const current=new Map(safe.map(f=>[f.row.id,f]));return r.link.payload.snapshot.flatMap(f=>{const live=current.get(f.item);return live && publicVersion(live.row,r.link.payload)?[{...live,row:{...live.row,payload:{...live.row.payload,name:f.name}},path:f.path}]:[]})
 }
 // One file through the link: in the linked tree, with no restricted, trashed or no-download step on the way down.
 export async function fileThrough(env: Bindings, r: Resolved, key: string, preview = false) {
  const candidate=await maybe<Item>(env,'item',key);if(!candidate||!await contentReadable(env,candidate.payload.versions,'',true))return null
  if(r.link.payload.snapshot && !r.link.payload.snapshot.some(f=>f.item===key))return null
- if (key === r.root.id) return r.root.payload.type === 'file' && (preview || !r.state.noDownload) ? { row: r.root, fences: r.fences } : null
+ if (key === r.root.id) return r.root.payload.type === 'file' && (preview || !r.state.noDownload) ? { row: r.root, fences: r.fences, below: [] } : null
  const { chain: nodes } = await chain(env, key), at = nodes.findIndex(n => n.id === r.root.id)
  if (at < 0) return null
  const below = nodes.slice(at + 1), row = nodes.at(-1)!
  if (row.payload.type !== 'file' || below.some(n => n.payload.restricted || n.payload.trash || (!preview && n.payload.noDownload)) || (!preview && r.state.noDownload)) return null
- return { row, fences: [...r.fences, ...below] }
+ return { row, fences: [...r.fences, ...below], below }
 }

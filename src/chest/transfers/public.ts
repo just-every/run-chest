@@ -71,6 +71,7 @@ export async function transferPublic(env:Bindings,request:Request,secret:string,
  if(sub==='verify'||sub==='confirm'||sub==='pin'||!sub&&request.method==='POST')return null
  const resolved=await resolveLink(env,secret);if('refused' in resolved)return null
  const [pkg]=await where<Package>(env,'transfer-package','$.link',resolved.link.id);if(!pkg)return null
+ if(sub==='archive')return refusedLink('not_found')
  const actor=await guestEmail(env,request,resolved),base=`/l/${secret}`
  if(!actor)return verifyPage(base)
  if(resolved.link.payload.password&&!await unlocked(env,request,resolved.link.id,resolved.link.payload.password.hash))return passwordPage(base)
