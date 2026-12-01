@@ -96,7 +96,8 @@ export async function adoptionFlow({ root, browser, origin, devKey }) {
    await submit(page, policy.getByRole('button', { name: 'Save link policy' }));
    assert.equal((await visitor.request.get(publicLink.url)).status(), 410);
    await page.goto(`${origin}/app/items/${delivery.id}`);
-   assert.equal(await page.locator('select[name=audience]').inputValue(), 'restricted');
+   const createLink = page.locator('form').filter({ has: page.getByRole('button', { name: 'Create link', exact: true }) });
+   assert.equal(await createLink.getByLabel('Audience').inputValue(), 'restricted');
    const path = `/items/${delivery.id}/links`;
    assert.equal((await page.request.post(origin + '/api/chest' + path, { headers: { origin }, data: { audience: 'public' } })).status(), 403);
    const guest = await json(page, origin, path, { audience: 'guests', guests: ['manager@cafe.example'] });
