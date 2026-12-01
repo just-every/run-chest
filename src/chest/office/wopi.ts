@@ -129,7 +129,7 @@ export async function wopiResponse(request:Request,env:Bindings):Promise<Respons
    await protect(env,a.s,{item:file,space:file.payload.space,parent:file.payload.parent,name:current.filename},content)
    const version=await admit(env,content,current.filename,a.s.operator.email,'browser edit',{},suggestion?{suggestion}:{}),result=next(file,await versionPublication(env,a.ctx,file.payload,version))
    const entries = !a.w.guest && document ? newWriterMentions(source, content, `${env.AUTH_ORIGIN}/app/items/${item}#mention-`) : []
-   const mentions = entries.length ? await prepareOfficeMentions(env, a.s, a.w, a.ctx, version, entries) : null
+   const mentions = entries.length ? await prepareOfficeMentions(env, a.s, a.w, a.ctx, result, entries) : null
    await commit(env,a.s,[{row:result,previous:file},{row:next(active,{...active.payload,version:version.id,expires:Date.now()+30*60000}),previous:active}, ...mentions?.ops ?? []],{fences:[...a.ctx.fences,a.row,...mentions?.fences ?? []],preconditions:mentions?.preconditions,changes:[{item,space:a.ctx.space.id,kind:'version'}],audits:[{action:suggestion?.decision?'suggestion.decide':suggestion?'suggestion.add':'version.upload',object:item,detail:{version:version.id,arrival:'browser edit',...suggestion}}, ...mentions?.audits ?? []]})
    if (mentions) await deliver(env, a.s, mentions.notes)
    return new Response(null,{status:200,headers:{'X-WOPI-ItemVersion':result.payload.versions.at(-1)!.id}})

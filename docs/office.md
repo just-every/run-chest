@@ -77,7 +77,10 @@ comment text and a link when Collabora saves the document.
 
 For a teammate who needs access, choose **Grant commenter access … and notify**
 above the editor. Chest checks the current sharing policy before granting access
-and sending the mention. A teammate on a blocked domain stays out of the picker.
+and sending the mention. A teammate with a link to an earlier version also needs
+a grant to see a comment on the new version. If they receive access separately,
+choose **Send mention** to notify them at their existing role. A teammate on a
+blocked domain stays out of the picker.
 
 ## PDF annotations and restricted previews
 

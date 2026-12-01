@@ -33,9 +33,63 @@ export async function wopiFlow({browserProof=false}={}){
   assert.equal((await call(staff,'POST','',{'X-WOPI-Override':'UNLOCK','X-WOPI-Lock':lock})).status,200);
   await h.stop();await h.start();assert.equal((await(await call(staff)).json()).Version,view.item.current);assert.equal((await(await call(staff,'GET','/state')).json()).restore,restored.payload.current);
   await wopiReviewJourney(h,owner,space,editor,call);
+  await officeMentionVersionJourney(h, owner, space, editor, call);
   if(browserProof)await collaboraRestoreJourney(h,owner,staff,file,call);
   console.log('SHARE-005 Collabora WOPI public doors: stable file, staff/verified guest attribution, original reads, atomic locks, immutable saves, identical retries, re-verification/revocation refusal and restart passed (editor network edge only)');
  }finally{await h.close()}
+}
+
+// A recipient with a working link to the file can still lack the version containing the comment.
+async function officeMentionVersionJourney(h, owner, space, editor, call) {
+ const email = 'version-reader@example.test', name = 'Version Reader';
+ await h.api('/people', owner, {action:'invite', email, name});
+ const reader = await h.signIn(email, true);
+ for (const mode of ['pinned', 'current']) {
+  const file = await h.api('/items', owner, {space, name:`Version review ${mode}.docx`, base64:Buffer.from(docx()).toString('base64')});
+  const item = `/items/${file.id}`, endpoint = item + '/office-mentions';
+  await h.api(item + '/links', owner, {audience:'organisation', role:'viewer', versionMode:mode, discoverable:true,
+   ...(mode === 'pinned' ? {version:file.payload.current} : {})});
+  const session = await editor('/api/chest' + item + '/collabora', owner);
+  const headers = {'X-WOPI-Lock':'mention-version-test'};
+  assert.equal((await call(session, 'POST', '', {...headers, 'X-WOPI-Override':'LOCK'})).status, 200);
+  const {people} = await h.api(endpoint + '?q=Version', owner);
+  const {profile, label} = people.find(p => p.username === email);
+  const parts = unzipSync(docx()), ns = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+  const rels = body => `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${body}</Relationships>`;
+  parts['[Content_Types].xml'] = strToU8(strFromU8(parts['[Content_Types].xml']).replace('</Types>', '<Override PartName="/word/comments.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.comments+xml"/></Types>'));
+  parts['word/document.xml'] = strToU8(strFromU8(parts['word/document.xml']).replace('</w:p>', '<w:r><w:commentReference w:id="0"/></w:r></w:p>'));
+  parts['word/_rels/document.xml.rels'] = strToU8(rels(`<Relationship Id="rId1" Type="${ns}/comments" Target="comments.xml"/>`));
+  parts['word/comments.xml'] = strToU8(`<w:comments xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="${ns}">
+   <w:comment w:id="0" w:author="Alex Morgan"><w:p><w:hyperlink r:id="rId1"><w:r><w:t>@${label}</w:t></w:r></w:hyperlink>
+   <w:r><w:t xml:space="preserve"> please check this revision.</w:t></w:r></w:p></w:comment></w:comments>`);
+  parts['word/_rels/comments.xml.rels'] = strToU8(rels(`<Relationship Id="rId1" Type="${ns}/hyperlink" TargetMode="External" Target="${profile}"/>`));
+  const saved = await call(session, 'POST', '/contents', headers, zipSync(parts));
+  assert.equal(saved.status, 200);
+  const version = saved.headers.get('X-WOPI-ItemVersion');
+  const notices = async () => (await h.api('/notices', reader)).filter(n => n.payload.item === file.id && n.payload.type === 'comment.mention');
+  const mails = () => h.mails.filter(m => [m.to].flat().includes(email) && m.text.includes(file.payload.name) && m.text.includes('please check this revision.'));
+  if (mode === 'pinned') {
+   const view = await h.api(item, reader);
+   assert.deepEqual(view.versions.map(v => v.id), [file.payload.current]);
+   assert.deepEqual(view.comments, []);
+   assert.deepEqual(await notices(), [], 'only the earlier version is visible to the recipient');
+   assert.equal(mails().length, 0);
+   const {offers} = await h.api(endpoint, owner);
+   assert.deepEqual(offers.map(o => [o.email, o.needsGrant]), [[email, true]]);
+   const input = {email, comment:offers[0].comment};
+   await h.api(endpoint, owner, {...input, notifyOnly:true}, 409);
+   assert.equal(mails().length, 0);
+   await h.api(endpoint, owner, input);
+   await h.api(endpoint, owner, input);
+   assert.equal((await h.api(item, reader)).role, 'commenter');
+  } else {
+   assert.deepEqual((await h.api(endpoint, owner)).offers, []);
+   assert.equal((await h.api(item, reader)).role, 'viewer');
+  }
+  assert.equal((await notices()).length, 1);
+  assert.equal(mails().length, 1);
+  assert.equal((await h.api(item, reader)).comments[0].version, version);
+ }
 }
 
 async function wopiReviewJourney(h,owner,space,editor,call){

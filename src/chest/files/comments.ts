@@ -11,6 +11,8 @@ import type { ImportedSource } from './comment-import'
 import { effectiveLinkPolicy } from './link-policy'
 import { externalReason, namedExternalRecipients } from './sharing-policy'
 import { prepareShare } from './shares'
+import type { Item } from './model'
+import { memberProjection } from './member-link-controls'
 
 export type PdfAnchor = { kind: 'pdf'; page: number; region: [number, number, number, number] }
 export type Reply = { id: string; author: string; message: string; at: string; mentions?: string[]; imported?: Pick<ImportedSource, 'provider'|'file'|'id'|'authorId'|'authorName'> }
@@ -31,11 +33,14 @@ function mentionsOf(input: any): string[] {
  insist(Array.isArray(values) && values.length <= 20 && values.every(v => typeof v === 'string'), 'invalid_mentions')
  return [...new Set<string>(values.map((v: string) => v.trim().toLowerCase()).filter(Boolean))]
 }
+function canViewVersion(ctx: Ctx, version: string | null) {
+ return !ctx.state.trash && allowed(ctx, 'view') &&
+  (version === null || ctx.chain.at(-1)!.payload.versions.some(v => v.id === version))
+}
 async function recipient(env: Bindings, key: string, version: string | null, email: string, required: boolean) {
  const active = await activePerson(env, email)
  const ctx = active ? await context(env, await whoFor(env, email), key) : null
- const available = ctx && !ctx.state.trash && allowed(ctx, 'view')
-  && (version === null || ctx.chain.at(-1)!.payload.versions.some(v => v.id === version))
+ const available = ctx && canViewVersion(ctx, version)
  if (required) insist(available, 'comment_recipient_unavailable', 403)
  return available ? ctx : null
 }
@@ -65,12 +70,13 @@ export async function officeMentionPicker(env: Bindings, w: Who, key: string, qu
  const records = (await env.DB.prepare(`SELECT email, display_name FROM oa_operators
   WHERE status='active' AND email<>? AND (instr(lower(display_name),?)>0 OR instr(lower(email),?)>0)
   ORDER BY lower(display_name), email`).bind(w.email, q, q).all<{ email: string; display_name: string }>()).results
+ const version = ctx.chain.at(-1)!.payload.versions.at(-1)!.id
  const accessible = [], grantable = [], canGrant = mayGrantMention(ctx, rules)
  for (const { email, display_name } of records) {
   if (mentionDomainReason(rules, email)) continue
   const person = await whoFor(env, email)
   if (!mentionMember(ctx, rules, person)) continue
-  const target = await context(env, person, key), hasAccess = allowed(target, 'view')
+  const target = await context(env, person, key), hasAccess = canViewVersion(target, version)
   const label = personName(display_name, email)
   // CODE filters on the visible label. Use the address for matches found only by email.
   const choice = { username: email, label: label.toLowerCase().includes(q) ? label : email,
@@ -88,8 +94,9 @@ function officeMentionNotice(s: Session, ctx: Ctx, comment: Comment, to: string)
 }
 
 // The caller publishes these rows in the same batch as the author-validated WOPI version.
-export async function prepareOfficeMentions(env: Bindings, s: Session, w: Who, ctx: Ctx, version: { id: string; checksum: string }, entries: { message: string; emails: string[] }[]) {
+export async function prepareOfficeMentions(env: Bindings, s: Session, w: Who, ctx: Ctx, publication: Row<Item>, entries: { message: string; emails: string[] }[]) {
  const item = ctx.chain.at(-1)!, { rules, fences } = await effectiveLinkPolicy(env, w, ctx.space.id)
+ const version = publication.payload.versions.at(-1)!
  const rows: Row<Comment>[] = [], notes = [], recipients = new Set<string>()
  for (const { message, emails } of entries) {
   const mentions: string[] = [], pending: string[] = []
@@ -102,7 +109,10 @@ export async function prepareOfficeMentions(env: Bindings, s: Session, w: Who, c
    const target = await context(env, person, item.id)
    fences.push(...target.fences)
    recipients.add(email)
-   if (allowed(target, 'view') && await contentReadable(env, [version], email)) mentions.push(email)
+   // A pinned or approved-only link may still expose just the previous version after this save.
+   const nodes = [...target.chain.slice(0, -1), publication]
+   const projected = memberProjection(target.space, nodes, target.links, person, target.directState!, target.state)
+   if (allowed({space: target.space, state: projected.state}, 'view') && projected.row.payload.versions.some(v => v.id === version.id) && await contentReadable(env, [version], email)) mentions.push(email)
    else pending.push(email)
   }
   if (!mentions.length && !pending.length) continue
@@ -118,13 +128,16 @@ export async function pendingOfficeMentions(env: Bindings, w: Who, key: string) 
  const ctx = await officeMentionContext(env, w, key), { rules } = await effectiveLinkPolicy(env, w, ctx.space.id)
  const offers = []
  for (const row of await comments(env, key)) {
-  if (row.payload.author !== w.email) continue
+  if (row.payload.author !== w.email || !canViewVersion(ctx, row.payload.version)) continue
   for (const email of row.payload.office?.pending ?? []) {
    let refusal = mentionDomainReason(rules, email)
-   if (!refusal && !rules.allowEditors && !ctx.state.manager) refusal = 'sharing_policy_managers_only'
-   if (!refusal && !allowed(ctx, 'share')) refusal = 'editor_sharing_off'
-   if (!refusal && !rules.allowNonMembers && !mentionMember(ctx, rules, await whoFor(env, email))) refusal = 'sharing_policy_non_members_disabled'
-   offers.push({ comment: row.id, email, refusal, external: rules.warnExternal && namedExternalRecipients(rules, [email]).length > 0 })
+   const person = await whoFor(env, email)
+   const target = await context(env, person, key), needsGrant = !canViewVersion(target, row.payload.version)
+   if (!refusal && !mentionMember(ctx, rules, person)) refusal = 'sharing_policy_non_members_disabled'
+   if (!refusal && (!await activePerson(env, email) || !await contentReadable(env, ctx.chain.at(-1)!.payload.versions, email))) refusal = 'comment_recipient_unavailable'
+   if (!refusal && needsGrant && !rules.allowEditors && !ctx.state.manager) refusal = 'sharing_policy_managers_only'
+   if (!refusal && needsGrant && !allowed(ctx, 'share')) refusal = 'share_refused'
+   offers.push({ comment: row.id, email, refusal, needsGrant, external: needsGrant && rules.warnExternal && namedExternalRecipients(rules, [email]).length > 0 })
   }
  }
  return { offers }
@@ -145,7 +158,9 @@ export async function grantOfficeMention(env: Bindings, s: Session, w: Who, key:
  const person = await whoFor(env, email), target = await context(env, person, key)
  insist(mentionMember(ctx, policy.rules, person), 'sharing_policy_non_members_disabled', 403)
  insist(await contentReadable(env, item.payload.versions, email), 'comment_recipient_unavailable', 403)
- const share = allowed(target, 'view') ? null : await prepareShare(env, s, w, ctx, { principal: email, role: 'commenter', confirmExternal: input.confirmExternal })
+ const needsGrant = !canViewVersion(target, row.payload.version)
+ insist(!needsGrant || input.notifyOnly !== true, 'mention_needs_grant', 409)
+ const share = !needsGrant ? null : await prepareShare(env, s, w, ctx, { principal: email, role: 'commenter', confirmExternal: input.confirmExternal })
  const updated = next(row, { ...row.payload, mentions: [...row.payload.mentions ?? [], email], office: { pending: row.payload.office.pending.filter(value => value !== email) } })
  const note = officeMentionNotice(s, ctx, updated.payload, email)
  await commit(env, s, [...share?.ops ?? [], { row: updated, previous: row }, { row: note }], {

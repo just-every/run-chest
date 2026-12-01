@@ -14,6 +14,9 @@ for (const host of document.querySelectorAll('[data-collabora]')) {
   sharing_policy_managers_only: 'Sharing policy allows only managers to grant access.',
   sharing_policy_non_members_disabled: 'Sharing policy allows only space members.',
   space_non_member_access_disabled: 'This space allows only member access.',
+  comment_recipient_unavailable: 'This teammate cannot receive this comment.',
+  share_refused: 'Your role does not allow sharing this file.',
+  mention_needs_grant: 'This teammate now needs a grant to receive the mention.',
   editor_sharing_off: 'Editor sharing is turned off for this space.',
  })[code] ?? 'Chest could not complete this mention. Check current access and try again.';
  async function findMentions(query) {
@@ -48,7 +51,7 @@ for (const host of document.querySelectorAll('[data-collabora]')) {
     else {
      const button = document.createElement('button');
      button.type = 'button'; button.className = 'action';
-     button.textContent = `Grant commenter access to ${offer.email} and notify${offer.external ? ' (external recipient)' : ''}`;
+     button.textContent = !offer.needsGrant ? `Send mention to ${offer.email}` : `Grant commenter access to ${offer.email} and notify${offer.external ? ' (external recipient)' : ''}`;
      button.addEventListener('click', () => grantMention(offer, button));
      entry.append(button);
     }
@@ -63,7 +66,7 @@ for (const host of document.querySelectorAll('[data-collabora]')) {
   granting = true; button.disabled = true;
   try {
    const response = await fetch(mentions, {method: 'POST', headers: {'content-type': 'application/json'},
-    body: JSON.stringify({comment: offer.comment, email: offer.email, confirmExternal: offer.external}), cache: 'no-store'});
+    body: JSON.stringify({comment: offer.comment, email: offer.email, confirmExternal: offer.external, notifyOnly: !offer.needsGrant}), cache: 'no-store'});
    const result = await response.json();
    setMentionStatus(response.ok ? `Mention sent to ${offer.email}.` : refusalText(result.error));
   } catch { setMentionStatus('Chest could not confirm the grant. Try again.'); }
