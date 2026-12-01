@@ -2,7 +2,6 @@ name: Verify
 on:
   push:
     branches: ['**']
-  pull_request:
   workflow_dispatch:
   workflow_call:
     inputs:
@@ -15,7 +14,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: verify-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref == 'refs/heads/main' && github.run_id || github.event.pull_request.number || github.ref }}
+  group: verify-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
@@ -31,13 +30,33 @@ jobs:
       tier: ${{ steps.plan.outputs.tier }}
       readers: ${{ steps.plan.outputs.readers }}
       push_matrix: ${{ steps.push-shards.outputs.matrix }}
+      scale: ${{ steps.scale.outputs.run }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          fetch-depth: 2
+          fetch-depth: 0
           persist-credentials: false
       - name: Check reusable workflow permissions
         run: node scripts/verify-ci.mjs --check-workflows
+      - name: Check the test budget
+        run: node scripts/check-test-budget.mjs
+      - name: Detect changes to the scale journey
+        id: scale
+        if: github.event_name == 'push'
+        env:
+          PUSH_BEFORE: ${{ github.event.before }}
+        run: |
+          base="$PUSH_BEFORE"
+          if [[ "$base" =~ ^0+$ && "$GITHUB_REF" != refs/heads/main ]]; then
+            base=$(git merge-base HEAD origin/main) || base=
+          fi
+          if [[ -z "$base" ]] || ! git cat-file -e "$base^{commit}"; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          elif git diff --quiet "$base" HEAD -- .github/workflows/scale.yml scripts/scale/ ':(glob)tests/chest/scale*.mjs'; then
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
       - name: Look up complete nightly marker
         id: nightly
         if: ${{ github.event_name == 'schedule' || inputs.tier == 'nightly' }}
@@ -57,7 +76,7 @@ jobs:
         run: echo "matrix=$(node scripts/verify-ci.mjs --matrix push)" >> "$GITHUB_OUTPUT"
   # Build once, then run six balanced manifest shards in parallel.
   # Native flows run exactly once alongside the existing browser suites.
-  # Fresh-clone and upgrade journeys run on release tags and the separate twice-weekly nightly.
+  # Fresh-clone and upgrade journeys run in the separate twice-weekly workflow, which can also be dispatched manually.
   build:
     name: Build the shared Worker
     needs: plan
@@ -317,6 +336,11 @@ jobs:
           LIGHT_READERS: ${{ needs.plan.outputs.readers }}
         run: node scripts/verify-ci.mjs --light
 
+  scale:
+    needs: plan
+    if: needs.plan.outputs.scale == 'true'
+    uses: ./.github/workflows/scale.yml
+
   full-push-proof:
     needs: [plan, build, shards]
     if: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/heads/') && needs.plan.outputs.tier == 'push' && needs.plan.outputs.coverage == 'full' }}
@@ -342,7 +366,7 @@ jobs:
           key: nightly-green-${{ github.sha }}
 
   verify:
-    needs: [plan, build, shards, journey, upgrade, light, full-push-proof, nightly-proof]
+    needs: [plan, build, shards, journey, upgrade, light, scale, full-push-proof, nightly-proof]
     if: ${{ always() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 1
@@ -356,6 +380,8 @@ jobs:
           PUSH_RESULTS: ${{ needs.build.result }} ${{ needs.shards.result }}
           NIGHTLY_RESULTS: ${{ needs.journey.result }} ${{ needs.upgrade.result }}
           LIGHT: ${{ needs.light.result }}
+          SCALE: ${{ needs.scale.result }}
+          EXPECT_SCALE: ${{ needs.plan.outputs.scale }}
           PUSH_PROOF: ${{ needs.full-push-proof.result }}
           NIGHTLY_PROOF: ${{ needs.nightly-proof.result }}
           EXPECT_PUSH_PROOF: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/heads/') && needs.plan.outputs.tier == 'push' && needs.plan.outputs.coverage == 'full' }}
@@ -363,6 +389,7 @@ jobs:
         run: |
           set -euo pipefail
           test "$PLAN" = success
+          if [ "$EXPECT_SCALE" = true ]; then test "$SCALE" = success; else test "$SCALE" = skipped; fi
           case "$PUSH_PROOF:$NIGHTLY_PROOF" in
             *failure*|*cancelled*) exit 1 ;;
           esac

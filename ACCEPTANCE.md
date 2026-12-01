@@ -591,7 +591,7 @@ Core · target · **done** · From SHARE-002, CHEST-20 · Cites BASE-ACCESS-003,
 2. On a hosted Chest the requester receives the notice email.
 3. Another submitter's files, path traversal, disallowed content and an expired or closed request are refused, and none grants library access.
 
-**Evidence.** `tests/chest/file-requests.mjs`; `tests/chest/browser-file-requests.mjs`; `tests/chest/request-browser-flow.mjs`; `tests/chest/files.mjs`
+**Evidence.** `tests/chest/file-requests.mjs`; `tests/chest/browser-files.mjs`; `tests/chest/request-browser-flow.mjs`; `tests/chest/files.mjs`
 **Gap.** None.
 
 #### SHARE-003 — Large-file transfers and delivery receipts
