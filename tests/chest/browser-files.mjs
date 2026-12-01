@@ -1,6 +1,6 @@
 // Everyday files in a real browser at 1440 and 390 against the built Worker, with every person signed in through the
 // ordinary email link received at the mail provider edge: self-service trash (CHEST-13), version history and restore
-// (VERSION-001), item sharing, access requests and expiry (SHARE-004), move-in from a Takeout zip, and sync device keys.
+// (VERSION-001), item sharing, access requests and expiry (SHARE-004), Takeout and Dropbox move-in, and sync device keys.
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {mkdir,readFile} from 'node:fs/promises';
@@ -36,6 +36,95 @@ const audit=async(action,object)=>(await h.api('/audit',cookies.owner)).filter(e
 const row=(page,text)=>page.locator('li').filter({hasText:text});
 // Uploads go through the drop area's picker: a new file opens its page, a new version reloads the file's page.
 const pick=async(page,file)=>{const from=page.url(),input=page.locator('[data-upload] input[data-pick]').first();if(page.url().includes('/items/')&&await page.locator('[data-upload][data-item]').count())await Promise.all([page.waitForNavigation(),input.setInputFiles(file)]);else{await input.setInputFiles(file);await page.waitForURL(u=>u.href!==from&&u.pathname.startsWith('/app/items/'))}};
+async function dropboxJourney(p,width){
+ const owner=await as('owner',width), folder=`Dropbox files ${width}`, filename='Supply terms.txt';
+ const originals=['Payment within thirty days.','Payment within forty-five days.'];
+ const modified=['2026-07-01T08:00:00.000Z','2026-07-04T09:30:00.000Z'];
+ const expires=new Date(Date.now()+2*day).toISOString();
+ const file={id:`id:terms-${width}`,path:`${folder}/${filename}`,
+  revisions:originals.map((bytes,index)=>({id:`rev-${index}`,entry:`originals/${index}.txt`,modifiedAt:modified[index],size:Buffer.byteLength(bytes),sha256:sha(bytes)})),
+  grants:[{recipient:'ana@dropbox.test',role:'commenter',expires},{recipient:'cy@example.test',role:'viewer'}],
+  links:[{id:'vendor-link',recipient:'ben@example.test',expires},{id:'unknown-audience'},{id:'expired-link',recipient:'ben@example.test',expires:modified[0]}],
+ };
+ const manifest={format:'chest-dropbox-1',files:[file]};
+ const bundle=(bytes=originals[1])=>({name:'dropbox-history.zip',mimeType:'application/zip',buffer:zip([
+  ['chest-dropbox.json',JSON.stringify(manifest)],['originals/0.txt',originals[0]],['originals/1.txt',bytes],
+ ])});
+ const state=owner.locator('[data-dropbox-state]'), results=owner.locator('[data-dropbox-results]');
+ const review=owner.getByRole('button',{name:'Review Dropbox bundle'});
+ const apply=owner.getByRole('button',{name:'Import files and apply reviewed access'});
+ const choose=async archive=>{
+  await owner.getByLabel('Dropbox history bundle (.zip)').setInputFiles(archive);
+  await review.click();await state.filter({hasText:/^Dropbox bundle ready to review$/}).waitFor();
+  assert.equal(await owner.getByLabel('ana@dropbox.test',{exact:true}).inputValue(),'');
+  await owner.getByLabel('ana@dropbox.test',{exact:true}).selectOption('ana@example.test');
+  await owner.getByLabel('cy@example.test',{exact:true}).selectOption('');
+  assert.equal(await apply.isDisabled(),true);
+  await review.click();await state.filter({hasText:/^Dropbox bundle ready to review$/}).waitFor();
+  await owner.getByText('ana@dropbox.test · commenter grant · ana@example.test',{exact:false}).waitFor();
+  await owner.getByText('cy@example.test · viewer grant · stays closed',{exact:true}).waitFor();
+ };
+ const space=(await json(owner,'/files')).personal;
+ const folders=async()=>(await json(owner,`/spaces/${space}`)).children.filter(c=>c.name===folder);
+ await go(owner,'/app/move-in');
+ assert.equal((await call(p.cy,'/move-in/dropbox/preview',{manifest})).status(),403);
+ if(width===1440){
+  await choose(bundle(originals[1].replace('Payment','PAYMENT')));
+  await apply.click();await results.getByText('The bytes Chest received did not match.',{exact:false}).waitFor();
+  const [target]=await folders();
+  assert.equal((await json(owner,`/items/${target.id}`)).children.length,0,'a bad second revision publishes no file or grants');
+ }
+ const mailBefore=h.mails.length;
+ await choose(bundle());await fit(owner,'dropbox-review',width);
+ assert.ok((await folders()).length<=1,'review creates no new folders');
+ await apply.click();await state.filter({hasText:/^Dropbox move-in finished$/}).waitFor();
+ assert.equal(h.mails.length,mailBefore,'move-in sends no invitations');
+ await results.getByText('cy@example.test · grant closed · No recipient mapping',{exact:true}).waitFor();
+ await results.getByText('Unknown audience · link closed · No recipient mapping',{exact:true}).waitFor();
+ await results.getByText('ben@example.test · link closed · The source access has expired.',{exact:true}).waitFor();
+ const link=results.getByRole('link',{name:'Replacement link for ben@example.test',exact:true});
+ const replacement=await link.getAttribute('href');
+ const [target]=await folders(), [imported]=(await json(owner,`/items/${target.id}`)).children;
+ const details=async()=>json(owner,`/items/${imported.id}`);
+ const received=await details();
+ assert.equal(received.item.name,filename);assert.equal(received.item.restricted,true);assert.equal(received.versions.length,2);
+ assert.deepEqual(received.grants.map(g=>[g.principal,g.role,g.expires]),[['ana@example.test','commenter',expires]]);
+ assert.deepEqual(received.publicLinks.map(l=>[l.audience,l.guests,l.expires]),[['guests',['ben@example.test'],expires]]);
+ assert.equal(received.item.current,received.versions[0].id);
+ for(const [index,revision] of file.revisions.entries()){
+  const v=received.versions.find(v=>v.source?.revision===revision.id);
+  assert.equal(v.source.file,file.id);assert.equal(v.source.modifiedAt,modified[index]);assert.equal(v.checksum,revision.sha256);
+  const bytes=await call(owner,`/items/${imported.id}/bytes/${v.id}?download=true`);
+  assert.equal(bytes.status(),200);assert.equal(sha(await bytes.body()),revision.sha256);
+ }
+ assert.equal((await json(p.ana,`/items/${imported.id}`)).role,'commenter');
+ for(const person of [p.ben,p.cy]){
+  assert.equal((await call(person,`/items/${imported.id}`)).status(),403);
+  assert.equal((await call(person,`/items/${imported.id}/bytes/${received.item.current}?download=true`)).status(),403);
+ }
+ await apply.click();await results.getByText('Already imported',{exact:false}).waitFor();
+ assert.equal(await link.getAttribute('href')===replacement,true,'the retry keeps the first replacement URL');
+ assert.equal((await folders()).length,1);assert.equal((await json(owner,`/items/${target.id}`)).children.length,1);
+ const after=await details();
+ assert.deepEqual(after.versions.map(v=>v.id),received.versions.map(v=>v.id));
+ assert.deepEqual(after.grants,received.grants);assert.deepEqual(after.publicLinks,received.publicLinks);
+ const guest=await browser.newContext({viewport:{width,height:1000},ignoreHTTPSErrors:true});
+ const page=await guest.newPage();
+ try{
+  await page.goto(replacement);
+  await page.getByLabel('Email',{exact:true}).fill('cy@example.test');
+  const before=h.mails.length;
+  await press(page,'Email a PIN');assert.equal(h.mails.length,before,'an unmapped visitor cannot verify');
+  await page.getByLabel('Email',{exact:true}).fill('ben@example.test');await press(page,'Email a PIN');
+  const verification=h.mails.at(-1);assert.deepEqual(verification.to,['ben@example.test']);
+  await page.getByLabel('One-time PIN',{exact:true}).fill(verification.text.match(/PIN is (\d{6})/)[1]);
+  await press(page,'Verify PIN');
+  await page.getByText(filename,{exact:true}).first().waitFor();
+  await Promise.all([page.waitForNavigation(),page.getByRole('link',{name:'Preview',exact:true}).click()]);
+  assert.equal((await page.locator('pre').innerText()).trim(),originals[1]);
+ }finally{await guest.close();await owner.context().close()}
+ console.log(`PROBE MIGRATE-003 Dropbox move-in at ${width}: checked revisions, reviewed grants, named link and duplicate-free retry`);
+}
 // Reconcile the rendered access panel with current authority, including a concealed ancestor.
 async function accessJourney(p,width,space){
  const assertions=width===1440;
@@ -101,6 +190,7 @@ async function journey(width){
  assert.ok(inDrive.some(c=>c.name===`Budget ${width}.txt`&&c.type==='file')&&inDrive.some(c=>c.name===`Clients ${width}`&&c.type==='folder'));const harbor=(await json(p.mo,`/items/${(await json(p.mo,`/items/${inDrive.find(c=>c.name===`Clients ${width}`).id}`)).children[0].id}`)).children;
  assert.equal(sha(await (await call(p.mo,`/items/${harbor[0].id}/bytes/${(await json(p.mo,`/items/${harbor[0].id}`)).item.current}?download=true`)).body()),sha('Master services '+width));
  assert.match(await moveIn(),/^0 file\(s\) and 0 folder\(s\) added · 2 already there · 0 not added$/);
+ await dropboxJourney(p,width);
  await go(p.ana,`/app/spaces/${space}`);await open(p.ana,'New folder');await p.ana.getByLabel('Folder name').fill('Client');await press(p.ana,'Create folder');const client=id(p.ana);
  await open(p.ana,'New folder');await p.ana.getByLabel('Folder name').fill('Contracts');await press(p.ana,'Create folder');const contracts=id(p.ana);
  await uploadResumeJourney(h,p.ana,width,space,contracts);await go(p.ana,`/app/items/${contracts}`);

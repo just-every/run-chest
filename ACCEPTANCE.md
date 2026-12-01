@@ -1450,7 +1450,7 @@ Core · target · **partial** · Register R-14
 3. The comment arrives as an attributed thread with no notification, or is a named gap.
 
 **Evidence.** `tests/chest/browser-files.mjs`
-**Gap.** Dropbox zip and synced-folder import with the tree exists; a direct connection, team folders, permissions, links, versions and delta do not. A live team run is R-14.
+**Gap.** Dropbox zip and synced-folder import keep the tree. The owner can import a local history bundle with checked revision bytes, reviewed account mappings, approved file grants and named replacement links. Direct connection, team-folder membership, deleted and missing-file history, comments, delta and live R-14 evidence remain open.
 
 #### MIGRATE-004 — Box
 

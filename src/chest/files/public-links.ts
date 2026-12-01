@@ -6,7 +6,7 @@ import type { Session } from '../../modules/operator-auth/index.mjs'
 import { get } from '../store'
 import { insist, now, type Row } from '../model'
 import { commit, fresh, maybe, next, spaceItems, where } from './repo'
-import { chain, context, demand, descend, isAdmin, start, stillSharing, type State, type Who } from './access'
+import { chain, context, demand, descend, isAdmin, start, stillSharing, type Ctx, type State, type Who } from './access'
 import { hashPassword, randomToken, tokenHash, tokenShape } from './capability'
 import type { Item, PublicLink } from './model'
 import { normalizeLinkVersion, linkedVersion } from './link-versions'
@@ -31,7 +31,14 @@ export function limitOf(value: unknown) {
  const n = typeof value === 'string' ? Number(value) : value; insist(Number.isInteger(n) && (n as number) >= 1 && (n as number) <= 100_000, 'invalid_download_limit'); return n as number
 }
 export async function createPublicLink(env: Bindings, s: Session, w: Who, key: string, input: any) {
- const ctx = await context(env, w, key); demand(ctx, 'share'); insist(!ctx.state.noDownload || input.download === false, 'download_restricted', 403)
+ const ctx = await context(env, w, key), plan = await preparePublicLink(env, s, w, ctx, input)
+ await commit(env, s, [{ row: plan.row }], { fences: plan.fences, changes: [{ item: key, space: ctx.space.id, kind: 'access' }], audits: [plan.audit] })
+ return { link: describe(plan.row), url: plan.url }
+}
+// An import can publish the same policy-checked link in the batch that creates its file.
+export async function preparePublicLink(env: Bindings, s: Session, w: Who, ctx: Ctx, input: any, sourceExpiry?: string | null) {
+ const key = ctx.chain.at(-1)!.id
+ demand(ctx, 'share'); insist(!ctx.state.noDownload || input.download === false, 'download_restricted', 403)
  insist(await contentReadable(env,ctx.chain.at(-1)!.payload.versions,w.email,true),'classification_external_sharing_refused',403)
  const audience=externalAudience(input),policy=await sharePolicy(env,w,ctx,audience.guests??(audience.domain?[audience.domain]:['Anyone with this link']),input,audience.audience)
  insist(input.download === undefined || typeof input.download === 'boolean','invalid_download')
@@ -41,10 +48,11 @@ export async function createPublicLink(env: Bindings, s: Session, w: Who, key: s
  const choice=normalizeLinkVersion(ctx.chain.at(-1)!.payload,input)
  const snapshot=ctx.chain.at(-1)!.payload.type==='folder' && choice.versionMode==='pinned'?await folderSnapshot(env,ctx.chain.at(-1)!):null
  const password = input.password === undefined || input.password === '' ? null : await hashPassword(input.password)
- const expiry=linkDate(input.expires,input.zone),expires=audience.audience==='guests'?await newGuestExpiry(env,expiry):expiry
+ const expiry=sourceExpiry===undefined?linkDate(input.expires,input.zone):sourceExpiry
+ insist(!expiry || Date.parse(expiry)>Date.now(),'invalid_expiry')
+ const expires=audience.audience==='guests'?await newGuestExpiry(env,expiry):expiry
  const secret = randomToken(publicPrefix), row = fresh<PublicLink>('public-link', { ...audience, ...choice, role:input.role ?? 'viewer', noReshare:true, ...(snapshot?{snapshot:snapshot.files}:{}), download: input.download ?? true, item: key, tokenHash: await tokenHash(secret), password, expires, limit: limitOf(input.limit), downloads: 0, createdBy: s.operator.email, at: now() })
- await commit(env, s, [{ row }], { fences: [...ctx.fences,...policy.fences,...(snapshot?.fences??[])], changes: [{ item: key, space: ctx.space.id, kind: 'access' }], audits: [{ action: 'link.create', object: key, detail: { ...policy.audit, link: row.id, audience: audience.audience, role:row.payload.role, versionMode: choice.versionMode, version: choice.version, download: row.payload.download, password: !!password, expires: row.payload.expires, limit: row.payload.limit } }] })
- return { link: describe(row), url: `${env.AUTH_ORIGIN}/l/${secret}` }
+ return { row, url: `${env.AUTH_ORIGIN}/l/${secret}`, fences: [...ctx.fences,...policy.fences,...(snapshot?.fences??[])], audit: { action: 'link.create', object: key, detail: { ...policy.audit, link: row.id, audience: audience.audience, role:row.payload.role, versionMode: choice.versionMode, version: choice.version, download: row.payload.download, password: !!password, expires: row.payload.expires, limit: row.payload.limit } } }
 }
 // The creator, anyone who may share the item now, or an admin revokes in one step; it only narrows access, so it works
 // on a trashed item too.
