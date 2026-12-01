@@ -6125,7 +6125,7 @@
       "executable": false
     },
     "tests/chest/browser-preview.mjs": {
-      "sha256": "512ab10c60934ad2d5ab0de046b4689ac5a772bc43288f8cf7a4b73d1f912ae2",
+      "sha256": "5ec281f758e2946023214a5c4134e9b5162c76e99f4982d457d0b66e9c1ff134",
       "executable": false
     },
     "tests/chest/browser-quota.mjs": {

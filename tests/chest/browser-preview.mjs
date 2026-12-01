@@ -61,7 +61,7 @@ export async function mediaPreviewJourney({page,owner,reader,h,width}) {
    const response=await fetch(source,{cache:'no-store',headers:{range}});
    return {status:response.status,error:(await response.json()).error,range:response.headers.get('content-range')};
   },{source,range});
-  assert.deepEqual(denied,{status:403,error:'forbidden',range:null});
+  assert.deepEqual(denied,{status:403,error:'download_restricted',range:null});
   assert.equal((await page.reload()).status(),200,'the viewer still has file access');
   assert.equal(await page.locator('.media-preview').count(),0);
  }
