@@ -63,9 +63,8 @@ export async function upload(env: Bindings, s: Session, key: string, request: Re
  if (base === item.payload.current) return { conflict: false, item: (await addVersion(env, s, w, key, body, { device }, 'sync client', { expectedVersion: base })).id }
  insist(item.payload.versions.some(v => v.id === base), 'unknown_base_version', 409)
  const deviceName = (await get<{ name: string }>(env, 'device', device)).payload.name
- const {restricted,noDownload,grants} = item.payload
  const copy = await createItem(env, s, w, { space: item.payload.space, parent: item.payload.parent, name: conflictName(item.payload.name, deviceName, new Set((await siblings(env, item.payload.space, item.payload.parent)).map(r => r.payload.name.toLowerCase()))), device }, 'conflict copy', body, {
-  conflictAccess: {restricted,noDownload,grants},
+  conflictSource: item,
   fences: ctx.fences,
   ops: row => [{ row: fresh<SyncConflict>('sync-conflict', {
    owner: s.operator.email, device, item: key, offlineVersion: row.payload.current!,

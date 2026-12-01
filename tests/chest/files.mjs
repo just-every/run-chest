@@ -431,7 +431,7 @@ try{
   const later=await(await sync(`/sync/changes?cursor=${completed.cursor}`)).json();assert.equal(later.changes.find(c=>c.id===conflict.kept).item.name,'After catch-up boundary.txt');
   const restricted=await upload(people.mo,{parent:space.contracts,name:'Confidential '.repeat(18).trim()+'.txt',base64:b64('initial restricted original')});
   await h.api(`/items/${restricted.id}/settings`,people.mo,{restricted:true,noDownload:true});
-  await h.api(`/items/${restricted.id}/shares`,people.mo,{principal:'ana@example.test',role:'contributor'});
+  await h.api(`/items/${restricted.id}/shares`,people.mo,{principal:'ana@example.test',role:'editor'});
   await h.api(`/items/${restricted.id}/versions`,people.mo,{base64:b64('remote restricted original')});
   const restrictedConflict=await sync(`/sync/items/${restricted.id}/content`,{
    method:'PUT',headers:{'if-match':restricted.payload.current},body:'restricted offline original',

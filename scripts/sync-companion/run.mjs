@@ -157,23 +157,31 @@ async function synchronize(disk, api, record, remote, save, remoteFiles) {
 
 async function resolveConflict(disk, api, record, folder, save, remoteFiles) {
   const local = await measure(disk, record);
-  if (!local) throw new SyncError('local_file_missing');
   const result = await api.applyConflict({ folder, item: record.item, copy: record.conflictItem,
-    localChecksum: local.checksum, localSize: local.size });
+    localChecksum: local?.checksum ?? null, localSize: local?.size ?? 0 });
   if (result?.resolution === null) return;
   const current = (await remoteFiles()).find(item => item.id === record.item);
   if (!current?.download) throw new SyncError('access_or_scope_changed', 403);
   if (current.problem || current.path !== record.path) throw new SyncError(current.problem ?? 'remote_path_changed');
-  const version = versionOf(current), chosen = result?.resolution;
-  if (chosen?.id !== version.id || chosen.checksum !== version.checksum || chosen.size !== version.size) {
-    throw new SyncError('sync_conflict_changed');
+  const chosen = versionOf({version: result?.resolution}), expected = result?.local;
+  if (!expected || !/^[a-f0-9]{64}$/.test(expected.checksum) || !Number.isSafeInteger(expected.size) || expected.size < 0) {
+    throw new SyncError('invalid_conflict_receipt');
   }
-  await verifyAndInstall(disk, api, record, version, local, save);
+  if (local && !sameBytes(local, chosen) && !sameBytes(local, expected)) {
+    // A committed choice never overwrites edits made after the bytes it covered.
+    // Keep the old base so the next run reconciles the newer edit as a conflict.
+    delete record.conflictItem;
+    status(record, 'queued', 'local_changed_after_resolution');
+    return;
+  }
+  await verifyAndInstall(disk, api, record, chosen, local, save);
   delete record.conflictItem;
 }
 
+const sameBytes = (local, version) => local?.checksum === version.checksum && local?.size === version.size;
+
 async function verifyAndInstall(disk, api, record, version, local, save) {
-  if (!local || local.checksum !== version.checksum || local.size !== version.size) {
+  if (!sameBytes(local, version)) {
     const staging = await download(disk, api, record, version, save);
     local = await disk.install(record.path, staging, local);
     delete record.transfer;
@@ -181,7 +189,7 @@ async function verifyAndInstall(disk, api, record, version, local, save) {
     await verifyRemote(api, record.item, version);
     local = await measure(disk, record);
   }
-  if (!local || local.checksum !== version.checksum || local.size !== version.size) throw new SyncError('local_checksum_mismatch');
+  if (!sameBytes(local, version)) throw new SyncError('local_checksum_mismatch');
   record.baseVersion = version.id; record.baseChecksum = version.checksum;
   record.localChecksum = local.checksum; record.localSize = local.size;
   record.receipt = { version: version.id, localChecksum: local.checksum, remoteChecksum: version.checksum, size: local.size, verifiedAt: new Date().toISOString() };

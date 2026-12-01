@@ -10,7 +10,7 @@ import type { FileVersion } from '../files/model'
 import type { Device } from '../files/devices'
 import { assertContent } from '../content-security/scan'
 import { guardDownload, protect } from '../upload-protection/guard'
-import { conflictKey, grantKey, reportKey, type ConflictPicker, type Diagnosis, type Grant, type LocalFile, type Report, type ReportRow, type SyncConflict } from './model'
+import { conflictKey, grantKey, reportKey, type ConflictBytes, type ConflictPicker, type Diagnosis, type Grant, type LocalFile, type Report, type ReportRow, type SyncConflict } from './model'
 const HASH = /^[a-f0-9]{64}$/
 const safePath = (path: unknown): path is string => typeof path === 'string' && path.length > 0 && path.length <= 4096 && !/[\x00-\x1f\\]/.test(path) && !path.startsWith('/') && !path.split('/').some(p => !p || p === '.' || p === '..' || p === '.chest-sync')
 async function device(env: Bindings, s: Session, key: string) {
@@ -74,13 +74,14 @@ async function diagnose(env: Bindings,s: Session,row: ReportRow): Promise<Diagno
     try {
      const copy=await context(env,w,f.conflictItem);demand(copy,'view')
      if(copy.chain.some(node=>node.id===p.folder))conflictItem=f.conflictItem
-     if(conflictItem && allowed(ctx,'contribute') && allowed(ctx,'download') && allowed(current,'contribute')){
+     if(conflictItem && f.state==='conflicted' && allowed(ctx,'contribute') && allowed(ctx,'download') && allowed(current,'contribute')){
       const conflict=await preservedConflict(env,p.owner,p.device,f.item,conflictItem,p.folder,current,copy)
       if(conflict){
        const choice=conflict.row.payload.choice
-       const waiting=choice?.folder===p.folder && (choice.appliedVersion??choice.remoteVersion)===v.id ? choice.side : undefined
-       if(matches(f.localChecksum,f.localSize,conflict.offline) || waiting && choice?.appliedVersion && matches(f.localChecksum,f.localSize,v)){
-        picker={remoteVersion:v.id,canKeepOffline:mayPromoteOffline(current),waiting}
+       const applicable=choice?.appliedVersion || choice?.remoteVersion===v.id && matches(f.localChecksum,f.localSize,choice.local??conflict.offline)
+       const waiting=choice?.folder===p.folder && applicable ? choice.side : undefined
+       if(waiting || (!choice?.appliedVersion && f.localChecksum)){
+        picker={remoteVersion:v.id,offlineChecksum:conflict.offline.checksum,localEdited:!matches(f.localChecksum,f.localSize,conflict.offline),canKeepOffline:mayPromoteOffline(current),waiting}
        }
       }
      }
@@ -111,7 +112,8 @@ export async function authorizeResume(env: Bindings,s: Session,input: any) {
  return {authorized:true,setting:'resume',status:'waiting_for_device'}
 }
 
-const matches = (checksum: unknown, size: unknown, version: FileVersion) => checksum===version.checksum && size===version.size
+const matches = (checksum: unknown, size: unknown, version: ConflictBytes) => checksum===version.checksum && size===version.size
+const byteIdentity = ({checksum,size}: ConflictBytes) => ({checksum,size})
 function mayPromoteOffline(ctx: Ctx) {
  const item=ctx.chain.at(-1)!.payload
  return !(item.approved && effectiveGovernance(ctx,item))
@@ -148,13 +150,13 @@ export async function authorizeConflict(env: Bindings,s: Session,input: any) {
  const report=await get<Report>(env,'sync-report',reportKey(deviceId,folderId))
  insist(report.revision===revision,'sync_report_changed',409)
  const file=report.payload.files.find(f=>f.item===item)
- insist(file?.conflictItem,'sync_conflict_unavailable',409)
+ insist(file?.conflictItem && file.state==='conflicted' && file.localChecksum,'sync_conflict_unavailable',409)
  const {row,offline,current,remote,fences}=await conflictScope(env,s,await who(env,s),deviceId,folderId,item,file.conflictItem)
- insist(remote.id===remoteVersion && matches(file.localChecksum,file.localSize,offline),'sync_conflict_changed',409)
+ insist(remote.id===remoteVersion,'sync_conflict_changed',409)
  insist(side==='server' || mayPromoteOffline(current),'conflict_requires_review',409)
  const previous=row.payload.choice
- insist(!previous || (previous.appliedVersion??previous.remoteVersion)!==remote.id,'sync_choice_already_saved',409)
- const choice={side,folder:folderId,remoteVersion:remote.id}
+ insist(!previous?.appliedVersion && !(previous?.remoteVersion===remote.id && matches(file.localChecksum,file.localSize,previous.local??offline)),'sync_choice_already_saved',409)
+ const choice={side,folder:folderId,remoteVersion:remote.id,local:{checksum:file.localChecksum,size:file.localSize}}
  await commit(env,s,[{row:next(row,{...row.payload,choice}),previous:row}],{
   fences:[report,...fences],audits:[{action:'sync.conflict.choose',object:item,detail:{device:deviceId,copy:file.conflictItem,side,remoteVersion:remote.id,offlineVersion:offline.id}}],
  })
@@ -167,6 +169,7 @@ export async function applyConflict(env: Bindings,s: Session,input: any) {
  insist(input && typeof input==='object','invalid_sync_repair')
  const {folder:folderId,item:itemId,copy:copyId,localChecksum,localSize}=input
  insist([folderId,itemId,copyId].every(v=>typeof v==='string' && v.length>0 && v.length<=200),'invalid_sync_repair')
+ insist((localChecksum===null || typeof localChecksum==='string' && HASH.test(localChecksum)) && Number.isSafeInteger(localSize) && localSize>=0,'invalid_sync_repair')
  const saved=await maybe<SyncConflict>(env,'sync-conflict',conflictKey(copyId))
  if(!saved || saved.payload.owner!==s.operator.email || saved.payload.device!==deviceId || saved.payload.item!==itemId || saved.payload.choice?.folder!==folderId)return {resolution:null}
  const {row,offline,current,copy,item,remote,fences}=await conflictScope(env,s,await who(env,s),deviceId,folderId,itemId,copyId)
@@ -174,19 +177,26 @@ export async function applyConflict(env: Bindings,s: Session,input: any) {
  insist(!report.payload.paused,'queue_paused',409)
  insist(report.payload.files.some(f=>f.item===itemId && f.conflictItem===copyId && f.state==='conflicted'),'sync_conflict_unavailable',409)
  const choice=row.payload.choice
- insist(choice && choice.folder===folderId && remote.id===(choice.appliedVersion??choice.remoteVersion),'sync_conflict_changed',409)
- insist(matches(localChecksum,localSize,offline) || choice.appliedVersion && matches(localChecksum,localSize,remote),'local_conflict_changed',409)
+ insist(choice && choice.folder===folderId,'sync_conflict_changed',409)
+ const local=byteIdentity(choice.local??offline)
+ const applied=choice.appliedVersion && item.payload.versions.find(v=>v.id===choice.appliedVersion)
+ if(choice.appliedVersion)insist(applied,'conflict_version_unavailable',409)
+ else {
+  insist(remote.id===choice.remoteVersion,'sync_conflict_changed',409)
+  insist(matches(localChecksum,localSize,local),'local_conflict_changed',409)
+ }
+ let chosen=applied||remote
  await guardDownload(env,s,item)
  await guardDownload(env,s,copy)
  await assertContent(env,offline.checksum)
- await assertContent(env,remote.checksum)
+ await assertContent(env,chosen.checksum)
  const original=await env.BLOBS.head(`sha256/${offline.checksum}`)
- const server=await env.BLOBS.head(`sha256/${remote.checksum}`)
- insist(original?.size===offline.size && server?.size===remote.size,'blob_missing',503)
+ const server=await env.BLOBS.head(`sha256/${chosen.checksum}`)
+ insist(original?.size===offline.size && server?.size===chosen.size,'blob_missing',503)
 
- let chosen=remote
- if(!choice.appliedVersion){
+ if(!applied){
   const ops: Op[]=[]
+  const beforePublication=current.fences.length
   if(choice.side==='offline'){
    insist(mayPromoteOffline(current),'conflict_requires_review',409)
    await protect(env,s,{item,space:item.payload.space,parent:item.payload.parent,name:item.payload.name},null,offline)
@@ -197,9 +207,9 @@ export async function applyConflict(env: Bindings,s: Session,input: any) {
   }
   ops.push({row:next(row,{...row.payload,choice:{...choice,appliedVersion:chosen.id}}),previous:row})
   await commit(env,s,ops,{
-   fences:[report,...fences,...current.fences],changes:choice.side==='offline'?[{item:item.id,space:item.payload.space,kind:'version'}]:[],
+   fences:[report,...fences,...current.fences.slice(beforePublication)],changes:choice.side==='offline'?[{item:item.id,space:item.payload.space,kind:'version'}]:[],
    audits:[{action:'sync.conflict.apply',object:item.id,detail:{device:deviceId,copy:copyId,side:choice.side,version:chosen.id,remoteVersion:remote.id,offlineVersion:offline.id}}],
   })
  }
- return {resolution:{id:chosen.id,checksum:chosen.checksum,size:chosen.size}}
+ return {resolution:{id:chosen.id,...byteIdentity(chosen)},local}
 }

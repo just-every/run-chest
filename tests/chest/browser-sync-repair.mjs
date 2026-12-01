@@ -49,12 +49,14 @@ try {
   for(const [name,content] of Object.entries(contents))assert.equal(hash(await readFile(join(root,name))),hash(content));
   let report=(await h.api('/sync-repair',member)).find(r=>r.device===enrolled.device.id);assert.equal(report.state,'verified');
   assert.ok(report.files.every(f=>f.state==='verified'));
+  await h.stop();
   await writeFile(join(root,'Plan.txt'),'Locally revised Harbor plan');
   const offlineBudget='Offline budget: 27000 USD',remoteBudget='Remote budget: 29000 USD';
   const offlineSchedule='Wednesday arrival',remoteSchedule='Friday arrival';
   await writeFile(join(root,'Budget.txt'),offlineBudget);
   await writeFile(join(root,'Schedule.txt'),offlineSchedule);
   await writeFile(join(root,'Private.txt'),'Private local edit retained');
+  await h.start();
   await h.api(`/items/${files['Budget.txt'].id}/versions`,owner,{base64:Buffer.from(remoteBudget).toString('base64')});
   await h.api(`/items/${files['Schedule.txt'].id}/versions`,owner,{base64:Buffer.from(remoteSchedule).toString('base64')});
   await h.api(`/items/${files['Private.txt'].id}/settings`,owner,{restricted:true});
@@ -105,36 +107,57 @@ try {
   assert.equal((await pausedChoice.json()).error,'queue_paused');
   await page.reload();
   await Promise.all([page.waitForNavigation(),page.getByRole('button',{name:'Authorize this paused queue to resume',exact:true}).click()]);
+  const laterOfflineBudget='Offline budget: 28000 USD, still being edited';
+  await writeFile(join(root,'Budget.txt'),laterOfflineBudget);
+  const afterLocalEdit=await runCompanion(options);
+  assert.equal(afterLocalEdit.files.find(f=>f.item===budgetId).reason,'local_conflict_changed');
+  assert.equal((await item(budgetId)).item.current,remoteVersion,'a choice cannot replace bytes edited after it was saved');
+  assert.equal(hash(await readFile(join(root,'Budget.txt'))),hash(laterOfflineBudget));
+  await pick('Budget.txt',side);
+  const laterRemoteBudget='Remote budget: 30000 USD, after the choice';
+  let chosenVersion=remoteVersion;
   if(side==='offline'){
    let lost=false;
    await runCompanion({...options,fetch:async(url,init)=>{
     const response=await transport(url,init);
     if(!lost && new URL(url).pathname==='/api/chest/sync/repair/conflict' && JSON.parse(init.body).item===budgetId){
      assert.equal(response.status,200);lost=true;
+     chosenVersion=(await response.json()).resolution.id;
      throw Error('test lost resolution receipt');
     }
     return response;
    }});
    assert.ok(lost);
+   assert.equal((await item(budgetId)).item.current,chosenVersion,'the first apply made the chosen original current');
+   await h.api(`/items/${budgetId}/versions`,owner,{base64:Buffer.from(laterRemoteBudget).toString('base64')});
   }
   await h.stop();await h.start();await runCompanion(options);
   await h.stop();await h.start();await runCompanion(options);
   const after=await item(budgetId);
-  assert.equal(await originalHash(budgetId,after.item.current),hash(winner));
+  const currentBudget=side==='offline'?laterRemoteBudget:winner;
+  assert.equal(await originalHash(budgetId,after.item.current),hash(currentBudget));
+  assert.equal(await originalHash(budgetId,chosenVersion),hash(winner));
   assert.equal(await originalHash(budgetId,remoteVersion),hash(remoteBudget));
   assert.equal(await originalHash(budget.conflictItem,offlineVersion),hash(offlineBudget));
-  assert.equal(after.versions.length,before.versions.length+(side==='offline'?1:0),'a replay never creates an extra version');
-  assert.equal(hash(await readFile(join(root,'Budget.txt'))),hash(winner));
-  if(side==='server'){
-   const retained=join(root,'.chest-sync','retained');
-   const copies=await Promise.all((await readdir(retained)).map(name=>readFile(join(retained,name))));
-   assert.ok(copies.some(bytes=>hash(bytes)===hash(offlineBudget)),'replacing the working file keeps its prior bytes privately');
-  }
+  assert.equal(after.versions.length,before.versions.length+(side==='offline'?2:0),'a replay never creates an extra version');
+  assert.equal(hash(await readFile(join(root,'Budget.txt'))),hash(currentBudget));
+  const retained=join(root,'.chest-sync','retained');
+  const copies=await Promise.all((await readdir(retained)).map(name=>readFile(join(retained,name))));
+  assert.ok(copies.some(bytes=>hash(bytes)===hash(laterOfflineBudget)),'replacing the working file keeps its prior bytes privately');
   report=(await h.api('/sync-repair',member)).find(r=>r.device===enrolled.device.id);
   assert.equal(report.files.find(f=>f.path==='Budget.txt').state,'verified');
   await page.goto(h.origin+`/app/items/${folder.id}`);
   assert.equal(await page.getByRole('heading',{name:'Sync conflict: Budget.txt was edited on two devices',exact:true}).count(),0);
   await page.getByRole('heading',{name:'Sync conflict: Schedule.txt was edited on two devices',exact:true}).waitFor();
+  await shot('remaining-conflict');
+  await page.getByRole('link',{name:'Choose a version in Sync repair',exact:true}).click();
+  await page.getByRole('heading',{name:'Sync repair',exact:true}).waitFor();
+  await pick('Schedule.txt','offline');
+  const laterRemoteSchedule='Saturday arrival';
+  await h.api(`/items/${scheduleId}/versions`,owner,{base64:Buffer.from(laterRemoteSchedule).toString('base64')});
+  const stale=await runCompanion(options);
+  assert.equal(stale.files.find(f=>f.item===scheduleId).reason,'sync_conflict_changed');
+  assert.equal(hash(await readFile(join(root,'Schedule.txt'))),hash(offlineSchedule));
   await pick('Schedule.txt','offline');
   const pending=report.files.find(f=>f.path==='Schedule.txt'),scheduleVersion=(await item(scheduleId)).item.current;
   await h.api(`/items/${scheduleId}/settings`,owner,{restricted:true});
@@ -143,7 +166,7 @@ try {
   await h.stop();await h.start();await runCompanion(options);
   const schedule=await item(scheduleId,owner);
   assert.equal(schedule.item.current,scheduleVersion);
-  assert.equal(await originalHash(scheduleId,scheduleVersion,owner),hash(remoteSchedule));
+  assert.equal(await originalHash(scheduleId,scheduleVersion,owner),hash(laterRemoteSchedule));
   assert.equal(hash(await readFile(join(root,'Schedule.txt'))),hash(offlineSchedule));
   assert.equal(await readFile(join(root,'Private.txt'),'utf8'),'Private local edit retained');
   assert.equal((await h.api('/sync-repair',owner)).length,0,'a different user gets no local queue telemetry');

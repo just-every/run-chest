@@ -31,15 +31,16 @@ the local bytes. The companion preserves the local file and reports the conflict
 copy for a person to inspect.
 
 In **Sync repair**, open the server file and the preserved conflict copy, then
-choose **Keep the server version current** or **Make the offline copy current**.
+choose **Keep the server version current** or **Make the preserved offline copy current**.
 Save the choice and run the companion again. The choice applies to the versions
-shown and uses the device's current access. If the server file changes while
-the choice is pending, review the new version before choosing again. If access
-is removed, the local edit stays on disk. Choices on a paused queue wait for
-resume. The offline choice adds a version to the server file. The server
-choice updates the local working file and keeps the prior local bytes under
-`.chest-sync/retained/`. Both originals stay available through the server file's
-version history and the named conflict copy. Files with an approved version
+shown and uses the device's current access. If either the server version or
+the working file changes while the choice is pending, review the change and
+choose again. If access is removed, the local edit stays on disk. Choices
+on a paused queue wait for resume. The offline choice adds a version to the
+server file. When a choice replaces the working file, the companion keeps its
+prior bytes under `.chest-sync/retained/`. Both originals stay available through
+the server file's version history and the named conflict copy, which starts
+with the source file's restrictions. Files with an approved version
 still require ordinary review before a replacement can become current.
 For conflicts created before this picker was available, recover the originals
 from the named copy and the server file's version history.
@@ -77,8 +78,9 @@ Revoked access, unsafe paths and uncertain upload outcomes wait for a person.
 For an interrupted content upload with no receipt, check the remote version
 history and conflict items, preserve the wanted local bytes and reconcile them
 before starting with a new local root. For a saved conflict choice, rerun the
-companion after an interruption. Chest can return the result of the same choice,
-and the companion verifies the chosen bytes before reporting success.
+companion after an interruption. Chest returns the recorded version of a
+committed choice, even if another edit has since become current. The companion
+verifies that version and reconciles later edits through the normal queue.
 
 This bounded companion handles up to 500 tracked files per folder/root. It does
 not upload newly created local files, propagate local deletion or rename, move

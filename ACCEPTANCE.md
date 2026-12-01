@@ -389,7 +389,7 @@ Core · target · **partial** · Rules D-2
 3. After a permission revocation, the reconnect writes nothing remotely and keeps the local copy.
 
 **Evidence.** `tests/chest/files.mjs`; `tests/chest/browser-sync-repair.mjs`
-**Gap.** The folder companion preserves divergent edits, and its Sync repair picker selects the current copy while retaining both originals. Native pinning, mirror-to-stream switches, delete versus edit and case-only renames remain open.
+**Gap.** The folder companion resolves divergent edits in Sync repair, retains both originals across restart, and refuses a pending choice after revocation. Native pinning, mirror-to-stream switches, moved parents, delete versus edit and case-only renames remain open.
 
 #### SYNC-003 — Sync status and device control
 

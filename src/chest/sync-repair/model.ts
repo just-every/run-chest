@@ -5,14 +5,15 @@ export type Grant = { owner: string; device: string; folder: string; report: str
 export const reportKey = (device: string, folder: string) => `sync-report:${JSON.stringify([device,folder])}`
 export const grantKey = (device: string, folder: string) => `sync-grant:${JSON.stringify([device,folder])}`
 export type ConflictSide = 'offline' | 'server'
+export type ConflictBytes = { checksum: string; size: number }
 export type SyncConflict = {
  owner: string
  device: string
  item: string
  offlineVersion: string
- choice?: { side: ConflictSide; folder: string; remoteVersion: string; appliedVersion?: string }
+ choice?: { side: ConflictSide; folder: string; remoteVersion: string; local?: ConflictBytes; appliedVersion?: string }
 }
 export const conflictKey = (copy: string) => `sync-conflict:${copy}`
-export type ConflictPicker = { remoteVersion: string; canKeepOffline: boolean; waiting?: ConflictSide }
+export type ConflictPicker = { remoteVersion: string; offlineChecksum: string; localEdited: boolean; canKeepOffline: boolean; waiting?: ConflictSide }
 export type Diagnosis = { id: string; revision: string; device: string; folder: string; deviceName: string; folderName: string; at: string; freeBytes: number; paused: boolean; canResume: boolean; resumeAuthorized?: boolean; files: { item: string; path: string; state: string; reason: string; localChecksum?: string|null; remoteChecksum?: string; conflictItem?: string; picker?: ConflictPicker }[]; state: string }
 export type ReportRow = Row<Report>

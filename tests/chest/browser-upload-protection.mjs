@@ -47,5 +47,12 @@ try{
  assert.equal((await h.api(`/items/${pdf.id}`,other)).item.current,pdf.payload.current);
  const deviceIncident=(await h.api('/upload-protection',other)).find(i=>i.device);assert.ok(deviceIncident);
  await h.api(`/upload-protection/${deviceIncident.id}`,other,{action:'keep'});await h.api(`/upload-protection/${deviceIncident.id}`,other,{action:'resume'});
+ await h.api(`/items/${pdf.id}/versions`,other,{base64:b64('%PDF-1.7\nremotely revised terms')});
+ const syncHeaders={authorization:`Bearer ${token}`};
+ const staleUpload=await h.fetch(`/api/chest/sync/items/${pdf.id}/content`,{method:'PUT',headers:{...syncHeaders,'if-match':pdf.payload.current},body:suspect});
+ assert.equal(staleUpload.status,423,'a stale base still checks the changed bytes against the source file');
+ const tree=await h.fetch('/api/chest/sync/tree',{headers:syncHeaders});
+ assert.equal(tree.status,200);
+ assert.ok(!(await tree.json()).items.some(file=>file.name.includes('Agreement (conflicted copy')));
  console.log('SECURITY-003 browser/server slice passed: held custody, restart, session/device isolation, conflicts, release and resume at 1440/390');
 }finally{await browser?.close();await h.close()}
