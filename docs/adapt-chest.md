@@ -49,7 +49,9 @@ run `rer import --input exports/records.rer --yes` before running setup.
 Use the same owner email and branding answers during setup. Branding comes
 from those answers. The archive carries the records and policy, with new
 credentials generated during setup. Start `rer dev` and repeat the Library
-search to check the round trip. See [local backup and restore](../RUN-LOCALLY.md#install-for-a-real-owner).
+search to check the round trip. Sharing links and file requests keep their
+definitions in the archive as history. Create new links and requests to share
+from the restored installation. See [local backup and restore](../RUN-LOCALLY.md#install-for-a-real-owner).
 
 ## Sharing workflow
 

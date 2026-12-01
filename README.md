@@ -112,9 +112,10 @@ rer check --profile first-party
 
 Import requires an empty destination. Full local archives include originals,
 all versions, metadata, portable people/groups/roles/grants, responsibilities,
-review decisions, evidence, trash, audit and import custody. Authentication
-sessions, links, development credentials and provider secrets are
-excluded. Run setup after restore to create new local credentials, then invite
+review decisions, evidence, trash, audit and import custody. Sharing links and
+file requests are retained as inactive history. Authentication sessions,
+sharing link and file request credentials, development credentials and provider
+secrets are excluded. Run setup after restore to create new local credentials, then invite
 staff again using the same portable email identities. Old credentials cannot
 open the restored installation. Keep archives under `exports/`, outside served
 assets; export refuses public directories and builds refuse archived public data.

@@ -78,6 +78,7 @@ export async function adoptionFlow({ root, browser, origin, devKey }) {
   const original = await readFile(originalPath);
   const delivery = await json(page, origin, '/items', { space, name: 'Café delivery.txt', base64: original.toString('base64') });
   const publicLink = await json(page, origin, `/items/${delivery.id}/public-links`, {});
+  const links = [publicLink];
   const visitor = await browser.newContext();
   try {
    assert.equal((await visitor.request.get(publicLink.url)).status(), 200);
@@ -93,6 +94,7 @@ export async function adoptionFlow({ root, browser, origin, devKey }) {
    const path = `/items/${delivery.id}/links`;
    assert.equal((await page.request.post(origin + '/api/chest' + path, { headers: { origin }, data: { audience: 'public' } })).status(), 403);
    const guest = await json(page, origin, path, { audience: 'guests', guests: ['manager@cafe.example'] });
+   links.push(guest, await json(page, origin, path, { audience: 'organisation', discoverable: true }));
    const gate = await visitor.request.get(guest.url);
    assert.equal(gate.status(), 200);
    assert.ok((await gate.text()).includes('Kettle &amp; Crumb'), 'guest verification uses the installation name');
@@ -102,6 +104,6 @@ export async function adoptionFlow({ root, browser, origin, devKey }) {
   assert.equal(policy.allowPublic, false);
   assert.equal(policy.defaultAudience, 'restricted');
   console.log('Kettle & Crumb setup, typed Library filing, field search and recipient-scoped link policy passed.');
-  return { brand, record, schema, original, policy, accountCode };
+  return { brand, record, schema, original, policy, accountCode, links, delivery: delivery.id };
  } finally { await page.close(); }
 }

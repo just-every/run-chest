@@ -12,6 +12,14 @@ export async function restoreJourney({root,target,port,oldCookie,expected,oldMem
  assert.deepEqual(graph.find(r=>r.id===custody.group.id).payload,custody.group.payload);
  assert.deepEqual(graph.find(r=>r.id===custody.trash.id).payload,custody.trash.payload);assert.equal(custody.trash.payload.trash,true);
  assert.deepEqual(graph.find(r=>r.id===custody.imported.id).payload,custody.imported.payload);assert.equal(custody.imported.payload.private,true);assert.ok(custody.imported.payload.source);
+ for(const {link} of adoption.links){
+  const archived=graph.find(r=>r.id===link.id);
+  assert.equal(archived.kind,link.audience==='organisation'?'archived-link':'archived-public-link');
+  assert.equal(archived.payload.item,adoption.delivery);
+  assert.equal(archived.payload.audience,link.audience);
+  assert.deepEqual(archived.payload.guests,link.guests);
+  assert.ok(!Object.hasOwn(archived.payload,'tokenHash')&&!Object.hasOwn(archived.payload,'password'),'archive contains share history without credentials');
+ }
  assert.ok(expected.payload.versions.some(v=>v.state==='submitted'));assert.ok(expected.payload.approved);
  assert.ok(before[0].objects.length>0);assert.ok(before[0].excludedTables.some(n=>n==='oa_sessions'));assert.ok(before[0].excludedTables.includes('chest_device_credentials'),'sync device credentials never leave the installation');assert.ok(before[0].tables.some(t=>t.name==='chest_records'));
  // A filename change, JSON spacing and a long prefix must not publish private data.
@@ -55,7 +63,13 @@ export async function restoreJourney({root,target,port,oldCookie,expected,oldMem
  assert.equal(original.status,200);
  assert.deepEqual(Buffer.from(await original.arrayBuffer()),adoption.original);
  assert.deepEqual((await(await fetch(origin+'/api/chest/link-policy',{headers})).json()).defaults,adoption.policy);
- assert.equal((await(await fetch(origin+query,{headers:{...headers,cookie:memberCookie}})).json()).count,0);
+ for(const {url} of adoption.links){
+  const response=await fetch(origin+new URL(url).pathname,{headers,redirect:'manual'});
+  assert.equal(response.status,404,'restored share history cannot open a file');
+ }
+ const memberHeaders={...headers,cookie:memberCookie};
+ assert.equal((await(await fetch(origin+'/api/chest/search?q=Caf%C3%A9%20delivery',{headers:memberHeaders})).json()).count,0);
+ assert.equal((await(await fetch(origin+query,{headers:memberHeaders})).json()).count,0);
  const lobby=await(await fetch(origin)).text();
  assert.match(lobby,/<span class="word" data-rer-name>Chest<\/span>/);
  assert.ok(!lobby.includes(adoption.brand.APP_PURPOSE),'installation branding stays with the source checkout');
