@@ -10,6 +10,33 @@ In **Sync devices**, enroll a device and keep its one-time credential private.
 Supply it through `CHEST_DEVICE_TOKEN` in the companion process's environment,
 using a private secret manager or environment file outside this checkout and any
 served directory. Do not put a credential in arguments, source or shell history.
+
+## Open from a file page
+
+On the computer you paired, start the companion with a private cache directory
+and the absolute path to a trusted editor executable that accepts a file path.
+Use a different cache directory from any folder sync.
+
+```sh
+node scripts/sync-companion/cli.mjs --origin https://chest.example --desktop --root /private/path/chest-edits --editor /path/to/editor
+```
+
+On the file page, choose **Open in desktop app**, select the paired device and
+click **Open on device**. The running companion has two minutes to pick up the
+request. It verifies the selected file's bytes before opening it. Keep the
+companion running while you work. Saves to that local file, including saves
+that replace it by renaming a temporary file, become versions of the original
+Chest file. If a newer remote version already exists, Chest keeps your edit as a
+conflict copy. To pick up a local save made while the companion was stopped,
+restart it with the same cache directory and device. The companion keeps local
+edits when it cannot sync them and reports the reason in its terminal.
+
+This mode requires download and edit access and handles files smaller than
+20 MB. On macOS, use the editor executable inside the app bundle. On Windows,
+use the editor's `.exe` path.
+
+## Sync a folder
+
 Choose the folder's stable ID and a local directory that is not served publicly.
 
 ```sh

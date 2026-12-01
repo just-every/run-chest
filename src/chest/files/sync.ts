@@ -52,7 +52,7 @@ const conflictName = (name: string, device: string, taken: Set<string>) => {
 export async function upload(env: Bindings, s: Session, key: string, request: Request) {
  const w = await who(env, s), base = request.headers.get('if-match'), body = new Uint8Array(await request.arrayBuffer()), device = (s as any).device as string
  const ctx = await context(env, w, key), item = ctx.chain.at(-1)!; demand(ctx, 'contribute'); insist(item.payload.type === 'file', 'not_a_file'); insist(base, 'base_version_required', 428)
- if (base === item.payload.current) return { conflict: false, item: (await addVersion(env, s, w, key, body, { device }, 'sync client')).id }
+ if (base === item.payload.current) return { conflict: false, item: (await addVersion(env, s, w, key, body, { device }, 'sync client', { baseVersion: base })).id }
  insist(item.payload.versions.some(v => v.id === base), 'unknown_base_version', 409)
  const deviceName = (await get<{ name: string }>(env, 'device', device)).payload.name
  const copy = await createItem(env, s, w, { space: item.payload.space, parent: item.payload.parent, name: conflictName(item.payload.name, deviceName, new Set((await siblings(env, item.payload.space, item.payload.parent)).map(r => r.payload.name.toLowerCase()))), device }, 'conflict copy', body)

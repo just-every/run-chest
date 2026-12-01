@@ -4,7 +4,7 @@ export class SyncError extends Error {
   constructor(code, status = 0) { super(code); this.code = code; this.status = status; }
 }
 
-export function client({ origin, token, allowHttp = false, fetch: fetchImpl = globalThis.fetch }) {
+export function client({ origin, token, allowHttp = false, timeout, fetch: fetchImpl = globalThis.fetch }) {
   let url;
   try { url = new URL(origin); } catch { throw new SyncError('invalid_origin'); }
   const local = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
@@ -17,7 +17,8 @@ export function client({ origin, token, allowHttp = false, fetch: fetchImpl = gl
     let response;
     try {
       response = await fetchImpl(`${url.origin}/api/chest/sync${path}`, {
-        ...options, redirect: 'error', headers: { ...options.headers, authorization: `Bearer ${token}` },
+        ...options, signal: timeout ? AbortSignal.timeout(timeout) : undefined, redirect: 'error',
+        headers: { ...options.headers, authorization: `Bearer ${token}` },
       });
     } catch { throw new SyncError('network_interrupted'); }
     if (!response.ok) {
@@ -36,6 +37,9 @@ export function client({ origin, token, allowHttp = false, fetch: fetchImpl = gl
   }
   return {
     origin: url.origin,
+    desktopDevice: () => json('/desktop'),
+    takeDesktopOpen: () => json('/desktop', { method: 'POST' }),
+    desktopFile: item => json(`/items/${encodeURIComponent(item)}/desktop`),
     tree: (page) => json('/tree' + (page ? '?' + new URLSearchParams({ cursor: String(page.cursor), after: page.after }) : '')),
     policy: folder => json(`/repair?folder=${encodeURIComponent(folder)}`),
     report: body => json('/repair', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }),

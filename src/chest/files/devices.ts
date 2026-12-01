@@ -30,13 +30,13 @@ export async function revoke(env: Bindings, s: Session, key: string) {
  await commit(env, s, [{ row: next(d, { ...d.payload, revokedAt: at, revokedBy: s.operator.email }), previous: d }], { audits: [{ action: 'device.revoke', object: key, detail: { owner: d.payload.owner } }], statements: [{ sql: 'UPDATE chest_device_credentials SET revoked_at=? WHERE device=?', params: [at, key] }] })
  return { revoked: true }
 }
-export async function deviceSession(env: Bindings, request: Request): Promise<Session> {
+export async function deviceSession(env: Bindings, request: Request): Promise<Session & { device: string }> {
  const m = /^Bearer (chest_dev_[A-Za-z0-9_-]{43})$/.exec(request.headers.get('authorization') ?? ''); if (!m) throw new ChestError('authentication_required', 401)
  const hash = await digest(new TextEncoder().encode(m[1]))
  const r: any = await env.DB.prepare("SELECT c.device, c.created_at AS device_created, o.id, o.email, o.display_name, o.role, o.version, o.created_at FROM chest_device_credentials c JOIN oa_operators o ON o.email=c.email WHERE c.token_hash=? AND c.revoked_at IS NULL AND o.status='active'").bind(hash).first()
  if (!r) throw new ChestError('authentication_required', 401)
  insist(!await env.DB.prepare('SELECT 1 FROM chest_activity_pauses WHERE subject=?').bind(`device:${r.device}`).first(),'activity_device_paused',423)
  await env.DB.prepare('UPDATE chest_device_credentials SET last_seen=? WHERE token_hash=?').bind(now(), hash).run()
- const session={ id: `device:${r.device}`, kind: 'device', operatorId: r.id, operator: { id: r.id, email: r.email, displayName: r.display_name, role: r.role, status: 'active', version: r.version, createdAt: r.created_at }, createdAt: Date.parse(r.device_created), expiresAt: 0, predicate: { sql: credential, params: [hash] }, device: r.device } as unknown as Session
+ const session={ id: `device:${r.device}`, kind: 'device', operatorId: r.id, operator: { id: r.id, email: r.email, displayName: r.display_name, role: r.role, status: 'active', version: r.version, createdAt: r.created_at }, createdAt: Date.parse(r.device_created), expiresAt: 0, predicate: { sql: credential, params: [hash] }, device: r.device } as unknown as Session & { device: string }
  await requireMfa(env,session);return session
 }

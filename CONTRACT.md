@@ -2304,8 +2304,8 @@ ADMIN-006 runtime source is judged from commit 9d951ccdecac60aea1be5f560119bf2cd
 | Clauses | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
 | Published | 11 | 2 | 0 | 13 |
-| Target and push further | 30 | 49 | 78 | 157 |
-| All | 41 | 51 | 78 | 170 |
+| Target and push further | 30 | 50 | 77 | 157 |
+| All | 41 | 52 | 77 | 170 |
 
 | Clause | Title | Kind | Status | Evidence | Gap |
 | --- | --- | --- | --- | --- | --- |
@@ -2339,7 +2339,7 @@ ADMIN-006 runtime source is judged from commit 9d951ccdecac60aea1be5f560119bf2cd
 | `SYNC-003` | Sync status and device control | target | partial | `tests/chest/files.mjs` | The device list, last contact, revoke and deactivation exist; client states and wipe do not. |
 | `SYNC-011` | Storage-limit refusals in the client | target | missing |  | No native client exists. |
 | `SYNC-012` | Proxy and bandwidth settings | target | missing |  | No client exists. |
-| `SYNC-004` | Streamed creative assets and safe locks | target | missing |  | No delivered workflow. Final Cut Pro, Photoshop and AutoCAD runs are R-9. |
+| `SYNC-004` | Streamed creative assets and safe locks | target | partial | `tests/chest/browser-desktop-open.mjs`; `docs/sync-repair.md` | Point 4 works through a paired command-line companion for files under 20 MB. Mount streaming, concurrent mount saves, app-aware locks and stale-lease recovery remain open. Final Cut Pro, Photoshop and AutoCAD runs are R-9. |
 | `SYNC-005` | Hybrid local cache and storage | target | missing |  | No delivered workflow. |
 | `SYNC-006` | Computer folder backup | target | missing |  | No delivered workflow. |
 | `SYNC-007` | Office presence and newer-version alerts | target | missing |  | No delivered workflow. Runs in licensed desktop Office are R-8. |

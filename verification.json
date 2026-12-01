@@ -34,6 +34,7 @@
       "hosted": false,
       "commands": [
         "node tests/chest/browser-files.mjs",
+        "node tests/chest/browser-desktop-open.mjs",
         "node tests/chest/browser-scan-fields.mjs",
         "node tests/chest/link-policy.mjs",
         "node tests/chest/collection.mjs",
@@ -144,6 +145,7 @@
     "tests/chest/browser-collection.mjs": [],
     "tests/chest/browser-duplicates.mjs": [],
     "tests/chest/browser-erasure.mjs": [],
+    "tests/chest/browser-desktop-open.mjs": [],
     "tests/chest/browser-file-requests.mjs": [],
     "tests/chest/browser-files.mjs": [],
     "tests/chest/browser-governance.mjs": [],

@@ -84,8 +84,10 @@ export async function openDisk(rootPath) {
       if (!existing.isFile() || existing.nlink !== 1) throw new SyncError('unsafe_state_file');
     } catch (e) { if (e.code !== 'ENOENT') throw e; }
     await fs.rename(p, destination);
-    const dir = await fs.open(await path('.chest-sync'), constants.O_RDONLY);
-    try { await dir.sync(); } finally { await dir.close(); }
+    if (process.platform !== 'win32') {
+      const dir = await fs.open(await path('.chest-sync'), constants.O_RDONLY);
+      try { await dir.sync(); } finally { await dir.close(); }
+    }
   }
 
   async function lock() {

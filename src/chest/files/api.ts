@@ -37,6 +37,7 @@ import { createPublicLink, revokePublicLink } from './public-links'
 import { closeFileRequest, createFileRequest } from './file-requests'
 import { linksView, makePrivate } from './exposure'
 import { devices, enrol, revoke } from './devices'
+import { queueDesktopOpen } from './desktop-open'
 import { createSpace, member, members, settings } from './spaces'
 import { requestSpace, saveSpacePolicy, spacePolicyView } from './space-policy'
 import { spaceSettingsView } from './space-settings'
@@ -119,6 +120,7 @@ export async function filesExecute(env: Bindings, request: Request, s: Session, 
   if (post && sub === 'comments' && version && verb === 'reply') return replyComment(env, s, w, key, version, input)
   if (post && sub === 'comments' && version && verb === 'resolve') return resolveComment(env, s, w, key, version, input)
   if (post && sub === 'collabora')return openCollabora(env,s,key)
+  if (post && sub === 'desktop-open' && !version) return queueDesktopOpen(env, s, w, key, input)
   if (post && !key) return createItem(env, s, w, input)
   if (get && key && !sub) return itemView(env, s, w, key)
   if (get && sub === 'rendered-preview') return renderedPreview(env,s,w,key,version,url.searchParams.get('page'))

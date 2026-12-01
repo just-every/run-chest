@@ -8,10 +8,10 @@ The primary journey: create a team space, move originals and rights in, install 
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 40 | 45 | 38 | 123 |
+| Core | 40 | 46 | 37 | 123 |
 | Agent surface | 0 | 2 | 24 | 26 |
 | Later | 1 | 4 | 16 | 21 |
-| Full target | 41 | 51 | 78 | 170 |
+| Full target | 41 | 52 | 77 | 170 |
 
 Judged from the code and tests at commit `9e923814f40e83242ce8b8e8c6cc73fcae7a8ab7` (21 October 2026). Field proof register: 25 rows; 0 passed, 0 failed, 25 not run.
 
@@ -420,7 +420,7 @@ Core · target · **missing** · From SYNC-003
 
 #### SYNC-004 — Streamed creative assets and safe locks
 
-Core · target · **missing** · Register R-9
+Core · target · **partial** · Register R-9
 
 **Requirement.** Byte-range streaming opens and seeks multi-GB video and design files without downloading them first, with explicit pinned ranges and cache use. Applications that save by writing a temporary file and renaming it keep the file's identity and history through the mount. App-aware locks show a second writer who holds the file; a stale lease needs explicit recovery that keeps unsent changes. Opening a file in a native app from its browser page saves a new version of the same file.
 
@@ -430,8 +430,8 @@ Core · target · **missing** · Register R-9
 3. Two clients compete for a lock; the holder is killed and recovered without losing either writer's work.
 4. Opening the file from its browser page in a native app and saving creates a new version of the same file.
 
-**Evidence.** None.
-**Gap.** No delivered workflow. Final Cut Pro, Photoshop and AutoCAD runs are R-9.
+**Evidence.** `tests/chest/browser-desktop-open.mjs`; `docs/sync-repair.md`
+**Gap.** Point 4 works through a paired command-line companion for files under 20 MB. Mount streaming, concurrent mount saves, app-aware locks and stale-lease recovery remain open. Final Cut Pro, Photoshop and AutoCAD runs are R-9.
 
 #### SYNC-006 — Computer folder backup
 

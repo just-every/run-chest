@@ -1,5 +1,7 @@
 // What a refused action says, in plain words. The code stays on the page in small print for anyone reporting it.
 const words: Record<string, string> = {
+ desktop_device_unavailable: 'Choose an active device paired with your account.',
+ desktop_file_too_large: 'The desktop companion can edit files smaller than 20 MB.',
  company_signin_domain_refused: 'Your work email domain is not allowed to use company sign-in here. Ask the owner to check Sign-in domains in People & settings.',
  organisation_sso_required: 'Your email domain requires company sign-in. Use the company sign-in button instead of an email link.',
  invalid_domain: 'Enter exact email domains, such as example.com, without @, wildcards or web addresses.',
