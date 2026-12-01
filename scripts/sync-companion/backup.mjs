@@ -11,6 +11,7 @@ const backupId = /^backup:[a-f0-9-]{36}:[a-f0-9-]{36}$/;
 const parentOf = path => path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '';
 const byPath = entries => new Map(entries.map(entry => [entry.path, entry]));
 const sameBytes = (a, b) => a && b && a.checksum === b.checksum && a.size === b.size;
+const sameItem = (record, entry) => record?.id === entry.id && record.type === entry.type;
 
 function backupName(name) {
   if (safeRelative(name).length !== 1 || name.trim() !== name || name.length > 240 ||
@@ -65,6 +66,19 @@ function sameLocalTree(before, after) {
   });
 }
 
+function checkBackupChanges(local, remote, tracked) {
+  for (const [path, entry] of remote) {
+    const file = local.get(path), record = tracked.get(path);
+    if (!entry.managed) throw new SyncError('backup_path_occupied');
+    if (record && !sameItem(record, entry)) throw new SyncError('backup_item_changed');
+    if (file?.type === entry.type && (entry.type === 'folder' || sameBytes(file, entry.version))) continue;
+    if (!sameItem(record, entry) || record.version !== (entry.version?.id ?? null)) throw new SyncError('backup_item_changed');
+  }
+  for (const [path, record] of tracked) {
+    if (local.get(path)?.type === record.type && !remote.has(path)) throw new SyncError('backup_item_changed');
+  }
+}
+
 export async function backUp(options) {
   const api = client(options), disk = await openDisk(options.root, { create: false }), unlock = await disk.lock();
   try {
@@ -93,6 +107,7 @@ export async function backUp(options) {
     const folder = state.folder = backup.id;
     await save();
     const remote = byPath((await remoteTree(api, folder)).entries);
+    checkBackupChanges(localPaths, remote, tracked);
 
     // Only remove paths previously recorded by this local root that still point
     // at the same Chest item and version. Empty folders go after their children.
@@ -101,8 +116,7 @@ export async function backUp(options) {
     if (removed.length && !sameLocalTree(local, await disk.scan())) throw new SyncError('local_tree_changed');
     for (const item of removed) {
       const entry = remote.get(item.path);
-      if (entry?.id === item.id) {
-        if (!entry.managed || entry.type !== item.type || (entry.version?.id ?? null) !== item.version) throw new SyncError('backup_item_changed');
+      if (entry) {
         await api.trashBackupItem(folder, entry.id, entry.revision);
         remote.delete(item.path);
       }
@@ -112,10 +126,8 @@ export async function backUp(options) {
 
     for (const entry of local) {
       const current = remote.get(entry.path), known = tracked.get(entry.path);
-      if (current && (!current.managed || current.type !== entry.type)) throw new SyncError('backup_path_occupied');
       let result = current && { id: current.id, version: current.version?.id ?? null };
       if (!current || entry.type === 'file' && !sameBytes(entry, current.version)) {
-        if (current && (current.id !== known?.id || current.version.id !== known?.version)) throw new SyncError('backup_item_changed');
         const bytes = entry.type === 'file' ? await disk.inspect(entry.path, true) : null;
         if (entry.type === 'file' && !sameBytes(entry, bytes)) throw new SyncError('local_tree_changed');
         if (current) result = await api.updateBackupItem(folder, current.id, current.revision, bytes.bytes);
@@ -135,14 +147,12 @@ export async function backUp(options) {
 
     if (!sameLocalTree(local, await disk.scan())) throw new SyncError('local_tree_changed');
     const final = await remoteTree(api, folder), current = byPath(final.entries);
+    if (current.size !== local.length) throw new SyncError('backup_tree_changed');
     for (const entry of local) {
       const received = current.get(entry.path), record = tracked.get(entry.path);
       if (!received?.managed || received.id !== record.id || received.type !== entry.type ||
           (received.version?.id ?? null) !== record.version ||
           (entry.type === 'file' && !sameBytes(entry, received.version))) throw new SyncError('backup_tree_changed');
-    }
-    for (const entry of removed) {
-      if (current.get(entry.path)?.id === entry.id) throw new SyncError('backup_tree_changed');
     }
     const complete = await api.completeBackup(folder, final.cursor);
     if (complete?.id !== folder || !Number.isFinite(Date.parse(complete.lastSuccess))) throw new SyncError('invalid_server_response');
@@ -159,29 +169,30 @@ export async function restoreBackup(options) {
   try {
     // Detect collisions before writing. A restarted restore can reuse files
     // already verified at the destination.
-    const local = byPath(await disk.scan());
-    validatePaths([...local.values()]);
-    const folded = new Map([...local.values()].map(entry => [entry.path.normalize('NFC').toLowerCase(), entry]));
-    for (const entry of entries) {
-      const existing = folded.get(entry.path.normalize('NFC').toLowerCase());
-      if (existing && (entry.path !== existing.path || entry.type !== existing.type ||
-          (entry.type === 'file' && !sameBytes(existing, entry.version)))) throw new SyncError('restore_destination_occupied');
+    const local = await disk.scan(), expected = byPath(entries);
+    for (const existing of local) {
+      const entry = expected.get(existing.path);
+      if (entry?.type !== existing.type || (entry.type === 'file' && !sameBytes(existing, entry.version))) {
+        throw new SyncError('restore_destination_occupied');
+      }
     }
+    const present = byPath(local);
     const scoped = { hydrate: (item, version, offset) => api.hydrate(item, version, offset, folder) };
     for (const entry of entries) {
       if (entry.type === 'folder') await disk.makeFolder(entry.path);
-      else if (!local.has(entry.path)) {
+      else if (!present.has(entry.path)) {
         const record = { item: entry.id };
+        let staging;
         try {
-          const transfer = await download(disk, scoped, record, entry.version, async () => {});
+          const transfer = await download(disk, scoped, record, entry.version, async () => { staging ??= record.transfer?.path; });
           await disk.install(entry.path, transfer, null);
         } finally {
-          if (record.transfer) await disk.discardTransfer(record.transfer.path);
+          if (staging) await disk.discardTransfer(staging);
         }
       }
     }
     const restored = byPath(await disk.scan()), final = byPath((await remoteTree(api, folder)).entries);
-    if (final.size !== entries.length || entries.some(entry => {
+    if (final.size !== entries.length || restored.size !== entries.length || entries.some(entry => {
       const current = final.get(entry.path), localEntry = restored.get(entry.path);
       return current?.id !== entry.id || current.revision !== entry.revision || localEntry?.type !== entry.type ||
         (entry.type === 'file' && (!current.download || !sameBytes(localEntry, entry.version)));

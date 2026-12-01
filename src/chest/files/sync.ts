@@ -71,20 +71,21 @@ export async function completeBackup(env: Bindings, s: Session, folder: string, 
  insist(Number.isSafeInteger(cursor) && cursor! >= 0 && cursor! <= await head(env), 'invalid_cursor')
  const row = next(previous, { ...previous.payload, backup: { ...previous.payload.backup!, lastSuccess: now() } })
  await commit(env, s, [{ row, previous }], { fences: ctx.fences, preconditions: [{
-  sql: 'INSERT INTO chest_assert(ok) SELECT NOT EXISTS(SELECT 1 FROM chest_changes WHERE seq>? AND space=?)',
+  sql: "INSERT INTO chest_assert(ok) SELECT NOT EXISTS(SELECT 1 FROM chest_changes WHERE seq>? AND space IN (?,'erased'))",
   params: [cursor, ctx.space.id],
  }], audits: [{ action: 'device.backup.complete', object: folder }] })
  return backupView(row)
 }
 
 export async function backupFolders(env: Bindings, s: Session) {
- const rows = await env.DB.prepare(`SELECT f.* FROM chest_records f JOIN chest_records d ON d.id=json_extract(f.payload,'$.parent')
+ const rows = await env.DB.prepare(`SELECT f.*, json_extract(d.payload,'$.name') AS deviceName
+  FROM chest_records f JOIN chest_records d ON d.id=json_extract(f.payload,'$.parent') AND d.kind='item'
   WHERE f.kind='item' AND json_extract(f.payload,'$.space')=? AND json_type(f.payload,'$.backup')='object'
   AND d.id='backup-device:'||json_extract(f.payload,'$.backup.device')
   AND json_extract(d.payload,'$.space')=? AND json_extract(d.payload,'$.parent') IS NULL
   AND json_extract(f.payload,'$.trash') IS NULL AND json_extract(d.payload,'$.trash') IS NULL
   ORDER BY json_extract(f.payload,'$.name'),f.id`).bind(personalId(s.operator.email), personalId(s.operator.email)).all()
- return rows.results.map(row => backupView(decode<Item>(row)))
+ return rows.results.map(row => ({ ...backupView(decode<Item>(row)), deviceName: String(row.deviceName) }))
 }
 
 export async function tree(env: Bindings, s: Session, url: URL) {
@@ -100,7 +101,18 @@ export async function tree(env: Bindings, s: Session, url: URL) {
  : env.DB.prepare("SELECT id FROM chest_records WHERE kind='item' AND id>? ORDER BY id LIMIT ?").bind(after,limit+1)
  const rows = (await query.all()).results as { id: string }[]
  const page = rows.slice(0,limit), all = await everything(env, w, page.map(r=>r.id)), entries = page.map(r=>all.get(r.id)).filter((e): e is Entry => !!e && !!e.state.role && !e.state.trash)
- if (scope) insist(entries.length === page.length && entries.every(e => e.space.id === scope.space.id), 'backup_tree_changed_or_inaccessible', 409)
+ if (scope && page.length) {
+  const root = all.get(folder!)
+  const inBackup = (entry: Entry) => {
+   let current: Entry | undefined = entry
+   while (current && current.space.id === scope.space.id) {
+    if (current === root) return true
+    current = all.get(current.row.payload.parent ?? '')
+   }
+   return false
+  }
+  insist(root?.row.revision === scope.chain[1].revision && entries.length === page.length && entries.every(inBackup), 'backup_tree_changed_or_inaccessible', 409)
+ }
  const spaces = new Map(entries.map(e => [e.space.id, { id: e.space.id, name: e.space.payload.kind === 'personal' ? (e.space.payload.owner === s.operator.email ? 'My files' : 'Shared with me') : e.space.payload.name, kind: e.space.payload.kind }]))
  return { cursor, next: rows.length > limit ? page.at(-1)!.id : null, spaces: [...spaces.values()], items: entries.map(e => scope ? { ...view(e), revision: e.row.revision, managed: e.row.payload.backupFolder === folder } : view(e)) }
 }
@@ -151,8 +163,22 @@ export async function upload(env: Bindings, s: Session, key: string, request: Re
 }
 async function backupBytes(request: Request) {
  insist(Number(request.headers.get('content-length') ?? 0) <= SMALL, 'backup_file_too_large', 413)
- const data = new Uint8Array(await request.arrayBuffer())
- insist(data.length <= SMALL, 'backup_file_too_large', 413)
+ const reader = request.body?.getReader()
+ if (!reader) return new Uint8Array(0)
+ const chunks: Uint8Array[] = []
+ let size = 0
+ try {
+  for (;;) {
+   const { value, done } = await reader.read()
+   if (done) break
+   size += value.length
+   insist(size <= SMALL, 'backup_file_too_large', 413)
+   chunks.push(value)
+  }
+ } finally { void reader.cancel().catch(() => {}); reader.releaseLock() }
+ const data = new Uint8Array(size)
+ let offset = 0
+ for (const chunk of chunks) { data.set(chunk, offset); offset += chunk.length }
  return data
 }
 export async function create(env: Bindings, s: Session, url: URL, request: Request) {

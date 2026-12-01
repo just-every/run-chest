@@ -97,8 +97,8 @@ defaults to the local folder's name. Use `--name NAME` on every run if you choos
 a different name. Each command runs once. Repeat it to upload new files and
 create versions for edits. Local deletions of previously backed-up items go
 to Chest's **Trash**, where they can be restored. Keep the private `.chest-sync`
-state in the source folder so each run tracks the same items. Companion state,
-including the local path, stays on the computer even inside nested folders.
+state in the source folder so each run tracks the same items. The companion
+reserves directories named `.chest-sync` and leaves them on the computer.
 
 **Sync devices** shows each backup's last successful run, a link to its folder,
 and an ID for restoring it. On a replacement computer, sign in to the same
@@ -109,8 +109,12 @@ node scripts/sync-companion/cli.mjs --origin https://chest.example --restore BAC
 ```
 
 Restore downloads the current originals and verifies their SHA-256 hashes.
-Use an empty destination when you want an exact copy of the tree. A retry can
-reuse matching files, and a file with different bytes in the destination
-stops the restore. Backup uses the companion's direct upload path, up to
-8 MB per file, with Chest's usual content and storage policies. It stops on
-unsafe paths or remote edits that would overwrite a different version.
+If a run was interrupted, the folder can include changes made since the last
+successful run. Each original is kept in version history or Trash.
+Choose an empty destination or retry in the same folder. A retry reuses
+matching files. Extra paths and files with different bytes stop the restore.
+Backup uses Chest's direct upload limits of 8 MB per original and 500 KB for
+text classified by the uploader. Chest's usual content and storage policies
+apply. If files are added or changed in My files, reconcile the backup with the
+local folder before running it again. To keep a file recovered from Trash in the
+backup, put its original bytes back at the corresponding local path.

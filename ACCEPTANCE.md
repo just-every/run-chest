@@ -446,7 +446,7 @@ Core · target · **partial**
 4. The console shows enrolled folders and last success for both devices.
 
 **Evidence.** `tests/chest/folder-backup.mjs`; `docs/sync-repair.md`
-**Gap.** The command-line companion uploads chosen folders to a device folder in My files, retains versions and Trash, shows last successful backup in Sync devices, and restores verified originals to a chosen path using a second device key. Native clients, two-way folder backup, managed path and type rules, administrator-wide backup status and the SYNC-008 platform matrix remain.
+**Gap.** The command-line companion uploads chosen folders to a device folder in My files under the direct-upload size limits, retains versions and Trash, shows last successful backup in Sync devices, and restores verified current originals to a chosen path using a second device key. Native clients, two-way folder backup, original-path recovery, managed path and type rules, administrator-wide backup status and the SYNC-008 platform matrix remain.
 
 #### SYNC-007 — Office presence and newer-version alerts
 

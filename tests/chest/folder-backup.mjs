@@ -43,11 +43,16 @@ export async function folderBackupFlow() {
   await writeFile(join(root, 'deleted.txt'), deleted);
   await writeFile(join(root, 'empty.txt'), '');
 
+  const workerFetch = (url, init) => {
+   const endpoint = new URL(url);
+   if (endpoint.pathname.endsWith('/tree')) endpoint.searchParams.set('limit', '2');
+   return h.fetch(endpoint.pathname + endpoint.search, init);
+  };
   let failAfterUpload = false;
   const fetch = async (url, init) => {
-   const { pathname, search } = new URL(url);
+   const { pathname } = new URL(url);
    assert.ok((init.method ?? 'GET') !== 'GET' || !pathname.endsWith('/content'), 'upload-only backup must never hydrate local data');
-   const response = await h.fetch(pathname + search, init);
+   const response = await workerFetch(url, init);
    if (failAfterUpload && init.method === 'PUT' && response.ok) {
     failAfterUpload = false;
     throw Error('synthetic interrupted response');
@@ -55,9 +60,9 @@ export async function folderBackupFlow() {
    return response;
   };
   const backup = () => runCompanion({ origin: h.origin, token: source.token, root, backup: true, fetch });
-  const restore = (token, folder, root = destination) => runCompanion({
+  const restore = (token, folder, root = destination, transform = response => response) => runCompanion({
    origin: h.origin, token, root, restore: folder,
-   fetch: (url, init) => { const { pathname, search } = new URL(url); return h.fetch(pathname + search, init); },
+   fetch: async (url, init) => transform(await workerFetch(url, init), new URL(url).pathname),
   });
   const devicesPage = async cookie => {
    const response = await h.raw('/app/devices', cookie);
@@ -90,6 +95,12 @@ export async function folderBackupFlow() {
   await writeFile(workingFile, second);
   await rm(join(root, 'deleted.txt'));
   await rm(join(root, 'obsolete'), { recursive: true });
+  const extra = await h.api('/items', member, { parent: folder, name: 'Browser-only.txt', base64: Buffer.from('independent work').toString('base64') });
+  await assert.rejects(backup(), { code: 'backup_path_occupied' });
+  assert.equal((await h.api(`/items/${plan}`, member)).versions[0].checksum, sha(first));
+  assert.ok(!(await h.api('/trash', member)).some(item => item.id === trashedFile));
+  assert.ok((await devicesPage(member)).includes(`datetime="${saved.lastSuccess}"`));
+  await h.api(`/items/${extra.id}/trash`, member, {});
   failAfterUpload = true;
   await assert.rejects(backup(), { code: 'network_interrupted' });
   assert.ok((await devicesPage(member)).includes(`datetime="${saved.lastSuccess}"`), 'an interrupted run keeps the last success');
@@ -105,12 +116,30 @@ export async function folderBackupFlow() {
   assert.ok((await devicesPage(member)).includes(`datetime="${next.lastSuccess}"`));
   assert.equal((await restore(target.token, folder)).files, 2);
   assert.deepEqual(await treeHashes(destination), await treeHashes(root), 'the second device restores every relative path and exact original SHA-256');
+  assert.equal((await restore(target.token, folder)).files, 2, 'retry reuses verified files');
+  const occupied = join(h.directory, 'occupied');
+  await mkdir(occupied);
+  await writeFile(join(occupied, 'unrelated.txt'), 'keep me');
+  await assert.rejects(restore(target.token, folder, occupied), { code: 'restore_destination_occupied' });
+  assert.deepEqual(await treeHashes(occupied), [['unrelated.txt', sha('keep me')]]);
   await writeFile(join(destination, 'projects', 'plan.txt'), 'independent local work');
   await assert.rejects(restore(target.token, folder), { code: 'restore_destination_occupied' });
   assert.equal(await readFile(join(destination, 'projects', 'plan.txt'), 'utf8'), 'independent local work');
   await h.api(`/items/${trashedFile}/restore`, member, {});
   const restored = await h.api(`/items/${trashedFile}`, member);
   assert.equal(restored.versions[0].checksum, sha(deleted));
+  await assert.rejects(backup(), { code: 'backup_item_changed' });
+  assert.equal((await h.api(`/items/${trashedFile}`, member)).versions[0].checksum, sha(deleted));
+  await h.api(`/items/${trashedFile}/trash`, member, {});
+  const damaged = join(h.directory, 'damaged');
+  await assert.rejects(restore(target.token, folder, damaged, async (response, path) => {
+   if (!path.endsWith(`/${plan}/content`)) return response;
+   await response.body.cancel();
+   return new Response('x'.repeat(second.length));
+  }), { code: 'remote_checksum_mismatch' });
+  assert.deepEqual(await readdir(join(damaged, '.chest-sync', 'transfers')), []);
+  assert.equal((await restore(target.token, folder, damaged)).files, 2);
+  assert.deepEqual(await treeHashes(damaged), await treeHashes(root));
   // A new local deletion cannot erase a browser edit made since the prior backup.
   const browserEdit = 'independent browser work';
   await h.api(`/items/${plan}/versions`, member, { base64: Buffer.from(browserEdit).toString('base64') });
@@ -118,6 +147,8 @@ export async function folderBackupFlow() {
   await assert.rejects(backup(), { code: 'backup_item_changed' });
   assert.equal((await h.api(`/items/${plan}`, member)).versions[0].checksum, sha(browserEdit));
   assert.ok((await devicesPage(member)).includes(`datetime="${next.lastSuccess}"`));
+  await h.api(`/devices/${target.device.id}/revoke`, member, {});
+  await assert.rejects(restore(target.token, folder), { code: 'authentication_required', status: 401 });
   console.log('SYNC-006 passed: versions, reversible Trash, last success, device scope and byte-verified restore');
  } finally { await h.close(); }
 }

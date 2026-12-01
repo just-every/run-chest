@@ -189,7 +189,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "c90018ade3f9ce5111e6b802939aa05d275df855002fb5bdad10f39cd11a717f",
+      "sha256": "b5079a5e2eda6b4dcbec97a7f4fce37ee3dc0d2bfd1d5800ce6950ca21da3990",
       "executable": false
     },
     "agent-surface.json": {
@@ -221,7 +221,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "dd2ce2db1cdc646de3f456060cc7ce5a8441e93937d4ca9bf6f277a86c10c8aa",
+      "sha256": "12be23f5c2b3c5bab600d8c1980d4ce07f989ea5fe0865fc25b1e1006c1d776e",
       "executable": false
     },
     "DEMO.md": {
@@ -397,7 +397,7 @@
       "executable": false
     },
     "docs/sync-repair.md": {
-      "sha256": "dbcc20d8cc523de0f704196e94f49eafe259ab395e277bc8da654dbeb7c64017",
+      "sha256": "c8ef9f5749b811c468889c3764ac3e8542676095e714e0949c25e39e33c825ac",
       "executable": false
     },
     "docs/trash-and-audit.md": {
@@ -1893,7 +1893,7 @@
       "executable": false
     },
     "scripts/sync-companion/backup.mjs": {
-      "sha256": "80d25f4869d1e4b67153c4f7900cb5533419c1d85f1fead1041893690daba7d7",
+      "sha256": "60582a81671582a83b0326d98bdd437c60bc3089ebdc3a5fa0a6217214ee08e4",
       "executable": false
     },
     "scripts/sync-companion/cli.mjs": {
@@ -2637,7 +2637,7 @@
       "executable": false
     },
     "src/chest/files/sync.ts": {
-      "sha256": "1b98ffae81577ab9b77b4dcef12c2a69944f47ccac16b6253f5b132b6482a562",
+      "sha256": "fb033d0dd26afaffa97317f0a6a5e14a5f810cd387ee217cb064541a56f07e4f",
       "executable": false
     },
     "src/chest/files/trash.ts": {
@@ -2689,7 +2689,7 @@
       "executable": false
     },
     "src/chest/files/ui-pages.ts": {
-      "sha256": "b26b04daa6e68ead8a6ec9357804e2d629dc1db7f8bce6bfbc78a33a6c321e29",
+      "sha256": "757f2919dda1023f7985c16bb4e6192b6de3ac792a2c8a4736aeca5caf4306ef",
       "executable": false
     },
     "src/chest/files/ui-panel.ts": {
@@ -6025,7 +6025,7 @@
       "executable": false
     },
     "tests/chest/backup-archive.mjs": {
-      "sha256": "7398721312f1733bc00d6b754e88c8279ecb45b7392337584800049332761887",
+      "sha256": "b306ffecd851fabd590583d89bd7fdba71c659cb3d454e830b3d9157da9a1358",
       "executable": false
     },
     "tests/chest/backup-sandbox.mjs": {
@@ -6233,7 +6233,7 @@
       "executable": false
     },
     "tests/chest/folder-backup.mjs": {
-      "sha256": "3049b222dfdac55fa748dc3c68912a708b4fc1932b02ab5e724f5b2b571ef42e",
+      "sha256": "436ceca8b8153b894dc2c6bc86f30baff1047a1f21ee438a842cac326b433411",
       "executable": false
     },
     "tests/chest/governance.mjs": {
@@ -6357,7 +6357,7 @@
       "executable": false
     },
     "tests/chest/organization-link-controls-flow.mjs": {
-      "sha256": "4a68f7e409cda8d5a488c3e2881d6c68ae12bec1988e8862491e203d07e9b4d1",
+      "sha256": "1d8cac76f63154332938a3c7c96cc0728999f60415d851e512b4c7e656e2b1c1",
       "executable": false
     },
     "tests/chest/owner-cloud-restore.mjs": {
