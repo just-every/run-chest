@@ -1,6 +1,6 @@
 # Run it locally
 
-Start Chest with one line, `curl -fsSL https://runeditrun.com/install.sh | sh -s -- dev just-every/run-chest`. git is required; rer brings Node and pnpm. Have Node 22 or later? `npx -y @runeditrun/rer dev just-every/run-chest` does the same; to only set it up, run `npx -y @runeditrun/rer setup just-every/run-chest`. Chest pins the published `@runeditrun/rer` 0.2.134; every verb runs that package. `rer demo` runs a throwaway demo with sample data; see [DEMO.md](DEMO.md).
+Start Chest with one line, `curl -fsSL https://runeditrun.com/install.sh | sh -s -- dev just-every/run-chest`. git is required; rer brings Node and pnpm. Have Node 22 or later? `npx -y @runeditrun/rer dev just-every/run-chest` does the same; to only set it up, run `npx -y @runeditrun/rer setup just-every/run-chest`. Every verb runs the `@runeditrun/rer` version pinned in `package.json`. `rer demo` runs a throwaway demo with sample data; see [DEMO.md](DEMO.md).
 
 ## Launch with one command
 
@@ -138,9 +138,15 @@ after the application health check. With dev identity it then prints
 checkout's dev key in its fragment: opening it signs the browser in through a
 real dev session, and the key is removed from the address bar and kept only as a
 host-only cookie. Treat that line as a credential and open it only on this
-computer. The product name reads **Chest Dev**. `rer dev --as PERSONA` starts as
-one of the seed's personas (`admin` or `member`, real operators at
-`admin@dev.localhost` and so on) or `signed-out`. No email is sent.
+computer. The product name reads **Chest Dev**.
+
+Use `rer dev` to start Chest. This edition's local sign-in gate accepts the
+default owner entry. With the v0.2.5 pin, `rer dev --as PERSONA` uses a scoped
+entry format that the gate cannot exchange, so startup times out. To work as an
+invited teammate or a development persona such as `admin` or `member`, open
+the owner entry, sign out, and choose the person on **Sign in** in the same
+browser. Use a fresh browser profile for signed-out customer checks. Local
+runs suppress email.
 
 Dev and preview are managed servers. In a terminal the first dev invocation
 stays active while serving; without one, `rer dev` returns once the app is ready

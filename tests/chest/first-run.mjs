@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile, mkdir } from 'node:fs/promises';
 import { chromium } from '@playwright/test';
-import { command, serving } from './local.mjs';
+import { command, json, serving } from './local.mjs';
 
 // Run before ordinary identity journeys, in their genuine fresh disposable clone.
 // No setup call precedes dev: the CLI must install and prepare a usable owner.
@@ -40,7 +40,23 @@ export async function firstRunJourney(root, port) {
    await signedOut.screenshot({ path: `test-results/signin-${width}.png`, fullPage: true });
    await signedOut.close();
   }
+  const [cli, ...args] = (await owner.locator('main code').innerText()).trim().split(/\s+/);
+  assert.equal(cli, 'rer');
+  await command(root, [...args, '--detach', '--json']);
+
+  const invited = 'local-teammate@example.test';
+  await json(owner, origin, '/people', { action: 'invite', email: invited, name: 'Local teammate' });
+  await owner.setViewportSize({ width: 1440, height: 900 });
+  for (const [label, email] of [['Local teammate', invited], ['Dev member', 'member@dev.localhost']]) {
+   await owner.goto(origin + '/app/files');
+   await owner.getByRole('button', { name: 'Sign out', exact: true }).click();
+   await owner.getByRole('link', { name: `Sign in as ${label}`, exact: true }).click();
+   await owner.waitForURL('**/app/files');
+   const staffSession = await (await owner.request.get(origin + '/auth/session')).json();
+   assert.equal(staffSession.operator.email, email);
+   assert.equal(staffSession.operator.role, 'member');
+  }
  } finally { await browser?.close(); await server.stop(); }
  await command(root, ['reset', '--yes']);
- console.log('Fresh rer dev opened a usable owner; Lobby and setup passed at 1440 and 390.');
+ console.log('Fresh rer dev opened a usable owner; Lobby, setup and local staff switching passed.');
 }

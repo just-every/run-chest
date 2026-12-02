@@ -24,8 +24,8 @@ and [RUN-LOCALLY.md](RUN-LOCALLY.md). Chest owns its source and product policy.
 import runtime. Preserve migrations already applied by an owner.
 
 Local runs suppress mail: the email-link path is proven by `tests/chest/flows.mjs`
-against the built Worker with mail received at the provider edge. Locally, staff
-roles use the separately gated `dev --as` personas.
+against the built Worker with mail received at the provider edge. Locally, use
+the gated **Sign in** page for staff roles as described in RUN-LOCALLY.md.
 Never print dev keys, sign-in URLs, cookies or private settings.
 Stop `dev`/`preview` before build, verification and transfer. No provider accounts
 are needed for local product work. Real deployment and external mail are separate
