@@ -22,7 +22,7 @@ import { dispatch } from './base/dispatch'
 import { staticAssetResponse } from './base/static-assets'
 import { deploymentHealth } from './base/deployment-health'
 import { lobbyResponse } from './base/lobby'
-import { setupStateResponse } from './base/setup-state'
+import { admitted, setupStateResponse } from './base/setup-state'
 import { identity } from './identity'
 import { authResponse, runtimeBindings, businessSettings, type Bindings } from './auth.server'
 import { sweepAgents } from './chest/filing/agent-arrivals'
@@ -42,7 +42,7 @@ function documentResponse(response: Response): Response {
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers })
 }
 
-export default withDemo(withFirstRun(withOutboundPolicy({
+const worker = withOutboundPolicy({
   async scheduled(_controller, original) { await Promise.all([sweepIntegrations(runtimeBindings(original)),sweepBackups(runtimeBindings(original)),collectionSweep(runtimeBindings(original)),sweepLinkRepairs(runtimeBindings(original)),sweepAgents(runtimeBindings(original)),sweepSignatures(runtimeBindings(original))]) },
   async email(message, env) { await receiveIntake(runtimeBindings(env), message) },
   async fetch(request, original, execution) {
@@ -78,4 +78,19 @@ export default withDemo(withFirstRun(withOutboundPolicy({
     if (product) { execution.waitUntil(sweepIntegrations(env)); return documentResponse(product) }
     return documentResponse(await dispatch(request, () => api.fetch(request, env, execution), () => start.fetch(request)))
   },
-} satisfies ExportedHandler<Bindings>), { content: firstContent, apply: applyFirstRun }), { seed: seedDemo })
+} satisfies ExportedHandler<Bindings>)
+
+const seededWorker = withFirstRun(worker, { content: firstContent, apply: applyFirstRun })
+
+export default withDemo({
+  ...worker,
+  async fetch(request, env, execution) {
+    const { pathname } = new URL(request.url)
+    // Local setup validates its company input at startup. A hosted recovery
+    // target must stay empty through deployment probes, owner claim and cron.
+    const home = pathname === '/' && ['GET', 'HEAD'].includes(request.method)
+    const workspace = pathname === '/setup' || pathname === '/app' || pathname.startsWith('/app/') || pathname.startsWith('/api/chest/')
+    const seed = env.AUTH_LOCAL === 'true' || (home || workspace) && admitted(request, env.AUTH_ORIGIN)
+    return (seed ? seededWorker : worker).fetch!(request, env, execution)
+  },
+} satisfies ExportedHandler<Bindings>, { seed: seedDemo })

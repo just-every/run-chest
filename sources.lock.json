@@ -265,7 +265,7 @@
       "executable": false
     },
     "docs/backup-and-restore.md": {
-      "sha256": "14febd4d659ef7bf8d161402a8b2de90ef539214d96a02c53ee412ccd6f1036e",
+      "sha256": "bad2425498717a68191b0678597ff99bbc7a040080608385e848d3214cf6ff4a",
       "executable": false
     },
     "docs/bulk.md": {
@@ -325,7 +325,7 @@
       "executable": false
     },
     "docs/independent-backups.md": {
-      "sha256": "dec421d45d775a30a27b3979d46bf6eb55d16e647d67c793a75fcf321a7f7168",
+      "sha256": "1cdceb9b511e48e036b8523c3d1940407856c8814d5307a2d7c63c1f6766895b",
       "executable": false
     },
     "docs/integrations.md": {
@@ -2869,7 +2869,7 @@
       "executable": false
     },
     "src/chest/first-run.ts": {
-      "sha256": "d76b49d9d04484d1ee65d38ef46bd4b05b90f0b2268b6c6830a18b01cd6c5190",
+      "sha256": "acc50ecf5353db9f5990f90e93dc836e425e10561eb0aab1edd858bc1149f6d0",
       "executable": false
     },
     "src/chest/identity.ts": {
@@ -5701,7 +5701,7 @@
       "executable": false
     },
     "src/server.ts": {
-      "sha256": "ce0ee8ac660662b8c9ef76350b3d0b6ed4c523d0f40c0734602454e4cdc80781",
+      "sha256": "00523bdcee73fad150c8869c06380c397a02df0144e48b1231eb57b0b3f5c7c3",
       "executable": false
     },
     "src/site/docs/build/manifest.ts": {
@@ -6197,7 +6197,7 @@
       "executable": false
     },
     "tests/chest/company-first-run.mjs": {
-      "sha256": "771dd6e9537921784badfd6514bed18dc86c76c8df2ad075729ac093d8cde767",
+      "sha256": "cbe1ac623ce6c5a2bac770993b9af64ca0934317782ee99768ff33f28290b75b",
       "executable": false
     },
     "tests/chest/content-security-flow.mjs": {

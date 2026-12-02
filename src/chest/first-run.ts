@@ -22,11 +22,19 @@ const unused = `NOT EXISTS (SELECT 1 FROM chest_records
  AND NOT EXISTS (SELECT 1 FROM rer_portability_journal)
  AND NOT EXISTS (SELECT 1 FROM rer_portability_state WHERE import_job IS NOT NULL)`
 
-async function requestToken(env: Bindings) {
- const encoder = new TextEncoder()
- const key = await crypto.subtle.importKey('raw', encoder.encode(env.SESSION_SECRET), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
- const bytes = new Uint8Array(await crypto.subtle.sign('HMAC', key, encoder.encode('chest:first-run-file-request:v1')))
+// This address is published to everyone. Tie it to the randomly assigned
+// intake folder so replacing an installation or rotating its sign-in secret
+// cannot make two companies share an address or break the published form.
+async function requestToken(folder: string) {
+ const bytes = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`chest:first-run-file-request:v1:${folder}`)))
  return requestPrefix + btoa(String.fromCharCode(...bytes)).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '')
+}
+
+function ownerCompletion(env: Bindings, auditId?: string) {
+ return env.DB.prepare(`INSERT INTO oa_first_run(singleton,completed_by,completed_at)
+  SELECT 1,id,? FROM oa_operators WHERE email=? AND role='owner' AND status='active'
+  AND EXISTS (SELECT 1 FROM chest_audit WHERE ${auditId ? 'id' : 'action'}=?)
+  ON CONFLICT(singleton) DO NOTHING`).bind(Date.now(), env.OWNER_EMAIL.trim().toLowerCase(), auditId ?? applied)
 }
 
 export async function applyFirstRun(env: Bindings, content: FirstRunContent) {
@@ -57,7 +65,7 @@ export async function applyFirstRun(env: Bindings, content: FirstRunContent) {
   request = fresh<FileRequest>('file-request', {
    folder: folder.id, title, message: optional(input.message, 'file_request_message', 2000),
    types, maxBytes: requestSize(input.maxMegabytes ?? 25),
-   deadline: null, tokenHash: await tokenHash(await requestToken(env)), createdBy: owner, at, uploads: 0,
+   deadline: null, tokenHash: await tokenHash(await requestToken(folder.id)), createdBy: owner, at, uploads: 0,
    publicName: spaceName,
   }, starterRequest)
  }
@@ -72,6 +80,7 @@ export async function applyFirstRun(env: Bindings, content: FirstRunContent) {
    `INSERT INTO chest_records(id,kind,payload,revision) SELECT ?,?,?,? ${authored}`,
   ).bind(row.id, row.kind, JSON.stringify(row.payload), row.revision, change)),
   db.prepare(`INSERT INTO chest_changes(item,space,kind,at) SELECT ?,?,'create',? ${authored}`).bind(folder.id, space.id, at, change),
+  ownerCompletion(env, change),
  ])
 }
 
@@ -80,17 +89,14 @@ export async function applyFirstRun(env: Bindings, content: FirstRunContent) {
 export async function completeFirstRunClaim(env: Bindings, request: Request, response: Response) {
  if (env.RER_DEMO === '1' || request.method !== 'POST' || response.status !== 303 ||
      !['/auth/bootstrap', '/auth/owner-claim'].includes(new URL(request.url).pathname)) return
- await env.DB.prepare(`INSERT INTO oa_first_run(singleton,completed_by,completed_at)
-  SELECT 1,id,? FROM oa_operators WHERE email=? AND role='owner' AND status='active'
-  AND EXISTS (SELECT 1 FROM chest_audit WHERE action=?)
-  ON CONFLICT(singleton) DO NOTHING`).bind(Date.now(), env.OWNER_EMAIL.trim().toLowerCase(), applied).run()
+ await ownerCompletion(env).run()
 }
 
 export async function firstRunHome(request: Request, env: Bindings) {
  if (new URL(request.url).pathname !== '/' || !['GET', 'HEAD'].includes(request.method) || !admitted(request, env.AUTH_ORIGIN)) return null
  const row = await maybe<FileRequest>(env, 'file-request', starterRequest)
  if (!row || row.payload.closedAt || !row.payload.tokenHash) return null
- const token = await requestToken(env)
+ const token = await requestToken(row.payload.folder)
  try {
   if (!(await resolveRequest(env, token))?.ctx) return null
  } catch (error) {

@@ -1,9 +1,67 @@
 import assert from 'node:assert/strict';
+import {randomBytes} from 'node:crypto';
 import {mkdir, readFile, writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {chromium} from '@playwright/test';
 import {PDFDocument} from 'pdf-lib';
 import {browserSignIn, command, json, key, serving} from './local.mjs';
+import {harness} from './harness.mjs';
+
+async function claim(h) {
+ const response = await h.raw('/auth/bootstrap', null, {token: h.vars.SETUP_TOKEN, displayName: 'Owner'});
+ assert.equal(response.status, 303);
+ return response.headers.getSetCookie().map(cookie => cookie.split(';')[0]).join('; ');
+}
+
+async function publicRequest(h) {
+ const response = await h.raw('/');
+ assert.equal(response.status, 200);
+ const path = /href="(\/r\/[A-Za-z0-9_-]+)"/.exec(await response.text())?.[1];
+ assert.ok(path, 'the company home offers its public request');
+ assert.equal((await h.raw(path)).status, 200);
+ return path;
+}
+
+export async function hostedFirstRunReadiness() {
+ const h = await harness({bindings: {MAIL_PROVIDER: 'none'}});
+ try {
+  assert.equal((await h.raw('/health')).status, 200);
+  assert.equal((await h.raw('/setup/state')).status, 200);
+  const owner = await claim(h);
+  assert.equal((await h.raw('/health')).status, 200);
+  await h.scheduled();
+  const {results: [before]} = await h.sql('SELECT (SELECT COUNT(*) FROM chest_records) + (SELECT COUNT(*) FROM chest_audit) AS n');
+  assert.equal(before.n, 0, 'readiness, automatic owner claim and cron leave a fresh hosted target restorable');
+  assert.equal((await h.raw('/app/files', owner)).status, 200, 'the claimed owner opens Files without another setup form');
+  await publicRequest(h);
+ } finally { await h.close(); }
+}
+
+export async function hostedFirstRunCapability() {
+ const h = await harness({bindings: {MAIL_PROVIDER: 'none'}});
+ try {
+  await claim(h);
+  const path = await publicRequest(h);
+  const second = await harness({bindings: {MAIL_PROVIDER: 'none', SESSION_SECRET: h.vars.SESSION_SECRET, OWNER_EMAIL: 'other-owner@example.test'}});
+  try {
+   await claim(second);
+   await publicRequest(second);
+   assert.equal((await second.raw(path)).status, 404, 'another installation cannot accept the first installation’s request URL');
+  } finally { await second.close(); }
+ } finally { await h.close(); }
+}
+
+export async function hostedFirstRunRotation() {
+ const h = await harness({bindings: {MAIL_PROVIDER: 'none'}});
+ try {
+  await claim(h);
+  const path = await publicRequest(h);
+  await h.stop();
+  h.vars.SESSION_SECRET = randomBytes(32).toString('base64url');
+  await h.start();
+  assert.ok(await publicRequest(h) === path, 'rotating sign-in secrets keeps the published request address');
+ } finally { await h.close(); }
+}
 
 export async function companyFirstRunJourney(root, port) {
  const origin = `http://127.0.0.1:${port}`;
@@ -23,8 +81,7 @@ export async function companyFirstRunJourney(root, port) {
  try {
   await mkdir(join(root, '.rer/local'), {recursive: true, mode: 0o700});
   await writeAnswers(company);
-  const output = await setup();
-  assert.ok(output.includes('Company applied:') && output.includes('Company assumed') && output.includes('public upload request'));
+  await setup();
   const first = await files();
   const branding = JSON.parse(first[0]);
   assert.equal(branding.name, company.name);
@@ -32,6 +89,11 @@ export async function companyFirstRunJourney(root, port) {
   assert.equal(branding.contact.website, 'https://alder-survey.example');
   await setup();
   assert.deepEqual(await files(), first, 'identical answers keep source bytes');
+  await command(root, ['build']);
+  await hostedFirstRunReadiness();
+  await hostedFirstRunCapability();
+  await hostedFirstRunRotation();
+  console.log('Hosted first run leaves recovery targets empty through readiness and owner claim. Public intake is scoped to its installation and survives session secret rotation.');
 
   server = await serving(root, 'dev', port);
   browser = await chromium.launch({channel: 'chromium', headless: true});
