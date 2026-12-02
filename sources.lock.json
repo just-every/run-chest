@@ -301,7 +301,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "fe029b24476d55ee1a5efb3447f9d2b9607988cf47acb6012734e4dd2d355643",
+      "sha256": "3a193dd5cb66501d4ff123d449a9ababd794a29770b5bce94cef5d91edcc1df8",
       "executable": false
     },
     "CLAUDE.md": {
@@ -545,7 +545,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "8585c261fe3c9135977e640fe48bdace9aadeb00399196584e46711a3a9faf9c",
+      "sha256": "4538c17d2dd1c37012f63308d85e77daeed68c75b5ac981af2b655779cfd938d",
       "executable": false
     },
     "migrations/core/0001_owner.sql": {
@@ -692,7 +692,7 @@
       "sha256": "b6a660932684589f91299f5bdaf2bed20bf601301819183f66ab91bc39c1f67b",
       "executable": false
     },
-    "migrations/core/0036_bulk_move_authority.sql": {
+    "migrations/core/0037_bulk_move_authority.sql": {
       "sha256": "ed87bf83287b171e9d51dab7624ed8667daf18e42147a1a95741f7e0fa0efb42",
       "executable": false
     },
