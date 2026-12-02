@@ -5,7 +5,7 @@ import { rejectedResponse } from './rejected-response'
 // seed's floor art. Claimed, the button opens the app for a current session and
 // offers Sign in otherwise; before the owner's claim it is Finish setup. It
 // reveals no account details and works without JavaScript. Visual authority: the 12ui Lobby.
-// This file is copied unchanged to src/base by both maintained exporters.
+// Chest adapts Base's local sign-in instructions to its owner entry.
 import { checkIdentity, type EditionIdentity } from './identity'
 import { admitted, baseOwnerClaim, setupState, type ClaimRead, type SetupState } from './setup-state'
 import { ink } from './theme-frame'
@@ -50,7 +50,7 @@ export function lobbyHtml(identity: EditionIdentity, state: SetupState, loginHin
   const claimed = state === 'claimed', product = escape(identity.product)
   const line = claimed ? signedIn ? 'You’re signed in. Continue to your workspace.' : 'The owner is set up. Sign in to continue.' : `This ${product} is waiting for its owner.`
   const action = claimed ? signedIn ? `<a class="btn" href="/app">Open app${ARROW}</a>` : `<a class="btn" href="${escape(identity.signInPath)}${loginHint ? `?login_hint=${encodeURIComponent(loginHint)}` : ''}">Sign in${ARROW}</a>` : `<a class="btn" href="/setup">Finish setup${ARROW}</a>`
-  const ownerHelp = claimed && local && !signedIn ? '<p class="credit">Choose a local persona on the sign-in page, or run <code>rer dev --as owner</code> from the project folder.</p>' : ''
+  const ownerHelp = claimed && local && !signedIn ? '<p class="credit">Open the owner entry from <code>rer dev</code>. To choose a local persona, sign out and use the sign-in page in the same browser.</p>' : ''
   const credit = claimed
     ? `<p class="credit">Powered by <a href="${escape(identity.runSite)}">${product}</a>, free and open source</p>`
     : identity.manualSetupTokenClaim ? '<p class="credit">You’ll need the setup token from your install.</p>' : ''

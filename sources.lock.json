@@ -209,7 +209,7 @@
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "0c2052497d5905ec55bb54562ffd2bd07dabf3da3a3266efcb3424920a0f4efe",
+      "sha256": "cf911dba29bb64b4daf18ec2e5df8662ed7c52e2b70aa9732cccf8e112a3aa8a",
       "executable": false
     },
     "CHANGELOG.md": {
@@ -2057,7 +2057,7 @@
       "executable": false
     },
     "src/base/lobby.ts": {
-      "sha256": "ca827c50f357a110153d94d5afa5116c99303abf2c2b5a292d4467636f134b07",
+      "sha256": "6396da4a171c5409545d33ec7d05e446e32070a180f1ffd17a7f27249f27c22f",
       "executable": false
     },
     "src/base/page-style.ts": {
@@ -6217,7 +6217,7 @@
       "executable": false
     },
     "tests/chest/first-run.mjs": {
-      "sha256": "7e47e07abd801658a33ad1e58517b3bf3ecf6cd29d454bbe6b5765f8a2fb9344",
+      "sha256": "a0df390ec035b0dd5760128f5d0f3c6e1b104fcf78fe51263d0e0ee5d79d5f81",
       "executable": false
     },
     "tests/chest/fixtures.mjs": {
