@@ -6197,7 +6197,7 @@
       "executable": false
     },
     "tests/chest/company-first-run.mjs": {
-      "sha256": "8d9e8a6fef45e722681038a60cafa454edafc91742eb7bb0536de2f9347fa0ff",
+      "sha256": "771dd6e9537921784badfd6514bed18dc86c76c8df2ad075729ac093d8cde767",
       "executable": false
     },
     "tests/chest/content-security-flow.mjs": {

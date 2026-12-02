@@ -51,8 +51,11 @@ export async function companyFirstRunJourney(root, port) {
   await incoming.waitFor();
   const folder = await incoming.getAttribute('href');
   const folderId = folder.split('/').at(-1);
-  const [application] = await json(owner, origin, '/audit?action=first_run.applied');
+  const applications = await json(owner, origin, '/audit?action=first_run.applied');
+  assert.equal(applications.length, 1);
+  const [application] = applications;
   assert.equal(application.actor, 'chest:installer');
+  assert.equal(JSON.parse(application.detail).folder, folderId);
 
   let requestPath;
   for (const width of [1440, 390]) {
@@ -89,7 +92,9 @@ export async function companyFirstRunJourney(root, port) {
   await staff.goto(origin + folder);
   await staff.getByText('site-plan.pdf', {exact: true}).first().waitFor();
   await json(owner, origin, `/items/${folderId}/rename`, {name: 'Reviewed intake'});
-  await json(owner, origin, `/file-requests/${application.detail.request}/close`, {});
+  await owner.goto(origin + '/app/links');
+  await owner.getByRole('button', {name: 'Close request', exact: true}).click();
+  await owner.getByText('closed', {exact: false}).first().waitFor();
   assert.equal((await fetch(origin + requestPath)).status, 410);
   await server.stop();
   server = undefined;
