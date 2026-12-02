@@ -40,10 +40,10 @@ cd run-chest
 rer dev
 ```
 
-While Chest runs on your computer it sends no email. To use Chest as someone
-you invited, start it with `rer dev --as their@email`; to try a staff role
-without inviting anyone, use `rer dev --as member`. To put Chest on the web for
-your team, see [Host Chest on Cloudflare](/docs/hosting).
+Local Chest suppresses email. To try a staff role, open the local owner entry
+from `rer dev`, sign out, and select an invited teammate or the member persona
+on **Sign in** in the same browser. To put Chest on the web for your team, see
+[Host Chest on Cloudflare](/docs/hosting).
 
 ## Stop and start again
 

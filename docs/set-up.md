@@ -17,16 +17,10 @@ Each person's row shows their email, role and status, with two actions:
   signing in. **Reactivate identity** lets them back.
 - **Inspect sessions** lists their sign-ins, and you can revoke one at a time.
 
-While Chest runs on your computer it sends no email, so an invitation is not
-delivered. To use Chest as someone you invited, stop Chest and start it as them:
-
-```sh
-rer dev --stop
-rer dev --as sam@example.com
-```
-
-`rer dev` on its own signs you back in as the owner. On a hosted Chest
-([Host Chest on Cloudflare](/docs/hosting)) the invitation arrives by email.
+Local Chest suppresses invitation emails. Open the local owner entry printed by
+`rer dev`, sign out, and choose the teammate on **Sign in** in the same browser.
+On a hosted Chest ([Host Chest on Cloudflare](/docs/hosting)) the invitation
+arrives by email.
 
 ## Create a team space
 

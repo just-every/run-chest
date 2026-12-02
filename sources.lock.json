@@ -201,7 +201,7 @@
       "executable": false
     },
     "AGENTS.md": {
-      "sha256": "f469588e3faa28e936089e810ad67d23409289638bab41bd69b3b8a8c269446a",
+      "sha256": "540f1e66023493c6c1f6878207be49d80537d2053c1b03bdbf3ef371d6a0ec97",
       "executable": false
     },
     "ARCHIVE.md": {
@@ -313,7 +313,7 @@
       "executable": false
     },
     "docs/getting-started.md": {
-      "sha256": "29cf81ca43f72745f9ce459e688b9e650f9845f59e02b7d471193d5347666bab",
+      "sha256": "d6719a40887abbe190a9d6e42bf39221770063bf9dcb10ca8ee0d1dfd0b35814",
       "executable": false
     },
     "docs/guest-collaboration.md": {
@@ -381,7 +381,7 @@
       "executable": false
     },
     "docs/set-up.md": {
-      "sha256": "a782ee009c908944fa303dbc80a0b07ed4bcf29475c93a4f56f91b4dbeff8f02",
+      "sha256": "d7b0e5882aae34ada10e684e58a377fd450cecacc5e9203bf8850d644eb6c5b6",
       "executable": false
     },
     "docs/sharing.md": {
@@ -965,7 +965,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "670d0b1346ac9ddb435c823810f4a35ee1058ff87e147d606c00f9879e7e70c7",
+      "sha256": "1aa6ef1039e66a0becedd222f5fcd7976af50b24789fa4ec3018c0bd9e5dc233",
       "executable": false
     },
     "release-history/0.2.0.json": {
@@ -993,7 +993,7 @@
       "executable": false
     },
     "RUN-LOCALLY.md": {
-      "sha256": "977c16c405c77b0b0f926aa9e63c3f361385f5336e982bfb206be3f1c5557604",
+      "sha256": "267fd3bde92b21f1af0500332e4975957ae920c6669ba859e12306aea623f62e",
       "executable": false
     },
     "scripts/backup/accounting-journal.mjs": {
