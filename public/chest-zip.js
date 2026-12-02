@@ -1,11 +1,11 @@
 // Reading .zip files in the browser for Move in: Google Takeout, Dropbox and Box downloads are ordinary zip archives,
 // often several gigabytes, so only the central directory is read whole. Each entry's bytes are streamed from the file
 // (inflated when compressed) and checked against the CRC-32 the archive records. Zip64 archives and entries are read.
-(() => {
+export const ChestZip = (() => {
   const u16 = (v, o) => v.getUint16(o, true), u32 = (v, o) => v.getUint32(o, true), u64 = (v, o) => Number(v.getBigUint64(o, true))
   const view = async (file, start, end) => new DataView(await file.slice(start, end).arrayBuffer())
   class ZipProblem extends Error {}
-  async function entries(file) {
+  async function entries(file, limit = Infinity) {
     const tailStart = Math.max(0, file.size - 65557), tail = await view(file, tailStart, file.size)
     let eocd = -1
     for (let i = tail.byteLength - 22; i >= 0; i--) if (u32(tail, i) === 0x06054b50) { eocd = i; break }
@@ -17,6 +17,7 @@
       if (u32(record, 0) !== 0x06064b50) throw new ZipProblem('not_zip')
       count = u64(record, 32); size = u64(record, 40); offset = u64(record, 48)
     }
+    if (count > limit) throw new ZipProblem('Too many ZIP members')
     const dir = await view(file, offset, offset + size), names = new TextDecoder('utf-8'), list = []
     for (let p = 0, n = 0; n < count; n++) {
       if (u32(dir, p) !== 0x02014b50) throw new ZipProblem('not_zip')
@@ -53,5 +54,5 @@
     const stream = new ReadableStream({ async pull(c) { try { const { done, value } = await reader.read(); done ? c.close() : c.enqueue(value) } catch { c.error(new ZipProblem('crc')) } }, cancel: why => reader.cancel(why) })
     return { stream, check: () => { if (crc !== entry.crc) throw new ZipProblem('crc') } }
   }
-  window.ChestZip = { entries, open, ZipProblem }
+  return { entries, open, ZipProblem }
 })()

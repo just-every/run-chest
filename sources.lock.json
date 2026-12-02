@@ -189,7 +189,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "cdca11d4d5e275f063054b40a14b3ebea6725efa0f57271a4e92cce5db5d92f2",
+      "sha256": "75ca90c6a488191046ff363bc5ec11c6d09e4fe0783c96510ffb5035c90b7ae4",
       "executable": false
     },
     "agent-surface.json": {
@@ -221,7 +221,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "953660d1cbf2eaa621c43229a1b3b496b48d96e52363096c487bd1ccbf12f0fa",
+      "sha256": "f580692771c7f0e2ed578471e9c62a1c9e82914ebe08e90ed6fb5fb4e5075a65",
       "executable": false
     },
     "DEMO.md": {
@@ -341,7 +341,7 @@
       "executable": false
     },
     "docs/move-in.md": {
-      "sha256": "6dd8a8c3c62baf2b990bc540d8c31ee9b4cc59930f15334c495e152583483603",
+      "sha256": "d16a2301a15eee3eace6244eeb79858fbfddf0a2ed003ddc2f323f1e4d10cd94",
       "executable": false
     },
     "docs/office.md": {
@@ -581,7 +581,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "5c256474772144d3db90c75f114c038ae4b6699391af5c6ab5bb4e39e7f4cf77",
+      "sha256": "d1ba8143e35b1931fc6985e5971dcfaccb2f213af3beae4495f748b3fff76ce3",
       "executable": false
     },
     "packaging.json": {
@@ -665,7 +665,7 @@
       "executable": false
     },
     "public/chest-movein.js": {
-      "sha256": "c93e443dc4ba70a4e9e30cde5e0a3b96ceb2d30367c495f2509b519e2139a8a0",
+      "sha256": "3413d780b983efb5ec07f9b5a3641d4e1401fd86efcab3d0c3be3360393fb763",
       "executable": false
     },
     "public/chest-office.css": {
@@ -741,7 +741,7 @@
       "executable": false
     },
     "public/chest-zip.js": {
-      "sha256": "7fcdd6f2f8721541078871c25842188fffe96003a249e018c94daae8b4b1f342",
+      "sha256": "d8010573180e1e7958cd34375339c7c3800b78841d162854d05435224d7b276d",
       "executable": false
     },
     "public/chest.css": {
@@ -965,7 +965,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "bad9e4d15f8dccf27d0ddb14961fcbe24fe92567ad4420c7bf86999cab961523",
+      "sha256": "53ea8339b96c35ac656e5ec796fde43ccf89e4e07a508b86d52dbb7fe59721d4",
       "executable": false
     },
     "release-history/0.2.0.json": {
@@ -1161,7 +1161,7 @@
       "executable": false
     },
     "scripts/drive-import.mjs": {
-      "sha256": "e02461b7d3ef262073aaef016e4b44b5b8aee3f93bc893f1af3d1fe49a75c4e5",
+      "sha256": "9d4c410014933707d89b8de92839c6d5976210c1534764506238a5ade31346f9",
       "executable": false
     },
     "scripts/edition-authoring/adopt.mjs": {
@@ -2313,7 +2313,7 @@
       "executable": false
     },
     "src/chest/blobs.ts": {
-      "sha256": "9d5e55c6b962413ac52499ef0d7af97148fbb251d3c577e9d2418c447947d776",
+      "sha256": "f425bc9d6dc198745d014eff24889f236ac3af3e6a8d14e3835cd6ded3b507e0",
       "executable": false
     },
     "src/chest/bulk/api.ts": {
@@ -2397,11 +2397,11 @@
       "executable": false
     },
     "src/chest/drive-import/apply.ts": {
-      "sha256": "0833ac9e7c19510260c328ec2064d42ecae53c1c5f2926b11c534270bded4ba0",
+      "sha256": "67fd29c8ea13d0c3b0686318e036b9f12223f9037203f5b76fc5c4c8609d8773",
       "executable": false
     },
     "src/chest/drive-import/plan.ts": {
-      "sha256": "8c811042f6cff9d2a3585e444c84be04d3552cde1d98dade82064d9847eb4eef",
+      "sha256": "dc1a6e296efb65ff766ee740eb2712e5159db0fbbbfb7bb83c71ce5050ec6223",
       "executable": false
     },
     "src/chest/erasure/custody.ts": {
@@ -2693,7 +2693,7 @@
       "executable": false
     },
     "src/chest/files/ui-movein.ts": {
-      "sha256": "291ac6f05aea5d67f9fce1df964ee48b69271a4fd0f674d325c5b3cd48f4b6de",
+      "sha256": "ea67877c8a55d268590468bda89c06ea1a68ecc18e97da8a9263c2fc5e93e537",
       "executable": false
     },
     "src/chest/files/ui-ownership.ts": {
@@ -6208,6 +6208,10 @@
       "sha256": "5c28f6a48bebb3a6e060de54dd2ece587545d1724afdd25c093df45d7e76f196",
       "executable": false
     },
+    "tests/chest/drive-import-boundaries.mjs": {
+      "sha256": "ef9be6551f9752c19330c2f8f28daaf59fdd93f42e9d78afee072d942ec75ee4",
+      "executable": false
+    },
     "tests/chest/drive-import.mjs": {
       "sha256": "ca63b65e802c0ee3809c17717b389fb226b1ecabdbe8f16f480eae9837228201",
       "executable": false
@@ -6549,7 +6553,7 @@
       "executable": false
     },
     "verification.json": {
-      "sha256": "b9e0cfcb211b4104f1deae815d1f10e3e147bf1a76b5fb2baf9bc5e99171e052",
+      "sha256": "a1459f904328663517b094475de2397113199d811a8b2e31fda14df798992110",
       "executable": false
     },
     "vite.config.ts": {

@@ -3,7 +3,12 @@ import { scanUpload, assertContent } from './content-security/scan'
 import type { Bindings } from '../auth.server'
 import { insist, id, now, type Version } from './model'
 export async function digest(bytes:Uint8Array) { return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes as BufferSource)),b=>b.toString(16).padStart(2,'0')).join('') }
-export function fromBase64(value:unknown) { insist(typeof value==='string'&&value.length<=12_000_000&&/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(value),'invalid_base64'); return Uint8Array.from(atob(value),c=>c.charCodeAt(0)) }
+export function fromBase64(value:unknown) {
+ // Validate the alphabet in one pass. Repeating four-character groups exhausts the regex stack on large originals.
+ insist(typeof value === 'string' && value.length <= 12_000_000 && value.length % 4 === 0 &&
+  /^[A-Za-z0-9+/]*={0,2}$/.test(value), 'invalid_base64')
+ return new Uint8Array(Buffer.from(value, 'base64'))
+}
 export const SMALL=8_000_000
 // Byte signatures decide the media type and preview; active formats are never rendered as HTML/SVG.
 export function signature(bytes:Uint8Array):{mediaType:string,preview:string}|null {

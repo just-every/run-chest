@@ -12,7 +12,8 @@ const conversions: Record<string, string> = {
 const encoder = new TextEncoder()
 const hash = (value: unknown) => sha256(canonicalJson(value as Parameters<typeof canonicalJson>[0]))
 const key = (kind: string, source: unknown) => `drive-${kind}:${hash(source)}`
-export const sourceId = (value: unknown): value is string => typeof value === 'string' && /^[\w-]{1,180}$/.test(value)
+export const pathHash = (parent:string, target:string) => hash([parent,target])
+const sourceId = (value: unknown): value is string => typeof value === 'string' && /^[\w-]{1,180}$/.test(value)
 const email = (value: unknown) => typeof value === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value) && value.length <= 254 ? value.toLowerCase() : ''
 const instant = (value: unknown) => typeof value === 'string' && /^\d{4}-\d\d-\d\dT/.test(value) && Number.isFinite(Date.parse(value)) ? new Date(value).toISOString() : null
 const folder = (f: any) => f.mimeType === folderMime
@@ -23,7 +24,7 @@ export type Entity = 'people' | 'folders' | 'files' | 'permissions' | 'revisions
 export type Entry = { entity: Entity; id: string; file?: string }
 export type Gap = Entry & { reason: string }
 export type Outcome = Entry & { status: 'carried'|'already-carried'|'not-carried'; target?: string; reason?: string }
-export type AuthGrant = Entry & { person?: string; principal: string; role: Role; expires?: string }
+export type AuthGrant = Entry & { person: string; personFingerprint: string; personName:string; principal: string; role: Role; expires?: string }
 export type PersonStep = {
  type: 'person'; entry: Entry; receipt: string; fingerprint: string;
  email: string; name: string; status: 'active'|'inactive'; sourceState: string;
@@ -34,7 +35,7 @@ export type DriveSource = {
 }
 export type ItemStep = {
  type: 'item'; entry: Entry; receipt: string; fingerprint: string; target: string; space: string;
- parent: string|null; parentReceipt: string|null; name: string; folder: boolean; size?: number; checksum?: string;
+ parent: string|null; parentPath:string; parentReceipt: string|null; parentFingerprint?: string; name: string; folder: boolean; size?: number; checksum?: string; md5?: string; sha1?: string;
  created: string; modified: string; trashed: boolean; sourceTrashed: boolean; noDownload: boolean; source: DriveSource;
  grants: AuthGrant[]; head?: Entry;
 }
@@ -90,6 +91,7 @@ export function planDrive(input: any, owner: { id: string; email: string }) {
   const entry = count('people', user.id), address = email(user.primaryEmail), name = user.name?.fullName
   insist(!address || !emails.has(address), 'duplicate_drive_email')
   if (address) emails.add(address)
+  if (user.deletionTime) { gap(entry, 'directory_account_deleted'); continue }
   if (!address || typeof name !== 'string' || !name.trim() || name.length > 200 || typeof user.suspended !== 'boolean' ||
    (user.archived !== undefined && typeof user.archived !== 'boolean')) { gap(entry, 'directory_identity_incomplete'); continue }
   if (address === owner.email && !active(user)) { gap(entry, 'installation_owner_must_remain_active'); continue }
@@ -103,21 +105,19 @@ export function planDrive(input: any, owner: { id: string; email: string }) {
   steps.push(person)
  }
 
- const outcomes = new Map<string, { step?: ItemStep; names: Set<string> }>()
- const visiting = new Set<string>()
+ type Planned = {step?: ItemStep; names:Set<string>; depth:number}
+ const outcomes = new Map<string, Planned>()
  const top = new Set<string>()
  const itemKey = (id: string) => key('item', id)
- function visit(f: any, depth = 0): { step?: ItemStep; names: Set<string> } {
-  const known = outcomes.get(f.id)
-  if (known) return known
-  // Cycles and over-deep branches cannot be represented in Chest's folder tree.
-  const result: { step?: ItemStep; names: Set<string> } = { names:new Set() }
-  if (visiting.has(f.id) || depth >= 180) return result
-  visiting.add(f.id)
+ function parentOf(f: any) {
+  if (rootIds.has(f.id) || !Array.isArray(f.parents) || f.parents.length !== 1) return
+  const parent = all.get(f.parents[0])
+  return parent && folder(parent) ? parent : undefined
+ }
+ function visit(f: any) {
   const isFolder = folder(f), entry = count(isFolder ? 'folders' : 'files', f.id)
-  const parentId = !rootIds.has(f.id) && Array.isArray(f.parents) && f.parents.length === 1 ? f.parents[0] : null
-  const parent = all.get(parentId)
-  const above = parent && folder(parent) ? visit(parent, depth + 1) : null
+  const parent = parentOf(f), above = parent ? outcomes.get(parent.id) : undefined
+  const result: Planned = { names:new Set(), depth:above ? above.depth + 1 : 1 }
   const seen = rootIds.has(f.id) ? top : above?.names
   const permissionRows = Object.hasOwn(permissions, f.id) ? records(permissions[f.id], 'permissions') : null
   const revisionRows = Object.hasOwn(revisions, f.id) ? records(revisions[f.id], 'revisions') : []
@@ -127,9 +127,12 @@ export function planDrive(input: any, owner: { id: string; email: string }) {
   const native = typeof sourceMime === 'string' && sourceMime.startsWith('application/vnd.google-apps.')
   const extension = !isFolder && native ? conversions[sourceMime] : ''
   const created = instant(f.createdTime), modified = instant(f.modifiedTime)
-  let reason = !rootIds.has(f.id) && !above?.step ? 'parent_unavailable' : !permissionRows ? 'permissions_unavailable' :
+  let reason = result.depth > 180 ? 'folder_depth_limit' : !rootIds.has(f.id) && !above?.step ? 'parent_unavailable' : !permissionRows ? 'permissions_unavailable' :
    typeof f.name !== 'string' || typeof sourceMime !== 'string' || !created || !modified || typeof f.trashed !== 'boolean' ? 'file_metadata_incomplete' : ''
+  if (!reason && Array.isArray(f.contentRestrictions) && f.contentRestrictions.some((r: any) => r?.readOnly)) reason = 'source_content_lock_unsupported'
   const owners: { displayName?: unknown; emailAddress?: unknown }[] = Array.isArray(f.owners) ? f.owners : []
+  if (!reason && !sourceId(f.driveId) && (!owners.length || owners.some(p => !email(p?.emailAddress))))
+   reason = 'source_owner_unverified'
   if (!reason && owners.some(p => {
    const address = email(p?.emailAddress)
    return address && address !== owner.email && !people.has(address)
@@ -142,7 +145,7 @@ export function planDrive(input: any, owner: { id: string; email: string }) {
    else if (!blob.size) reason = 'empty_file_unsupported'
    else if (blob.size > 8_000_000) reason = 'file_exceeds_import_byte_limit'
    else if (!/^[a-f0-9]{64}$/.test(blob.sha256)) reason = 'invalid_content_inventory'
-   else if (!native && ((f.sha256Checksum && !exactCase(f.sha256Checksum, blob.sha256)) || (f.size !== undefined && String(blob.size) !== f.size))) reason = 'drive_size_or_checksum_mismatch'
+   else if (!native && ((f.sha256Checksum && !exactCase(f.sha256Checksum, blob.sha256)) || (f.md5Checksum && !exactCase(f.md5Checksum, blob.md5)) || (f.sha1Checksum && !exactCase(f.sha1Checksum, blob.sha1)) || (f.size !== undefined && String(blob.size) !== f.size))) reason = 'drive_size_or_checksum_mismatch'
   }
   if (!reason && above?.step && f.trashed === false && parent.trashed) reason = 'parent_is_trashed'
   if (reason) gap(entry, reason)
@@ -153,18 +156,21 @@ export function planDrive(input: any, owner: { id: string; email: string }) {
    const role = Object.hasOwn(grantRoles, p.role) ? grantRoles[p.role] : undefined
    const expires = instant(p.expirationTime)
    if (reason) gap(permission, 'item_not_carried')
+   else if (p.view || (p.inheritedPermissionsDisabled === true || f.inheritedPermissionsDisabled === true) &&
+    isFolder && !p.permissionDetails?.some((detail: any) => detail.inherited === false) && p.role !== 'owner' && p.role !== 'organizer')
+    gap(permission, 'limited_permission_view_unsupported')
    else if (p.deleted === true) gap(permission, 'permission_principal_deleted')
    else if (p.type === 'anyone' || p.type === 'domain') gap(permission, 'link_audience_requires_new_chest_link')
    else if (p.type !== 'user') gap(permission, 'group_membership_not_in_export')
    else if (p.role === 'owner' && principal === owner.email && person?.status === 'active' && !p.expirationTime)
-    grants.push({ ...permission, principal, person: person.receipt, role:'owner' })
+    grants.push({ ...permission, principal, person:person.receipt, personFingerprint:person.fingerprint, personName:person.name, role:'owner' })
    else if (!role) gap(permission, 'drive_role_has_no_safe_equivalent')
    else if (!person || person.status !== 'active') gap(permission, 'directory_principal_missing_or_inactive')
    else if (p.pendingOwner || p.expirationTime && !expires) gap(permission, 'permission_state_unsupported')
    else if (p.role === 'writer' && f.downloadRestrictions?.effectiveDownloadRestrictionWithContext?.restrictedForWriters) gap(permission, 'writer_download_restriction_unsupported')
    else {
     if (p.role === 'writer') note(permission, 'writer_can_edit_but_cannot_reshare_or_manage')
-    grants.push({ ...permission, principal, person:person.receipt, role, ...(expires ? {expires} : {}) })
+    grants.push({ ...permission, principal, person:person.receipt, personFingerprint:person.fingerprint, personName:person.name, role, ...(expires ? {expires} : {}) })
    }
    if (p.type === 'anyone' || p.type === 'domain') gap(count('links', p.id, f.id), 'provider_link_requires_replacement')
   }
@@ -202,8 +208,9 @@ export function planDrive(input: any, owner: { id: string; email: string }) {
    if (owners.some(p => email(p?.emailAddress) !== owner.email)) note(entry, 'source_ownership_retained_as_provenance')
    const step = {
     type:'item' as const, entry, receipt:receiptKey(isFolder ? 'folder' : 'file', f.id), target:itemKey(f.id),
-    space, parent:above?.step?.target ?? null, parentReceipt:above?.step?.receipt ?? null, name, folder:isFolder,
-    ...(!isFolder ? { size:blob.size as number, checksum:blob.sha256 as string } : {}), created:created!, modified:modified!,
+    space, parentPath:above?.step ? pathHash(above.step.parentPath, above.step.target) : space, parent:above?.step?.target ?? null, parentReceipt:above?.step?.receipt ?? null, ...(above?.step ? {parentFingerprint:above.step.fingerprint} : {}), name, folder:isFolder,
+    ...(!isFolder ? { size:blob.size as number, checksum:blob.sha256 as string,
+     ...(!native && f.md5Checksum ? {md5:blob.md5 as string} : {}), ...(!native && f.sha1Checksum ? {sha1:blob.sha1 as string} : {}) } : {}), created:created!, modified:modified!,
     trashed, sourceTrashed:f.trashed, noDownload:f.copyRequiresWriterPermission === true || f.viewersCanCopyContent === false ||
      f.downloadRestrictions?.effectiveDownloadRestrictionWithContext?.restrictedForReaders === true,
     source, grants, ...(head ? {head} : {}),
@@ -218,11 +225,17 @@ export function planDrive(input: any, owner: { id: string; email: string }) {
     steps.push(result.step)
    }
   }
-  visiting.delete(f.id)
   outcomes.set(f.id, result)
-  return result
  }
- for (const f of all.values()) visit(f)
+ // Process ancestors first even when a listing is ordered from leaves to roots.
+ for (const f of all.values()) {
+  const pending = new Set<string>(), path = []
+  for (let node = f; node && !outcomes.has(node.id) && !pending.has(node.id); node = parentOf(node)) {
+   pending.add(node.id)
+   path.push(node)
+  }
+  for (const node of path.reverse()) visit(node)
+ }
  const fingerprint = hash(['chest-drive-import-v1', owner.id, bundle, steps])
  return { fingerprint, counts, gaps, notes, space, steps }
 }

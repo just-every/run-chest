@@ -3,57 +3,60 @@ import { readFile, stat } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
-import { unzipSync } from 'fflate'
+import { openAsBlob } from 'node:fs'
+import { ChestZip } from '../public/chest-zip.js'
 
 const maxArchive = 192 * 1024 * 1024
 const mediaLimit = 8_000_000
 const responseLimit = 8_000_000
 const member = /^(roots|permissions|revisions|comments|media)\/([\w-]{1,180})(\.json)?$/
-const checksum = bytes => createHash('sha256').update(bytes).digest('hex')
+const checksum = (bytes, algorithm = 'sha256') => createHash(algorithm).update(bytes).digest('hex')
 const refuse = message => { throw new Error(message) }
 
 export async function openDriveArchive(path) {
- if ((await stat(path)).size > maxArchive) refuse('Drive ZIP exceeds the archive size limit')
- const names = new Set(), oversize = new Map()
+ const file = await openAsBlob(path)
+ if (file.size > maxArchive) refuse('Drive ZIP exceeds the archive size limit')
+ const names = new Set(), originals = new Map()
+ const inventory = {permissions:Object.create(null), revisions:Object.create(null), comments:Object.create(null),
+  media:Object.create(null), roots:[]}
  let expanded = 0, metadata = 0
- const parts = unzipSync(new Uint8Array(await readFile(path)), {
-  filter: ({name, originalSize}) => {
-   if (['roots/','permissions/','revisions/','comments/','media/'].includes(name) && originalSize === 0) return false
-   if (names.has(name)) refuse('Duplicate name in Drive ZIP')
-   names.add(name)
-   if (name === 'files.json' || name === 'users.json') metadata += originalSize
-   else {
-    const match = member.exec(name)
-    if (!match || (match[1] === 'media') === Boolean(match[3])) refuse('Unexpected member in Drive ZIP')
-    if (match[1] === 'media' && originalSize > mediaLimit) { oversize.set(match[2], originalSize); return false }
-    if (match[1] !== 'media') metadata += originalSize
-   }
-   expanded += originalSize
-   if (expanded > maxArchive || metadata > responseLimit || names.size > 15_000) refuse('Expanded Drive ZIP exceeds the inventory limit')
-   return true
-  },
- })
- const parse = bytes => JSON.parse(new TextDecoder('utf-8', { fatal:true }).decode(bytes))
- if (!parts['files.json'] || !parts['users.json']) refuse('Drive ZIP requires files.json and users.json')
- const inventory = {
-  files:parse(parts['files.json']), users:parse(parts['users.json']), roots:[],
-  permissions:Object.create(null), revisions:Object.create(null), comments:Object.create(null), media:Object.create(null),
+ for (const entry of await ChestZip.entries(file, 15_000)) {
+  const {name, size} = entry
+  if (names.has(name)) refuse('Duplicate name in Drive ZIP')
+  names.add(name)
+  if (['roots/','permissions/','revisions/','comments/','media/'].includes(name) && size === 0) continue
+  const manifest = name === 'files.json' || name === 'users.json', match = member.exec(name)
+  if (!manifest && (!match || (match[1] === 'media') === Boolean(match[3]))) refuse('Unexpected member in Drive ZIP')
+  const kind = match?.[1], id = match?.[2]
+  if (!Number.isSafeInteger(size) || size < 0) refuse('Invalid ZIP member size')
+  if (kind === 'media' && size > mediaLimit) { inventory.media[id] = {size}; continue }
+  expanded += size
+  if (kind !== 'media') metadata += size
+  if (expanded > maxArchive || metadata > responseLimit) refuse('Expanded Drive ZIP exceeds the inventory limit')
+  const {stream, check} = await ChestZip.open(file,entry), bytes = new Uint8Array(size)
+  let offset = 0
+  for await (const chunk of stream) {
+   if (offset + chunk.length > size) refuse('Invalid ZIP member size')
+   bytes.set(chunk,offset)
+   offset += chunk.length
+  }
+  if (offset !== size) refuse('Invalid ZIP member size')
+  check()
+  if (kind === 'media') {
+   inventory.media[id] = {size, sha256:checksum(bytes), md5:checksum(bytes,'md5'), sha1:checksum(bytes,'sha1')}
+   originals.set(id,bytes)
+  } else {
+   let data
+   try { data = JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes)) }
+   catch { refuse('Invalid JSON in Drive ZIP') }
+   if (manifest) inventory[name.slice(0,-5)] = data
+   else if (kind === 'roots') {
+    if (data?.id !== id) refuse('Drive root ID does not match the ZIP member')
+    inventory.roots.push(data)
+   } else inventory[kind][id] = data
+  }
  }
- const originals = new Map()
- for (const [name, bytes] of Object.entries(parts)) {
-  const match = member.exec(name)
-  if (!match) continue
-  const [, kind, id] = match
-  if (kind === 'roots') {
-   const root = parse(bytes)
-   if (root.id !== id) refuse('Drive root ID does not match the ZIP member')
-   inventory.roots.push(root)
-  } else if (kind === 'media') {
-   inventory.media[id] = {size:bytes.length, sha256:checksum(bytes)}
-   originals.set(id, bytes)
-  } else inventory[kind][id] = parse(bytes)
- }
- for (const [id, size] of oversize) inventory.media[id] = {size}
+ if (!inventory.files || !inventory.users) refuse('Drive ZIP requires files.json and users.json')
  return {inventory, originals}
 }
 

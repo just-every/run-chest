@@ -1,10 +1,11 @@
+import { ChestZip } from './chest-zip.js'
 // Move in: bring a folder from this computer, or the .zip files Google Takeout, Dropbox and Box give you, into a
 // Chest space or folder with their folder tree. Folders are made through the ordinary folder API and each file goes
 // up through the same resumable upload as a dropped file, so Chest checks every byte. Running the same move-in again
 // skips what already arrived and continues files that were part-way through.
 (() => {
   const panel = document.querySelector('[data-movein]')
-  if (!panel || !window.fetch || !window.ChestZip || !window.DecompressionStream) return
+  if (!panel || !window.fetch || !window.DecompressionStream) return
   panel.hidden = false
   for (const note of document.querySelectorAll('[data-movein-needs-script]')) note.hidden = true
   const $ = s => panel.querySelector(s)

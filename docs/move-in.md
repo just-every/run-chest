@@ -67,7 +67,7 @@ download on your computer and choose the folder instead.
 
 ## Google Workspace API export
 
-Use this route when replacing Google Drive for a team. It takes one offline ZIP
+This owner-operated route takes one offline ZIP
 of Google API responses and the original or exported file bytes. Google
 Workspace Takeout ZIPs use the browser route above. The import reads no live
 Google data, provisions no Google credentials and sends no invitations,
@@ -84,10 +84,10 @@ An incomplete search or a remaining page token stops the preview.
 
 | ZIP member | Source |
 | --- | --- |
-| `users.json` | [Directory users.list](https://developers.google.com/workspace/admin/directory/reference/rest/v1/users/list) for the Workspace customer. Include `id,primaryEmail,name(fullName),suspended,archived,isAdmin,isDelegatedAdmin`. |
+| `users.json` | [Directory users.list](https://developers.google.com/workspace/admin/directory/reference/rest/v1/users/list) for the Workspace customer. Include `id,primaryEmail,name(fullName),suspended,archived,deletionTime,isAdmin,isDelegatedAdmin`. |
 | `roots/<id>.json` | [Drive files.get](https://developers.google.com/workspace/drive/api/reference/rest/v3/files/get) of each selected My Drive root (resolve the `root` alias) or shared-drive root (use its actual drive ID). Keep one resource per root. |
-| `files.json` | [Drive files.list](https://developers.google.com/workspace/drive/api/reference/rest/v3/files/list) for the selected trees, including trash. Request `id,name,description,mimeType,createdTime,modifiedTime,parents,driveId,owners(displayName,emailAddress),trashed,explicitlyTrashed,trashedTime,size,sha256Checksum,headRevisionId,webViewLink,shortcutDetails,copyRequiresWriterPermission,viewersCanCopyContent,downloadRestrictions` plus the pagination fields. Include the same metadata on roots and keep roots out of the list. |
-| `permissions/<id>.json` | [Drive permissions.list](https://developers.google.com/workspace/drive/api/reference/rest/v3/permissions/list) for every item and root, with effective permissions including inherited grants. Include `id,type,role,emailAddress,expirationTime,deleted,pendingOwner,permissionDetails,allowFileDiscovery` and the pagination token. A missing list withholds the item. |
+| `files.json` | [Drive files.list](https://developers.google.com/workspace/drive/api/reference/rest/v3/files/list) for the selected trees, including trash. Request `id,name,description,mimeType,createdTime,modifiedTime,parents,driveId,owners(displayName,emailAddress),trashed,explicitlyTrashed,trashedTime,size,md5Checksum,sha1Checksum,sha256Checksum,headRevisionId,webViewLink,shortcutDetails,contentRestrictions(readOnly),inheritedPermissionsDisabled,copyRequiresWriterPermission,viewersCanCopyContent,downloadRestrictions` plus the pagination fields. Include the same metadata on roots and keep roots out of the list. |
+| `permissions/<id>.json` | [Drive permissions.list](https://developers.google.com/workspace/drive/api/reference/rest/v3/permissions/list) for every item and root, with effective permissions including inherited grants. Include `id,type,role,emailAddress,expirationTime,deleted,pendingOwner,view,inheritedPermissionsDisabled,permissionDetails,allowFileDiscovery` and the pagination token. A missing list withholds the item. |
 | `media/<id>` | [Drive downloads and exports](https://developers.google.com/workspace/drive/api/guides/manage-downloads). Save the binary response from `files.get?alt=media`. For Docs, Sheets and Slides, use `files.export` as DOCX, XLSX and PPTX, respectively. Use the Drive ID as the ZIP name, without an extension. |
 | `revisions/<id>.json` | Optional [Drive revisions.list](https://developers.google.com/workspace/drive/api/reference/rest/v3/revisions/list). Include revision IDs for reconciliation against the retained head. |
 | `comments/<id>.json` | Optional [Drive comments.list](https://developers.google.com/workspace/drive/api/reference/rest/v3/comments/list) with replies. Include complete reply lists if the export supplies them. |
@@ -118,12 +118,11 @@ its receipt are committed together. A repeat preserves native edits and keeps
 an erased item erased. Changed source records are reported for reconciliation.
 Use the same set of root IDs on a retry.
 
-A local agent with a same-origin owner session can use the JSON routes under
+The CLI uses the installation owner’s browser session. The Business agent import door cannot submit or track these jobs. The JSON routes are under
 `/api/chest/drive-import/`. Send `{export}` to `preview`, then
 `{export,fingerprint}` to `approve`. The `export` object contains the ZIP's
 `files` and `users` objects, a `roots` array, ID-keyed `permissions`,
-`revisions` and `comments` objects and ID-keyed `media` entries with `size`
-and `sha256`. Publish the returned steps in order using `{ticket,base64}`
+`revisions` and `comments` objects and ID-keyed `media` entries with `size`, `sha256` and any source-listed `md5` and `sha1` digests. Publish the returned steps in order using `{ticket,base64}`
 with original bytes for media steps. Tickets expire after an hour and are
 bound to the owner session that approved them. The script assembles and
 checks the complete receipt.
@@ -143,13 +142,13 @@ checks the complete receipt.
   Ordinary Chest sign-in works for active users. Existing identities are reused
   only when their status, display name and permitted role match. Workspace
   administration grants no Chest administrator role. Groups, domain grants,
-  removed principals, unproved accounts and permissions that would bypass
+  metadata-only permissions, deleted accounts, unproved accounts and permissions that would bypass
   destination policy get a reason in the receipt.
 - Folder hierarchy, original bytes, names, descriptions and timestamps move.
   Chest rewrites colliding or incompatible names and records each change. The
   exact source name stays on the item. Source trash stays recoverable in
   Chest. Docs, Sheets and Slides hold the supplied Office conversion. Google
-  URLs, shortcuts, missing or empty originals, earlier revisions and supplied
+  URLs, shortcuts, content-locked files, missing or empty originals, earlier revisions and supplied
   review history receive separate reasons. Use **Import review threads** on
   the file page to move supported comment history after reviewing the exact
   version and identity mapping.
