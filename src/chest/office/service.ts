@@ -8,8 +8,12 @@ import { admit } from '../files/items'
 import { commit, next } from '../files/repo'
 import { officeEdit, officePreview, officeSuggest, officeDecide } from './codec'
 import { versionPublication } from '../files/governance'
+import { bundledEditorEnabled } from '../administration/editor-capacity'
 
 export const isOffice = (name: string) => /\.(docx|xlsx|pptx)$/i.test(name)
+async function requireBuiltInEditor(env: Bindings) {
+ insist(!await bundledEditorEnabled(env), 'collabora_is_default', 409)
+}
 async function original(env: Bindings, version: { size: number; checksum: string }) {
  await assertContent(env,version.checksum)
  insist(version.size <= 8_000_000, 'office_file_too_large', 413)
@@ -23,7 +27,10 @@ export async function readOffice(env: Bindings, w: Who, key: string, versionId?:
  const item = ctx.chain.at(-1)!, v = item.payload.versions.find(v => v.id === (versionId || item.payload.current))
  insist(item.payload.type === 'file' && v, 'version_not_found', 404)
  const preview = await officePreview(await original(env, v)); insist(preview, 'office_format_unsupported', 415)
- if (edit) insist(preview.kind !== 'pptx', 'office_edit_unsupported', 415)
+ if (edit) {
+  await requireBuiltInEditor(env)
+  insist(preview.kind !== 'pptx', 'office_edit_unsupported', 415)
+ }
  const freshWho = w.guest ? w : { ...w, ...await (await import('../files/access')).whoFor(env, w.email) }
  const current = await context(env, freshWho, key); demand(current, 'download')
  insist(current.chain.at(-1)!.payload.versions.some(version => version.id === v.id && version.checksum === v.checksum), 'version_not_found', 404)
@@ -33,6 +40,7 @@ export async function readOffice(env: Bindings, w: Who, key: string, versionId?:
 // a field changed by both people is refused rather than overwriting the other person's work.
 export async function saveOffice(env: Bindings, s: Session, w: Who, key: string, input: any) {
  const ctx = await context(env, w, key); if(allowed(ctx,'comment')&&!allowed(ctx,'contribute'))insist(false,'suggest_only',403); demand(ctx, 'contribute')
+ await requireBuiltInEditor(env)
  const item = ctx.chain.at(-1)!, current = item.payload.versions.find(v => v.id === item.payload.current)
  insist(typeof input.version === 'string', 'office_version_required')
  const base = item.payload.versions.find(v => v.id === input.version)
@@ -70,6 +78,7 @@ export function officeDocument(html: string) {
 
 export async function suggestOffice(env:Bindings,s:Session,w:Who,key:string,input:any,deciding=false){
  const ctx=await context(env,w,key);demand(ctx,deciding?'contribute':'comment')
+ await requireBuiltInEditor(env)
  const item=ctx.chain.at(-1)!,current=item.payload.versions.find(v=>v.id===item.payload.current)
  insist(current && current.id===input.version,'office_edit_conflict',409)
  insist(/\.docx$/i.test(current.filename),'suggestions_require_docx',415)

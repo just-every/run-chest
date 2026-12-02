@@ -1,7 +1,8 @@
 import { meterOriginal } from '../administration/egress'
 import { compareVersions, comparisonPreview } from './compare'
 import { previewCommentImport, applyCommentImport } from './comment-import'
-import { assignedComments } from './comments'
+import { previewDropbox, applyDropbox } from './dropbox-movein'
+import { commentTasks } from './comments'
 import { emailPreview } from './email-preview'
 import { archivePreview } from './archive-preview'
 import { renderedPreview } from './restricted-preview'
@@ -13,7 +14,7 @@ import { bulkExecute } from '../bulk/api'
 import { protectionExecute } from '../upload-protection/service'
 import { removeSuspendedGrant } from './policy-suspensions'
 import { transfersExecute } from '../transfers/service'
-import { repairs, authorizeResume } from '../sync-repair/service'
+import { repairs, authorizeResume, authorizeConflict } from '../sync-repair/service'
 import { linkRepairsExecute } from '../filing/link-repairs'
 import {setQuota,quotaView,quotaPolicyView,saveQuotaPolicy} from '../quota/api'
 import type { Bindings } from '../../auth.server'
@@ -44,7 +45,8 @@ import { spaceSettingsView } from './space-settings'
 import { home, itemView, search, spaceView } from './views'
 import { sharingPolicy } from './people'
 import { list } from '../store'
-import { comment, replyComment, resolveComment, carryComment, unresolvedComments } from './comments'
+import { comment, replyComment, resolveComment, carryComment, unresolvedComments, setCommentSubscription } from './comments'
+import { commentPreferences, saveCommentPreferences } from './comment-preferences'
 import { readOffice, saveOffice, officeDocument, suggestOffice } from '../office/service'
 import { presence } from '../office/presence'
 import { apply, plan, undo } from './rewind'
@@ -52,17 +54,26 @@ import { begin, cancel, complete, receive, status, unfinished } from './uploads'
 import type { AccessRequest } from './model'
 // /api/chest routes for everyday files. Every route reads the person's current groups and links first; the UI's form
 // posts reach the same functions through execute().
-const roots = new Set(['tasks', 'quota-policy', 'transfers', 'space-policy', 'space-requests', 'link-repairs', 'new-files', 'templates', 'creation-settings', 'link-policy', 'uploads', 'rewind', 'ownership', 'files', 'spaces', 'items', 'trash', 'shared', 'requests', 'notices', 'links', 'public-links', 'file-requests', 'devices', 'policy', 'search', 'signatures'])
+const roots = new Set(['tasks', 'quota-policy', 'transfers', 'space-policy', 'space-requests', 'link-repairs', 'new-files', 'templates', 'creation-settings', 'link-policy', 'uploads', 'move-in', 'rewind', 'ownership', 'files', 'spaces', 'items', 'trash', 'shared', 'requests', 'notices', 'links', 'public-links', 'file-requests', 'devices', 'policy', 'search', 'signatures'])
 export async function filesExecute(env: Bindings, request: Request, s: Session, method: string, parts: string[], input: any, url: URL): Promise<unknown> {
  if(parts[0]==='guest-policy')return method==='GET'?guestPolicy(env):saveGuestPolicy(env,s,input)
  const content=await contentExecute(env,s,method,parts,input);if(content!==undefined)return content
  const bulk=await bulkExecute(env,request,s,method,parts,input,url);if(bulk!==undefined)return bulk
  if(parts[0]==='upload-protection')return protectionExecute(env,s,method,parts,input)
- if(parts[0]==='sync-repair') { if(method==='GET'&&!parts[1])return repairs(env,s);if(method==='POST'&&parts[1]==='resume')return authorizeResume(env,s,input);insist(false,'not_found',404) }
+ if(parts[0]==='sync-repair') {
+  if(method==='GET'&&!parts[1])return repairs(env,s)
+  if(method==='POST'&&parts[1]==='resume')return authorizeResume(env,s,input)
+  if(method==='POST'&&parts[1]==='conflict'&&!parts[2])return authorizeConflict(env,s,input)
+  insist(false,'not_found',404)
+ }
  if(parts[0]==='transfers')return transfersExecute(env,request,s,method,parts,input)
  if (!roots.has(parts[0])) return undefined
  if(parts[0]==='link-repairs')return linkRepairsExecute(env,s,method,parts,input)
  const w = await who(env, s), [head, key, sub, version, verb] = parts, get = method === 'GET', post = method === 'POST'
+ if (head === 'move-in' && key === 'dropbox' && post && !version) {
+  if (sub === 'preview') return previewDropbox(env, s, w, input)
+  if (sub === 'apply') return applyDropbox(env, s, w, input)
+ }
  if(head==='signatures')return signaturesExecute(env,request,s,w,method,parts,input,url)
  if(head==='quota-policy'&&!key&&(get||post))return get?quotaPolicyView(env,s):saveQuotaPolicy(env,s,input)
  if (head === 'space-policy' && !key && (get || post)) return get ? spacePolicyView(env, s) : saveSpacePolicy(env, s, input)
@@ -83,11 +94,12 @@ export async function filesExecute(env: Bindings, request: Request, s: Session, 
  }
  if(head==='link-policy'&&key==='grants'&&post)return removeSuspendedGrant(env,s,input)
  if(head==='link-policy')return get?linkPolicies(env,s):saveLinkPolicy(env,s,input)
- if (get && head === 'tasks') return assignedComments(env, w)
+ if (get && head === 'tasks') return commentTasks(env, w)
  if (get && head === 'files') return home(env, s, w)
  if (get && head === 'search') return search(env, w, url)
  if (get && head === 'trash') return trashView(env, s, w)
  if (get && head === 'shared') return sharedWithMe(env, w, url.searchParams)
+ if (head === 'notices' && key === 'comment-preferences' && !sub && (get || post)) return get ? commentPreferences(env, w.email) : saveCommentPreferences(env, s, input)
  if (head === 'notices') return get ? notices(env, w) : markRead(env, s, w)
  if (post && head === 'policy') return sharingPolicy(env, s, input)
  if (post && head === 'rewind' && key === 'preview') return plan(env, s, w, input)
@@ -116,10 +128,12 @@ export async function filesExecute(env: Bindings, request: Request, s: Session, 
   if (get && sub === 'compare' && !version) return compareVersions(env, w, key, url.searchParams.get('left'), url.searchParams.get('right'))
   if (get && sub === 'comparison-preview' && version && !verb) return comparisonPreview(env, w, key, version)
   if (get && sub === 'comments' && version === 'unresolved' && !verb) return unresolvedComments(env, w, key, url.searchParams.get('thread'), url.searchParams.get('scope') === 'all')
+  if (post && sub === 'comment-subscription' && !version) return setCommentSubscription(env, s, w, key, null, input.action)
+  if (post && sub === 'comments' && version && verb === 'subscription') return setCommentSubscription(env, s, w, key, version, input.action)
   if (post && sub === 'comments' && version && verb === 'carry') return carryComment(env, s, w, key, version, input)
   if (post && sub === 'comments' && version && verb === 'reply') return replyComment(env, s, w, key, version, input)
   if (post && sub === 'comments' && version && verb === 'resolve') return resolveComment(env, s, w, key, version, input)
-  if (post && sub === 'collabora')return openCollabora(env,s,key)
+  if (post && sub === 'collabora')return openCollabora(env,s,key,input.autoStart==='true')
   if (post && !key) return createItem(env, s, w, input)
   if (get && key && !sub) return itemView(env, s, w, key)
   if (get && sub === 'rendered-preview') return renderedPreview(env,s,w,key,version,url.searchParams.get('page'))

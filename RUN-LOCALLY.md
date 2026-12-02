@@ -1,6 +1,36 @@
 # Run it locally
 
-Start Chest with one line, `curl -fsSL https://runeditrun.com/install.sh | sh -s -- dev just-every/run-chest`. git is required; rer brings Node and pnpm. Have Node 22 or later? `npx -y @runeditrun/rer dev just-every/run-chest` does the same; to only set it up, run `npx -y @runeditrun/rer setup just-every/run-chest`. Chest pins the published `@runeditrun/rer` 0.2.134; every verb runs that package. `rer demo` runs a throwaway demo with sample data; see [DEMO.md](DEMO.md).
+Start Chest with one line, `curl -fsSL https://runeditrun.com/install.sh | sh -s -- dev just-every/run-chest`. Git is required. With Node 22 or later you can also run `npx -y @runeditrun/rer dev just-every/run-chest`. Chest pins the published `@runeditrun/rer` 0.2.134 for project commands. `rer demo` runs a throwaway demo with sample data ([demo guide](DEMO.md)).
+
+## When tool downloads fail
+
+The installer puts `rer` in `~/.local/bin`. Add that directory to `PATH`
+in each shell or follow `~/.local/bin/rer cli path` for persistent setup.
+Chest uses the exact Node and pnpm versions in `package.json`. If automatic
+acquisition fails and your shell can reach the npm registry, install the
+pinned tools from npm and retry the original verb in that shell.
+
+```sh
+npm install --prefix "$HOME/.rer/chest-tools" --no-save node@22.20.0 pnpm@10.12.4
+export PATH="$HOME/.rer/chest-tools/node_modules/.bin:$HOME/.local/bin:$PATH"
+node --version
+pnpm --version
+rer install
+```
+
+If the checkout changes either pin, use its current versions in the fallback.
+
+## Resume a first launch
+
+`rer setup` starts a temporary app after building and applying migrations.
+If migrations succeeded but setup failed at **Starting your application on
+this computer** or **Your application is running locally**, run `rer dev`
+in the same checkout and wait for `RER_READY`. The managed launch can take
+several minutes and can resume the saved setup. Verify
+the listener with `GET /health` on the `RER_READY` address. Open the private
+`RER_OPEN` link locally and complete the first-run form if it appears. For
+diagnostics, keep the launch output in a local file that only you can read and
+use the reported private server log.
 
 ## Launch with one command
 
@@ -56,7 +86,7 @@ development:
 
 ```sh
 rer install
-rer setup --owner-email you@example.com
+rer setup --owner-email you@example.com --non-interactive
 rer dev
 ```
 
@@ -114,8 +144,9 @@ below their own floor, described next.
 
 Missing non-interactive setup answers exit 3 and name the manifest fields.
 Read `rer-setup.json` and pass a private, mode-0600 JSON object keyed by those
-names using `rer setup --answers PATH --non-interactive`,
-for example `{"OWNER_EMAIL":"owner@example.com"}`. Secret values stay in
+names using `rer setup --answers .seed/answers.json --non-interactive`.
+Use a relative path inside the checkout.
+For example, the file can contain `{"OWNER_EMAIL":"owner@example.com"}`. Secret values stay in
 private inputs and never go in command arguments. A setup rerun with the saved
 owner and origin preserves existing owner/data and exact private settings.
 Conflicting saved identity or origin reports an actionable recovery path.
@@ -138,7 +169,7 @@ after the application health check. With dev identity it then prints
 checkout's dev key in its fragment: opening it signs the browser in through a
 real dev session, and the key is removed from the address bar and kept only as a
 host-only cookie. Treat that line as a credential and open it only on this
-computer. The product name reads **Chest Dev**. `rer dev --as PERSONA` starts as
+computer. The wordmark adds **Dev** to the installation name. `rer dev --as PERSONA` starts as
 one of the seed's personas (`admin` or `member`, real operators at
 `admin@dev.localhost` and so on) or `signed-out`. No email is sent.
 
@@ -206,7 +237,9 @@ the archive. Start development to use the restored installation.
 Other supported operations are `rer verify`, `rer deploy` and `rer describe`.
 
 Use `rer dev --stop` or `rer preview --stop` (or Ctrl-C) before `rer build`,
-`rer verify`, `rer reset` and data transfer. Reset removes only the
+`rer verify`, `rer reset` and data transfer. If stop reports a local lifecycle
+error, repeat it with `--json` and confirm the server is stopped before
+continuing. Reset removes only the
 declared local inventory: local database/storage state, owner and sessions,
 CLI and installer bookkeeping, and generated private settings. It
 keeps source, dependencies, exports and deployment receipts. It refuses active
@@ -274,6 +307,54 @@ The first-party command profile is optional for independently authored
 projects. They may keep their own runtime, tools, installer, commands and
 provider choices. RER executes only their declared operations and does not
 impose Base pins, aliases or state layout.
+
+## Add browser co-editing
+
+On Linux with Docker Compose and host networking, choose **Install bundled
+Collabora CODE** in the browser installer, or run these commands from a fresh
+checkout. Use a free port for the direct Chest address.
+
+```sh
+rer install
+mkdir -p .seed
+printf '%s\n' '{"OWNER_EMAIL":"you@example.com","CHEST_LOCAL_EDITOR":"collabora"}' > .seed/editor-setup.json
+chmod 600 .seed/editor-setup.json
+rer setup --answers .seed/editor-setup.json --non-interactive --host 127.0.0.1 --port 8787
+rer dev
+```
+
+Open the private app link, finish owner setup, then review and confirm CODE
+to make Collabora the default. CODE costs USD 0 and Collabora positions it
+for development and home use. The confirmation shows Chest's local limits.
+Files opened from Files and documents, spreadsheets and presentations made
+with **New** open in Collabora. Use **Back to file** for metadata, downloads
+and version history. Staff with access can join the same file in their own
+browser sessions.
+
+Collabora runs separately from Chest. Setup prints its container name. To stop
+the editor, use `docker stop CONTAINER`. After stopping Chest dev or preview,
+`rer setup` at the same address starts Collabora again and keeps the confirmed
+editor settings. If you move Chest to a different direct address, rerun setup
+there to update the editor's WOPI allowlist. Use **Administration → Costs** to
+check reachability or confirm the bundled editor later. The file page still
+offers its retained originals for download during an outage.
+
+## Troubleshoot local setup
+
+### Setup completes its work but exits with a cleanup error
+
+Run containers with an init process that reaps orphaned children, for example
+`docker run --init`. In a container that was already started without an init,
+run setup under a Linux subreaper such as `tini -s -- rer setup ...`.
+Without one, the temporary Worker can exit and remain as a zombie. RER 0.2.134
+reports `Your application is running locally failed (Error)` even after claiming
+the owner. Retry setup under the subreaper with the same answers. Setup
+preserves the existing database.
+
+The same container issue can make `rer dev --stop` report a syntax error after
+the listener has closed. Check `/health` at the `RER_READY` address to confirm
+the app has stopped. For the next run, start the container with an init or run
+both the launch and stop from a shell supervised by the same subreaper.
 
 ## The front door (opt-in)
 

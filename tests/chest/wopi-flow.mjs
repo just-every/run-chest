@@ -22,6 +22,16 @@ export async function wopiFlow({browserProof=false}={}){
   assert.equal((await call(staff,'POST','/contents',{'X-WOPI-Lock':lock},changed('Staff edit'))).status,200);
   const guestEdit=changed('Guest edit');assert.equal((await call(guest,'POST','/contents',{'X-WOPI-Lock':lock},guestEdit)).status,200);
   let view=await h.api(`/items/${file.id}`,owner);assert.equal(view.versions.length,3);assert.equal(view.versions[0].actor,'writer@outside.test');assert.equal(view.versions[1].actor,h.vars.OWNER_EMAIL);assert.equal((await(await call(staff)).json()).Version,view.item.current);
+  const pinned=await h.api(`/items/${file.id}/links`,owner,{audience:'guests',guests:['pinned@outside.test'],role:'commenter',versionMode:'pinned',version:file.payload.current});
+  const pinnedBase=new URL(pinned.url).pathname,pinnedChallenge=await post(pinnedBase+'/verify',{email:'pinned@outside.test'});
+  const pinnedId=(await pinnedChallenge.text()).match(/name="challenge" value="([^"]+)"/)[1],pinnedPin=h.mails.at(-1).text.match(/PIN is (\d{6})/)[1];
+  const pinnedVerified=await post(pinnedBase+'/pin',{email:'pinned@outside.test',challenge:pinnedId,pin:pinnedPin});
+  assert.equal(pinnedVerified.status,303);
+  const pinnedCookie=pinnedVerified.headers.getSetCookie()[0].split(';')[0],pinnedPage=await h.fetch(pinnedBase+'/guest/'+file.id,{headers:{cookie:pinnedCookie}});
+  assert.equal(pinnedPage.status,200);
+  const pinnedHtml=await pinnedPage.text();
+  assert.ok(!pinnedHtml.includes('Open in Collabora Online'));
+  assert.deepEqual([...pinnedHtml.matchAll(/\?version=([^"]+)"/g)].map(match=>match[1]),[file.payload.current]);
   assert.equal((await call(guest,'POST','/contents',{'X-WOPI-Lock':lock},guestEdit)).status,200);assert.equal((await h.api(`/items/${file.id}`,owner)).versions.length,3,'identical retry invents no version');
   await h.api('/content-security/policy',owner,{enabled:true,sensitiveGroups:[],confirm:true});assert.equal((await call(staff,'GET','/contents')).status,403,'an already-open editor cannot read an unscanned retained version');assert.equal((await call(staff,'POST','/contents',{'X-WOPI-Lock':lock},changed('Quarantine bypass'))).status,403);await h.api('/content-security/scan',owner,{item:file.id});assert.equal((await call(staff,'GET','/contents')).status,200);
   await h.sql("UPDATE chest_records SET payload=json_set(payload,'$.at',CAST(? AS INTEGER)) WHERE kind='member-link-session' AND json_extract(payload,'$.link')=?",Date.now()-13*3600000,link.link.id);assert.equal((await call(guest,'GET','/contents')).status,401,'an open editor cannot outlive password admission');assert.equal((await call(guest,'POST','/contents',{'X-WOPI-Lock':lock},changed('Expired password'))).status,401);
@@ -62,8 +72,171 @@ async function wopiReviewJourney(h,owner,space,editor,call){
  await h.api(`/items/${file.id}/shares`,owner,{principal:'review-commenter@example.test',role:'viewer'});before=await snapshot();assert.equal((await save('commenter',second)).status,403);assert.equal((await(await call(sessions.commenter)).json()).ReadOnly,true);assert.deepEqual(await snapshot(),before);
  await h.api(`/items/${file.id}/settings`,owner,{noDownload:true});assert.equal((await call(sessions.viewer,'GET','/contents')).status,403);assert.equal((await call(sessions.commenter,'GET','/contents')).status,403);
  console.log('ROLE-001 WOPI tracked sessions, direct and forged save refusals, attributed decisions, viewer and live downgrade passed');
+ await wordCommentsJourney(h,owner,space,roles.viewer,editor,call);
 }
 function changedReview(text){const parts=unzipSync(docx());parts['word/document.xml']=strToU8(strFromU8(parts['word/document.xml']).replace('Payment within thirty days.',text));return zipSync(parts)}
+
+async function wordCommentsJourney(h,owner,space,colleague,editor,call){
+ const parts=unzipSync(docx()),ns='http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+ const paragraphId=id=>String(id+1).padEnd(8,'0');
+ const wordComment=(id,author,text,date='2026-10-10T10:00:00Z')=>`<w:comment w:id="${id}" w:author="${author}" w:date="${date}"><w:p w14:paraId="${paragraphId(id)}"><w:r><w:t>${text}</w:t></w:r></w:p></w:comment>`;
+ const uploaded=wordComment(0,'review-editor@example.test','Already in the uploaded document');
+ const withComments=comments=>strToU8(`<w:comments xmlns:w="${ns}" xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml">${comments}</w:comments>`);
+ parts['word/comments.xml']=withComments(uploaded);
+ parts['word/_rels/document.xml.rels']=strToU8('<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/comments" Target="comments.xml"/></Relationships>');
+ parts['[Content_Types].xml']=strToU8(strFromU8(parts['[Content_Types].xml']).replace('</Types>','<Override PartName="/word/comments.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.comments+xml"/></Types>'));
+ const document=strFromU8(parts['word/document.xml']);
+ const mark=(id,text)=>`<w:commentRangeStart w:id="${id}"/><w:r><w:t>${text}</w:t></w:r><w:commentRangeEnd w:id="${id}"/><w:r><w:commentReference w:id="${id}"/></w:r>`;
+ const markText=(xml,id,text)=>xml.replace(`<w:r><w:t>${text}</w:t></w:r>`,mark(id,text));
+ parts['word/document.xml']=strToU8(markText(document,0,'Harbor renewal agreement'));
+ const file=await h.api('/items',owner,{space,name:'Word discussion.docx',base64:Buffer.from(zipSync(parts)).toString('base64')});
+ const path=`/items/${file.id}`,session=await editor('/api/chest'+path+'/collabora',owner),lock='word-comment-lock';
+ const save=(bytes,provided=lock)=>call(session,'POST','/contents',{'X-WOPI-Lock':provided},bytes);
+ const candidate=author=>{parts['word/comments.xml']=withComments(uploaded+wordComment(1,author,'Check &lt;delivery&gt; &amp; timing.'));return zipSync(parts)};
+ parts['word/document.xml']=strToU8(markText(strFromU8(parts['word/document.xml']),1,'Payment within thirty days.'));
+ assert.equal((await h.raw('/api/chest'+path,colleague)).status,403);
+ await h.api(path+'/shares',owner,{principal:'review-viewer@example.test',role:'viewer'});
+ assert.equal((await call(session,'POST','',{'X-WOPI-Override':'LOCK','X-WOPI-Lock':lock})).status,200);
+ const rejected=await save(candidate('review-editor@example.test'));
+ assert.equal(rejected.status,403);assert.equal((await rejected.json()).error,'author_mismatch');
+ const bytes=candidate('Alex Morgan');
+ assert.equal((await save(bytes,'wrong-lock')).status,409);
+ let view=await h.api(path,colleague);
+ assert.equal(view.item.current,file.payload.current);assert.deepEqual(view.comments,[]);
+
+ const accepted=await save(bytes);
+ assert.equal(accepted.status,200);
+ const version=accepted.headers.get('X-WOPI-ItemVersion');
+ view=await h.api(path,colleague);
+ assert.equal(view.item.current,version);assert.equal(view.comments.length,1);
+ const [thread]=view.comments;
+ assert.equal(thread.author,h.vars.OWNER_EMAIL);assert.equal(thread.version,version);
+ assert.equal(thread.message,'Check <delivery> & timing.');
+ assert.equal(thread.at,view.versions[0].at);
+ assert.equal((await save(bytes)).headers.get('X-WOPI-ItemVersion'),version);
+ // A nonidentical save can contain the same Word comment.
+ parts['word/document.xml']=strToU8(strFromU8(parts['word/document.xml']).replace('thirty days','forty days'));
+ const later=await save(zipSync(parts));assert.equal(later.status,200);
+ view=await h.api(path,colleague);assert.notEqual(view.item.current,version);assert.deepEqual(view.comments,[thread]);
+
+ // CODE numbers comments by document order. Adding one earlier changes both old IDs.
+ const renameId=(xml,from,to)=>xml.replaceAll(`w:id="${from}"`,`w:id="${to}"`).replaceAll(`w14:paraId="${paragraphId(from)}"`,`w14:paraId="${paragraphId(to)}"`);
+ const existing=strFromU8(parts['word/comments.xml']);
+ const shifted=renameId(renameId(strFromU8(parts['word/document.xml']),1,2),0,1);
+ parts['word/document.xml']=strToU8(shifted.replace('<w:body>',`<w:body><w:p>${mark(0,'Parties to the agreement')}</w:p>`));
+ const reordered=renameId(renameId(existing,1,2),0,1);
+ const nextComment=wordComment(0,'Alex Morgan','Check the named parties.','2026-10-10T10:05:00Z');
+ parts['word/comments.xml']=strToU8(reordered.replace('Already in the uploaded document','Tampered by another person'));
+ assert.equal((await save(zipSync(parts))).status,403);
+ assert.deepEqual((await h.api(path,colleague)).comments,[thread]);
+ parts['word/comments.xml']=strToU8(reordered.replace(/<w:comments\b[^>]*>/,'$&'+nextComment));
+ const acceptedReorder=await save(zipSync(parts));assert.equal(acceptedReorder.status,200);
+ const reorderedVersion=acceptedReorder.headers.get('X-WOPI-ItemVersion');
+ view=await h.api(path,colleague);
+ assert.equal(view.comments.length,2);
+ assert.deepEqual(view.comments.find(comment=>comment.id===thread.id),thread);
+ const added=view.comments.find(comment=>comment.id!==thread.id);
+ assert.equal(added.message,'Check the named parties.');assert.equal(added.author,h.vars.OWNER_EMAIL);assert.equal(added.version,reorderedVersion);
+
+ const replacement=wordComment(0,'Alex Morgan','Confirm both addresses.','2026-10-10T10:15:00Z');
+ parts['word/comments.xml']=strToU8(strFromU8(parts['word/comments.xml']).replace(nextComment,replacement));
+ const acceptedReplacement=await save(zipSync(parts));assert.equal(acceptedReplacement.status,200);
+ view=await h.api(path,colleague);
+ assert.deepEqual(view.comments.filter(comment=>comment.id===thread.id||comment.id===added.id),[thread,added]);
+ assert.equal(view.comments.length,3);
+ assert.equal(view.comments.find(comment=>comment.message==='Confirm both addresses.').version,acceptedReplacement.headers.get('X-WOPI-ItemVersion'));
+ await h.api(path+'/unshare',owner,{principal:'review-viewer@example.test'});
+ assert.equal((await h.raw('/api/chest'+path,colleague)).status,403);
+ console.log('EDIT-008 Word threads keep their author and version through later saves and ID changes, refuse author tampering, and follow file access');
+}
+
+export async function liveCollaboraWordComments(h,owner,browser,{stage}){
+ const {expect}=await import('@playwright/test');
+ const email='word-review-reader@example.test';
+ await h.api('/people',owner,{action:'invite',email,name:'Word Review Reader'});
+ const colleague=await h.signIn(email,true),space=(await h.api('/files',owner)).personal;
+ for(const width of [1440,390]){
+  const file=await h.api('/items',owner,{space,name:`Word review ${width}.docx`,base64:Buffer.from(docx()).toString('base64')});
+  const item=`/items/${file.id}`,previewOnly=width===390;
+  await h.api(item+'/shares',owner,{principal:email,role:'viewer'});
+  if(previewOnly)await h.api(item+'/settings',owner,{noDownload:true});
+  const options={viewport:{width,height:1000},ignoreHTTPSErrors:true,...(width===390?{isMobile:true,hasTouch:true,userAgent:'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36'}:{})};
+  const writer=await browser.newContext(options),reader=await browser.newContext(options);
+  try{
+   for(const [ctx,cookie] of [[writer,owner],[reader,colleague]])await ctx.addCookies(cookie.split('; ').map(s=>{const i=s.indexOf('=');return {name:s.slice(0,i),value:s.slice(i+1),url:h.origin}}));
+   const editor=await writer.newPage(),page=await reader.newPage();
+   await page.goto(h.origin+'/app'+item);
+   const threads=page.getByRole('region',{name:'Comments'}).locator('[data-comment]');
+   await expect(threads).toHaveCount(0);
+   await editor.goto(h.origin+'/app'+item);
+   await editor.getByRole('button',{name:'Open in Collabora Online',exact:true}).click();
+   await editor.getByRole('button',{name:'Continue to Collabora',exact:true}).click();
+   await editor.getByRole('status').filter({hasText:'Editor connected'}).waitFor({timeout:60000});
+   const frame=editor.frameLocator('iframe[name=chest-collabora]'),canvas=frame.locator('#document-container');
+   await canvas.waitFor();
+   const mobileEdit=frame.locator('#mobile-edit-button');if(await mobileEdit.isVisible())await mobileEdit.click();
+   const focusDocument=()=>canvas.click({position:{x:Math.min(250,width-50),y:200}});
+   const comment=frame.getByText('Comment',{exact:true}).filter({visible:true});
+   async function postComment(message){
+    if(width===390){
+     await frame.locator('#insertion_mobile_wizard').click();await comment.click();
+     await frame.locator('#input-modal-input').fill(message);await frame.locator('#response-ok').click();
+    }else{
+     if(!await comment.isVisible())await frame.locator('#Review-tab-label').click();
+     await comment.click();
+     await frame.locator('#annotation-modify-textarea-new').fill(message);await frame.locator('#annotation-save-new').click();
+    }
+    await editor.keyboard.press('Control+s');
+   }
+   const message=`Please confirm the delivery term ${width}.`;
+   await focusDocument();
+   if(width===1440)await editor.keyboard.press('Control+End');
+   await postComment(message);
+   await page.bringToFront();
+   await expect(threads).toHaveCount(1,{timeout:60000});
+   const thread=threads.filter({hasText:message});
+   await expect(thread).toContainText(h.vars.OWNER_EMAIL);
+   const withComment=await h.api(item,colleague),version=withComment.item.current,original=thread.getByRole('link',{name:'Open original version'});
+   assert.equal(withComment.comments[0].version,version);
+   const versionHref=`/api/chest${item}/${previewOnly?'rendered-preview':'office-preview'}/${version}`;
+   await expect(original).toHaveAttribute('href',versionHref);
+   assert.equal((await h.raw(versionHref,colleague)).status,200);
+   if(previewOnly)assert.equal((await h.raw(`/api/chest${item}/bytes/${version}?download=true`,colleague)).status,403);
+   const threadId=await thread.getAttribute('data-comment');
+   await expect(canvas).toBeVisible();
+
+   // A real second save changes the document and retains its existing comment.
+   await editor.bringToFront();
+   await focusDocument();
+   await editor.keyboard.press('Control+Home');
+   await editor.keyboard.type(`Follow-up ${width}. `);
+   await editor.keyboard.press('Control+s');
+   await page.bringToFront();
+   await expect(thread).toContainText('earlier version',{timeout:60000});
+   await expect(threads).toHaveCount(1);
+   await expect(thread).toHaveAttribute('data-comment',threadId);
+   await expect(original).toHaveAttribute('href',versionHref);
+   await expect(canvas).toBeVisible();
+   const latest=await h.api(item,colleague);
+   assert.notEqual(latest.item.current,version);
+   assert.deepEqual(latest.comments,withComment.comments);
+   const bytes=await h.raw(`/api/chest${item}/bytes/${latest.item.current}?download=true`,owner);
+   const parts=unzipSync(new Uint8Array(await bytes.arrayBuffer()));
+   assert.ok(strFromU8(parts['word/comments.xml']).includes(message));
+   stage(width+' Word comment reached the open file page with its author and version, and the next save created no duplicate');
+   if(width===1440){
+    const earlier='Please confirm the parties to the agreement.';
+    await editor.bringToFront();await focusDocument();await editor.keyboard.press('Control+Home');
+    await postComment(earlier);await page.bringToFront();
+    await expect(threads).toHaveCount(2,{timeout:60000});
+    await expect(original).toHaveAttribute('href',versionHref);
+    const latestView=await h.api(item,colleague);
+    assert.equal(latestView.comments.find(comment=>comment.message===earlier).version,latestView.item.current);
+    stage('1440 inserting a Word comment earlier in the open document preserved the first thread');
+   }
+  }finally{await reader.close();await writer.close()}
+ }
+}
 
 // This journey uses genuine CODE keyboard input and its public postMessage decision API.
 export async function liveCollaboraReviewJourney(h,owner,browser,{stage}){
@@ -87,7 +260,17 @@ export async function liveCollaboraReviewJourney(h,owner,browser,{stage}){
   };
   const raw=(session,method='GET',suffix='',headers={},body)=>h.fetch(`/wopi/files/${file.id}${suffix}?access_token=${session.token}`,{method,headers,body});
   const currentBytes=async()=>{const view=await h.api(`/items/${file.id}`,owner);return new Uint8Array(await(await h.raw(`/api/chest/items/${file.id}/bytes/${view.item.current}?download=true`,owner)).arrayBuffer())};
-  const type=async(session,text)=>{await session.frame.locator('#document-container').click({position:{x:Math.min(250,width-50),y:200}});await session.page.keyboard.press('Control+Home');await session.page.keyboard.type(text);await session.page.keyboard.press('Control+s')};
+  const type=async(session,text)=>{
+   const viewing=session.frame.getByText('Viewing',{exact:true}).filter({visible:true});
+   if(await viewing.isVisible()){
+    await viewing.click();
+    await session.frame.getByText('Editing',{exact:true}).filter({visible:true}).click();
+   }
+   await session.frame.locator('#document-container').click({position:{x:Math.min(250,width-50),y:200}});
+   await session.page.keyboard.press('Control+Home');
+   await session.page.keyboard.type(text);
+   await session.page.keyboard.press('Control+s');
+  };
   try{
    let guest=await open(guestCookie,base+'/guest/'+file.id);const info=await(await raw(guest)).json();assert.equal(info.DisableChangeTrackingRecord,false);assert.equal(info.HideChangeTrackingControls,true);assert.equal(info.UserFriendlyName,'reviewer@outside.test');
    await type(guest,`Guest tracked proposal ${width}. `);
@@ -108,7 +291,9 @@ export async function liveCollaboraReviewJourney(h,owner,browser,{stage}){
    await expect.poll(async()=>{const v=(await h.api(`/items/${file.id}`,owner)).versions[0];return[v.actor,v.suggestion?.author,v.suggestion?.decision]},{timeout:60000,intervals:[1000]}).toEqual(['live-review-editor@example.test','reviewer@outside.test','accept']);
    await editor.page.screenshot({path:`test-results/${width}-collabora-live-accepted.png`,fullPage:true});await editor.ctx.close();
    guest=await open(guestCookie,base+'/guest/'+file.id);await type(guest,`Rejected proposal ${width}. `);
-   await expect.poll(async()=>{const v=(await h.api(`/items/${file.id}`,owner)).versions[0];return v.actor==='reviewer@outside.test'&&!v.suggestion?.decision},{timeout:60000,intervals:[1000]}).toBe(true);await guest.ctx.close();
+   await expect.poll(async()=>{const v=(await h.api(`/items/${file.id}`,owner)).versions[0];return v.actor==='reviewer@outside.test'&&!!v.suggestion&&!v.suggestion.decision},{timeout:60000,intervals:[1000]}).toBe(true);
+   assert.ok(strFromU8(unzipSync(await currentBytes())['word/document.xml']).includes(`Rejected proposal ${width}`));
+   await guest.ctx.close();
    editor=await open(contributor,'/app/items/'+file.id);await editor.page.getByText('Review suggestions',{exact:true}).click();await editor.page.getByRole('button',{name:'Reject suggestion',exact:true}).click();
    await expect.poll(async()=>{const v=(await h.api(`/items/${file.id}`,owner)).versions[0];return[v.actor,v.suggestion?.author,v.suggestion?.decision]},{timeout:60000,intervals:[1000]}).toEqual(['live-review-editor@example.test','reviewer@outside.test','reject']);await editor.page.screenshot({path:`test-results/${width}-collabora-live-rejected.png`,fullPage:true});await editor.ctx.close();
    const read=await open(viewer,'/app/items/'+file.id),readonly=await(await raw(read)).json();assert.equal(readonly.ReadOnly,true);assert.equal(readonly.UserCanWrite,false);assert.equal(await read.page.locator('[data-review-decision]').count(),0);const versions=(await h.api(`/items/${file.id}`,owner)).versions;assert.equal((await raw(read,'POST','/contents',{'X-WOPI-Lock':lock},content)).status,403);assert.deepEqual((await h.api(`/items/${file.id}`,owner)).versions,versions);await read.page.screenshot({path:`test-results/${width}-collabora-live-viewer.png`,fullPage:true});

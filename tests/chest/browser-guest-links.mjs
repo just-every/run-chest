@@ -1,7 +1,8 @@
 import {tooltips} from './tooltip-proof.mjs';
 import assert from 'node:assert/strict';
-import {mkdir} from 'node:fs/promises';
+import {mkdir,readFile} from 'node:fs/promises';
 import {chromium} from '@playwright/test';
+import {unzipSync} from 'fflate';
 import {harness} from './harness.mjs';
 const h=await harness();let browser;
 const press=async(p,name)=>{const page=p.page?p.page():p;await Promise.all([page.waitForNavigation(),p.getByRole('button',{name,exact:true}).click()])};
@@ -18,9 +19,21 @@ try{
    await g.getByLabel('Email',{exact:true}).fill('vendor@acme.test');await press(g,'Email a PIN');await fit(g,'sent-'+audience);const url=new URL(h.mails.at(-1).text.match(/https?:\/\/[^\s]+/)[0]);await g.goto(url.href);await fit(g,'confirm-'+audience);await press(g,'Confirm email');await fit(g,'opened-'+audience);await Promise.all([g.waitForNavigation(),g.getByRole('link',{name:'Preview',exact:true}).click()]);assert.match(await g.locator('pre').innerText(),/thirty days/);await fit(g,'preview-'+audience);
    const links=(await h.api(`/items/${file.id}`,cookie)).publicLinks,link=links.find(l=>l.audience===audience&&l.state==='active');await p.goto(h.origin+`/app/items/${file.id}`);const revoke=p.locator('li').filter({hasText:audience==='guests'?'Named guests':'Verified domain'}).filter({has:p.getByRole('button',{name:'Revoke',exact:true})});await press(revoke,'Revoke');assert.equal((await g.reload()).status(),410);await fit(g,'revoked-'+audience);
   }
+  const folderName=`Vendor's folder (${width})`;
+  const folder=await h.api('/items',cookie,{space:(await h.api('/files',cookie)).personal,name:folderName,type:'folder'});
+  const contents='Vendor delivery notes.';
+  await h.api('/items',cookie,{parent:folder.id,name:'Notes.txt',base64:Buffer.from(contents).toString('base64')});
+  const folderLink=await h.api(`/items/${folder.id}/links`,cookie,{audience:'guests',guests:['vendor@acme.test']});
+  await g.goto(folderLink.url);await g.getByLabel('Email',{exact:true}).fill('vendor@acme.test');await press(g,'Email a PIN');
+  await g.goto(new URL(h.mails.at(-1).text.match(/https?:\/\/[^\s]+/)[0]).href);await press(g,'Confirm email');
+  await fit(g,'folder-archive');
+  const [download]=await Promise.all([g.waitForEvent('download'),g.getByRole('link',{name:'Download folder ZIP',exact:true}).click()]);
+  assert.equal(download.suggestedFilename(),folderName+'.zip');
+  assert.equal(Buffer.from(unzipSync(await readFile(await download.path()))[`${folderName}/Notes.txt`]).toString(),contents);
   await guest.close();await owner.close();
  }
  console.log('SHARE-001 verified external audience browser at 1440 and 390 passed');
 }finally{await browser?.close();await h.close()}
 
 await (await import('./guest-editing-flow.mjs')).guestEditingFlow({browserProof:true});
+await import('./browser-guest-uploads.mjs');

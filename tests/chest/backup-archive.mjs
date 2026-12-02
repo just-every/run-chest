@@ -14,6 +14,7 @@ import { inspectDatabase } from '../../scripts/backup/database.mjs';
 export async function portabilityJourney(){
 const root=resolve(import.meta.dirname,'../..'), temp=await mkdtemp(join(tmpdir(),'chest-backup-test-'));
 const key=randomBytes(32).toString('hex'), bytes=Buffer.alloc(65*1024*1024,87), hash=createHash('sha256').update(bytes).digest('hex');
+const device='c19a9c4c-09a6-4a63-8063-e9f7f9923e6e', sourceId='c013683c-2860-4475-af7e-621f957e83cd';
 const source=join(temp,'source.sqlite'), target=join(temp,'target.sqlite'), bin=join(temp,'bin'), edge=join(temp,'edge');
 await chmod(temp,0o700);
 try {
@@ -31,15 +32,25 @@ try {
   db.prepare("INSERT INTO oa_tokens VALUES('old-token','OLD_MAGIC_HASH','magic','owner',1,NULL,NULL,'/',1,9999999999999,NULL,NULL)").run();
   db.prepare("INSERT INTO oa_sessions VALUES('old-session','OLD_SESSION_HASH','owner',1,'native','old-token',1,9999999999999,NULL)").run();
   db.prepare("INSERT INTO chest_integration_secrets(id,value,email) VALUES('old-oauth-token','OLD_OAUTH_AUTHORITY','staff@example.test')").run();
-  db.prepare("INSERT INTO chest_device_credentials VALUES('OLD_DEVICE_HASH','device','owner@example.test',?,NULL,NULL)").run(at);
+  db.prepare("INSERT INTO chest_device_credentials(token_hash,device,email,created_at) VALUES('OLD_DEVICE_HASH',?,'owner@example.test',?)").run(device,at);
   db.prepare("INSERT INTO chest_reader VALUES(1,'openai','https://example.test','model','workspace','OLD_READER_SECRET','hint','owner@example.test',?)").run(at);
   db.prepare("INSERT INTO chest_signing_key VALUES(1,'v1.OLD_SIGNING_SECRET','certificate','fingerprint',?)").run(at);
   db.prepare("INSERT INTO chest_sso_config VALUES(1,?, 'revision',NULL,0)").run(JSON.stringify({clientSecret:'OLD_SSO_SECRET'}));
   db.prepare("INSERT INTO rer_dependency_keys VALUES('provider','OLD_PRIVATE_KEY')").run();
+  const deviceFolder=`backup-device:${device}`, backupFolder=`backup:${device}:${sourceId}`, personal='personal:owner@example.test';
   const records=[
     ['item','item',{space:'space',parent:null,type:'file',name:'Retained.txt',versions:[{id:'v1',checksum:hash,size:bytes.length,text:'{"token":"contract reference in the original"}'}],current:'v1',filing:{schema:'case-type',owner:'owner@example.test',fields:{token:'customer reference',secret:'case description'}},grants:[],trash:null}],
+    ['offline-copy','item',{space:'space',parent:null,type:'file',name:'Retained (conflicted copy from Workstation).txt',versions:[{id:'offline-v1',checksum:hash,size:bytes.length,arrival:'conflict copy'}],current:'offline-v1',grants:[],trash:null}],
+    ['sync-conflict:offline-copy','sync-conflict',{owner:'owner@example.test',device:'device',item:'item',offlineVersion:'offline-v1',choice:{side:'server',folder:'folder',remoteVersion:'v1',local:{checksum:hash,size:bytes.length},appliedVersion:'v1'}}],
+    [personal,'space',{name:'My files',kind:'personal',owner:'owner@example.test',members:[],settings:{noDownload:false}}],
+    [deviceFolder,'item',{space:personal,parent:null,type:'folder',name:'Work laptop',versions:[],current:null,grants:[],trash:null}],
+    [backupFolder,'item',{space:personal,parent:deviceFolder,type:'folder',name:'Documents',backup:{device,lastSuccess:at},versions:[],current:null,grants:[],trash:null}],
+    ['backed-up-file','item',{space:personal,parent:backupFolder,type:'file',name:'Retained.txt',backupFolder,versions:[{id:'v2',checksum:hash,size:bytes.length,device}],current:'v2',grants:[],trash:null}],
     ['space','space',{name:'Independent',kind:'team',owner:'owner@example.test',members:[],settings:{noDownload:false}}],
     ['comment','comment',{item:'item',version:'v1',message:'Keep the complete graph',at}],
+    ['comment-preferences','comment-preferences',{person:'owner@example.test',inApp:'direct',email:'none'}],
+    ['comment-subscription','comment-subscription',{item:'item',person:'owner@example.test',following:true,muted:true,threads:['comment']}],
+    ['comment-notice','notice',{item:'item',type:'comment.mention',commentVersion:'v1',to:'owner@example.test',inApp:false,email:'accepted'}],
     ['mapping','migration-source-map',{sourceId:'remote:42',targetId:'item',revision:'v1'}],
     ['link','public-link',{item:'item',tokenHash:'OLD_LINK_HASH',password:{hash:'OLD_PASSWORD_HASH',salt:'old'},expires:null,at}],
     ['request','file-request',{folder:'folder',tokenHash:'OLD_REQUEST_HASH',title:'Retain definition',at}],
@@ -47,13 +58,20 @@ try {
     ['member-authority','member-link-session',{sessionHash:'synthetic-chest-session',email:'staff@example.test'}],
     ['editor-authority','editor-session',{tokenHash:'synthetic-chest-editor'}],
     ['editor-lock','wopi-lock',{item:'item',lock:'synthetic-chest-lock'}],
+    ['admin-editor-settings','admin-editor-settings',{edition:'CODE',bundled:true,enabled:true,documents:5,connections:10,annualUsd:0,quote:'Bundled CODE',codeAcknowledged:true,updatedAt:at,updatedBy:'owner@example.test'}],
     ['content-policy','content-policy',{enabled:true,consentAt:at,sensitiveGroups:[]}],
     ['content-verdict','content-scan',{checksum:hash,size:bytes.length,state:'infected',sensitive:true,reason:'Synthetic retained verdict',at}],
-    ['device','device',{owner:'owner@example.test',name:'Must not transfer'}],
+    [device,'device',{owner:'owner@example.test',name:'Must not transfer'}],
     ['ticket','transfer-session',{transfer:'package',tokenHash:'OLD_TICKET_HASH'}],
+    ['package','transfer-package',{link:'link',item:'item',title:'Vendor delivery',createdBy:'owner@example.test',at,receipt:true,limit:null,started:1}],
+    ['receipt','transfer-event',{transfer:'package',session:'ticket',actor:'guest@outside.test',kind:'confirmed',item:'item',version:'v1',verifiedGuestChecksum:hash,at}],
     ['notice','notice',{item:'item',message:'History retained',email:'queued'}],
+    ['library-record','document',{title:'Inspection',reviewDate:'2029-05-10',expiryDate:'2029-05-12',reminder:{days:3,recipient:'owner@example.test'},versions:[{id:'v1',checksum:hash,size:bytes.length}],trash:false,completions:[]}],
+    ['document-reminder:library-record:review:2029-05-10','notice',{to:'owner@example.test',type:'document.review.reminder',document:'library-record',item:null,from:'chest:system',message:'Review due May 10',at:'2029-05-07T00:00:00.000Z',read:true,email:'in_app_only'}],
     ['job','send-job',{item:'item',state:'queued',token:'OLD_JOB_TOKEN'}],
-    ['checklist','collection-checklist',{title:'Retain rules',sendReminders:true,enabled:true,requirements:[{item:'item',version:'v1'}]}],
+    ['bulk-move','bulk-job',{action:'move',by:'owner@example.test',at,state:'active',input:{space:'space',parent:null},entries:[{item:'earlier',root:0},{item:'item',root:1}]}],
+    ['bulk-result:bulk-move:0','bulk-result',{job:'bulk-move',index:0,item:'earlier',at,outcome:'succeeded',result:'earlier'}],
+    ['checklist','collection-checklist',{title:'Retain rules',sendReminders:true,enabled:true,guestRecipients:['guest@outside.test'],requirements:[{item:'item',version:'v1'}]}],
     ['future','new-product-record',{id:'future',comments:['comment'],versions:['v1'],rules:{keep:true}}],
     ['schedule','backup-settings',{enabled:true,everyHours:24,retentionDays:30,bucket:'owner-backups',requestedAt:at,lastClaim:at}],
     ['backup-execution','backup-run',{state:'running',at}],
@@ -63,6 +81,7 @@ try {
     ['unfinished','upload',{state:'open',multipart:'OLD_MULTIPART_AUTHORITY',key:'old-staging'}],
   ];
   for(const [id,kind,payload] of records) db.prepare('INSERT INTO chest_records VALUES(?,?,?,?)').run(id,kind,JSON.stringify(payload),'revision-'+id);
+  db.prepare('INSERT INTO chest_bulk_move_authority VALUES(?,?,?)').run('bulk-move','owner',1);
   db.close();
   const bucketPath=(account,bucket)=>join(edge,account,bucket);
   const liveBucket=bucketPath('live-account','chest-production-blobs'); await mkdir(join(liveBucket,'sha256'),{recursive:true}); await writeFile(join(liveBucket,'sha256',hash),bytes);
@@ -142,12 +161,15 @@ else process.exit(1);
   assert.ok(restoreAccounting.some(r=>r.operation==='multipart-part'&&r.requestBytes>=64*1024*1024));
   assert.ok(restoreAccounting.some(r=>r.operation==='read'&&r.responseBytes===bytes.length));
   assert.deepEqual({...restored.prepare('SELECT source_identity,import_job,applying FROM rer_portability_state WHERE id=1').get()},{source_identity:'independent-source',import_job:null,applying:0});
-  for(const [id,kind,payload] of records.filter(r=>['item','space','comment','mapping','future','content-verdict'].includes(r[0])))assert.deepEqual(JSON.parse(restored.prepare('SELECT payload FROM chest_records WHERE id=?').get(id).payload),payload);
-  for(const table of ['oa_sessions','chest_integration_secrets','chest_reader','chest_signing_key','chest_sso_config','rer_dependency_keys'])assert.equal(restored.prepare('SELECT COUNT(*) AS n FROM '+table).get().n,0,'restored target requires new authorization for '+table);
+  for(const [id,kind,payload] of records.filter(r=>['item','offline-copy','sync-conflict:offline-copy','space','comment','bulk-move','bulk-result:bulk-move:0','comment-preferences','comment-subscription','comment-notice','mapping','future','content-verdict','library-record','document-reminder:library-record:review:2029-05-10','admin-editor-settings',personal,deviceFolder,backupFolder,'backed-up-file'].includes(r[0])))assert.deepEqual(JSON.parse(restored.prepare('SELECT payload FROM chest_records WHERE id=?').get(id).payload),payload);
+  for(const table of ['oa_sessions','chest_bulk_move_authority','chest_integration_secrets','chest_reader','chest_signing_key','chest_sso_config','rer_dependency_keys'])assert.equal(restored.prepare('SELECT COUNT(*) AS n FROM '+table).get().n,0,'restored target requires new authorization for '+table);
   assert.equal(restored.prepare('SELECT COUNT(*) AS n FROM chest_device_credentials').get().n,0);
   assert.equal(restored.prepare("SELECT COUNT(*) AS n FROM chest_records WHERE kind IN ('device','transfer-session','guest-session','member-link-session','editor-session','wopi-lock')").get().n,0);
   const record=id=>JSON.parse(restored.prepare('SELECT payload FROM chest_records WHERE id=?').get(id).payload);
   assert.equal(record('link').tokenHash,'');assert.ok(record('link').revokedAt);assert.equal(record('job').state,'cancelled');assert.equal(record('notice').email,'suppressed:restored_archive');assert.equal(record('checklist').sendReminders,false);
+  assert.deepEqual(record('checklist').guestRecipients,['guest@outside.test']);
+  assert.deepEqual(record('package'),records.find(([id])=>id==='package')[2]);
+  assert.deepEqual(record('receipt'),{transfer:'package',actor:'guest@outside.test',kind:'confirmed',item:'item',version:'v1',verifiedGuestChecksum:hash,at},'the verified receipt survives restore without carrying the download session');
   assert.equal(record('content-policy').enabled,false,'restored policy never starts processing egress automatically');assert.equal(record('content-policy').consentAt,at,'quarantine policy history remains');
   assert.equal(record('schedule').enabled,false);assert.equal(record('schedule').requestedAt,null);assert.equal(record('backup-execution').state,'interrupted');assert.ok(record('backup-execution').notifiedAt);assert.equal(record('filing-authority').enabled,false);assert.equal(record('link-authority').automatic,false);assert.ok(record('expired-job').expiredAt);assert.equal(record('unfinished').state,'interrupted');
   assert.notEqual(restored.prepare('SELECT claim_id FROM oa_bootstrap').get().claim_id,'old-bootstrap-authority');restored.close();
@@ -216,7 +238,10 @@ else process.exit(1);
   await writeFile(target,before);await rm(originalTarget,{recursive:true});await mkdir(originalTarget);
   await legacy('hosted-restore',['--environment','recovery','--input',legacyOutput,'--acknowledge-offline-erasures'],'recovery-account');
   assert.deepEqual(await readFile(join(originalTarget,'sha256',hash)),bytes);
-  const legacyDb=new DatabaseSync(target),legacyReceipts=legacyDb.prepare("SELECT detail FROM chest_audit WHERE action='provider.usage'").all().map(r=>JSON.parse(r.detail));legacyDb.close();
+  const legacyDb=new DatabaseSync(target),legacyReceipts=legacyDb.prepare("SELECT detail FROM chest_audit WHERE action='provider.usage'").all().map(r=>JSON.parse(r.detail));
+  assert.equal(legacyDb.prepare('SELECT COUNT(*) AS n FROM chest_bulk_move_authority').get().n,0,'legacy restore drops background authorization');
+  assert.equal(legacyDb.prepare("SELECT COUNT(*) AS n FROM chest_records WHERE kind IN ('bulk-job','bulk-result')").get().n,2,'legacy restore retains the job and its receipt');
+  legacyDb.close();
   assert.ok(legacyReceipts.some(r=>r.producer==='legacy hosted restore'&&r.operation==='database-upload'&&r.requestBytes>0));
   assert.ok(legacyReceipts.some(r=>r.producer==='legacy hosted restore'&&r.operation==='multipart-part'&&r.requestBytes>=64*1024*1024));
   const legacySource=new DatabaseSync(source);assert.ok(legacySource.prepare("SELECT detail FROM chest_audit WHERE action='provider.usage'").all().map(r=>JSON.parse(r.detail)).some(r=>r.producer==='legacy hosted backup'&&r.operation==='database-download'&&r.responseBytes>0));legacySource.close();

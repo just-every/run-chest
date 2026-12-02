@@ -7,9 +7,10 @@ import { linkState } from './public-links'
 import { notices } from './shares'
 import { linksView } from './exposure'
 import { proposals } from '../filing/duplicate-proposals'
-import type { Report } from '../sync-repair/model'
+import { conflictKey, type Report, type SyncConflict } from '../sync-repair/model'
+import { maybe } from './repo'
 import type { Device } from './devices'
-import { live, type Item, type PublicLink } from './model'
+import { live, type FileVersion, type Item, type PublicLink } from './model'
 // The folder browser's read model, beside the item and space views: for each row its sync state, who changed it,
 // its sharing and its version; the sync conflicts in the folder; and what the Chest agent did and found. Every
 // figure comes from records the person can already see on their own pages (Sync devices, Links, Duplicates,
@@ -17,7 +18,7 @@ import { live, type Item, type PublicLink } from './model'
 export type Sync = 'synced' | 'syncing' | 'conflict' | 'paused' | 'failed' | 'cloud'
 export type Row = { id: string; name: string; type: 'file' | 'folder'; updatedAt: string; size: number | null; by: { email: string; name: string } | null; version: number; approval: 'approved' | 'in review' | null; pending: number | null; sharing: { people: { email: string; name: string }[]; link: { expires: string | null } | null }; sync: Sync; syncNote: string }
 export type Copy = { item: string; device: string; at: string; size: number; by: string }
-export type Conflict = { original: Copy & { name: string }; copy: Copy & { name: string }; keepBothName: string }
+export type Conflict = { original: Copy & { name: string }; copy: Copy & { name: string }; keepBothName: string; canChoose: boolean }
 export type Agent = { filedToday: number; latest: { message: string; item: string | null; undo: string | null } | null; duplicates: { name: string; count: number } | null; external: { name: string; item: string } | null }
 
 const conflictName = /^(.*) \(conflicted copy(?: \d+)? from (.+)\)(\.[^.]*)?$/
@@ -26,22 +27,36 @@ const states: Record<string, Sync> = { 'up-to-date': 'synced', queued: 'syncing'
 
 export async function folderRows(env: Bindings, s: Session, w: Who, space: string, parent: string | null, ids: string[]) {
  const all = await everything(env, w), people = new Map((await list<Person>(env, 'person')).map(p => [p.id, p.payload.name]))
- const devices = new Map((await list<Device>(env, 'device')).map(d => [d.id, d.payload.name]))
+ const deviceRows = await list<Device>(env, 'device'), devices = new Map(deviceRows.map(d => [d.id, d.payload.name]))
+ const activeDevices = new Set(deviceRows.filter(d => !d.payload.revokedAt).map(d => d.id))
  const links = (await list<PublicLink>(env, 'public-link')).filter(l => ids.includes(l.payload.item) && linkState(l.payload) === 'active')
  // The person's own companions report each file they hold; the newest report for a file wins.
  const reported = new Map<string, { state: string; device: string; at: string }>()
- for (const r of (await list<Report>(env, 'sync-report')).filter(r => r.payload.owner === s.operator.email).sort((a, b) => a.payload.at.localeCompare(b.payload.at)))
-  for (const f of r.payload.files) reported.set(f.item, { state: f.state, device: devices.get(r.payload.device) ?? 'a device', at: r.payload.at })
+ const repairableCopies = new Set<string>()
+ for (const r of (await list<Report>(env, 'sync-report')).filter(r => r.payload.owner === s.operator.email).sort((a, b) => a.payload.at.localeCompare(b.payload.at))) {
+  for (const f of r.payload.files) {
+   reported.set(f.item, { state: f.state, device: devices.get(r.payload.device) ?? 'a device', at: r.payload.at })
+   if (f.conflictItem && activeDevices.has(r.payload.device)) repairableCopies.add(f.conflictItem)
+  }
+ }
  const entries = ids.map(id => all.get(id)).filter((e): e is Entry => !!e)
  const siblings = new Map(entries.map(e => [e.row.payload.name.toLowerCase(), e]))
+ const byId = new Map(entries.map(e => [e.row.id, e]))
  const conflicts: Conflict[] = [], copies = new Set<string>(), originals = new Set<string>()
- const copyOf = (e: Entry, fallbackDevice: string): Copy => { const v = e.row.payload.versions.find(v => v.id === e.row.payload.current)!; return { item: e.row.id, device: v.device ? devices.get(v.device) ?? fallbackDevice : fallbackDevice, at: v.at, size: v.size, by: personName(people, v.actor) } }
+ const copyOf = (e: Entry, v: FileVersion, fallbackDevice: string): Copy => ({ item: e.row.id, device: v.device ? devices.get(v.device) ?? fallbackDevice : fallbackDevice, at: v.at, size: v.size, by: personName(people, v.actor) })
  for (const e of entries) {
-  const m = conflictName.exec(e.row.payload.name), original = m && siblings.get(`${m[1]}${m[3] ?? ''}`.toLowerCase())
-  if (!m || !original || original.row.payload.type !== 'file' || e.row.payload.versions.at(-1)?.arrival !== 'conflict copy') continue
+  const versions = e.row.payload.versions
+  if (!versions.some(v => v.arrival === 'conflict copy')) continue
+  const recorded = (await maybe<SyncConflict>(env, 'sync-conflict', conflictKey(e.row.id)))?.payload
+  if (recorded?.choice?.appliedVersion) continue
+  const m = conflictName.exec(e.row.payload.name)
+  const original = recorded ? byId.get(recorded.item) : m && siblings.get(`${m[1]}${m[3] ?? ''}`.toLowerCase())
+  const current = original && original.row.payload.versions.find(v => v.id === original.row.payload.current)
+  const offline = recorded ? versions.find(v => v.id === recorded.offlineVersion) : versions.at(-1)
+  if (!original || !current || offline?.arrival !== 'conflict copy') continue
   copies.add(e.row.id); originals.add(original.row.id)
-  const keep = copyOf(original, 'Chest on the web'), copy = copyOf(e, m[2])
-  conflicts.push({ original: { ...keep, device: keep.device === 'Chest on the web' ? `${keep.by} on the web` : keep.device, name: original.row.payload.name }, copy: { ...copy, name: e.row.payload.name }, keepBothName: `${m[1]} (${m[2]})${m[3] ?? ''}` })
+  const keep = copyOf(original, current, 'Chest on the web'), copy = copyOf(e, offline, m?.[2] ?? 'Offline device')
+  conflicts.push({ original: { ...keep, device: keep.device === 'Chest on the web' ? `${keep.by} on the web` : keep.device, name: original.row.payload.name }, copy: { ...copy, name: e.row.payload.name }, keepBothName: m ? `${m[1]} (${m[2]})${m[3] ?? ''}` : e.row.payload.name, canChoose: recorded?.owner === w.email && repairableCopies.has(e.row.id) })
  }
  const rows: Row[] = entries.map(e => {
   const p: Item = e.row.payload, v = p.versions.find(v => v.id === p.current), report = reported.get(e.row.id)

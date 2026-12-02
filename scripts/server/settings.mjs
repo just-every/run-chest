@@ -37,7 +37,7 @@ export async function serverSettings(root, args, inherited = process.env) {
   try { mail = mailSettings(env); }
   catch (error) { fail(`Configure mail in the private server environment: ${error.message.replace(' Nothing was deployed.', '')}`); }
   return { origin, port, bindings: {
-    ...saved, AUTH_LOCAL: 'false', AUTH_ORIGIN: origin.origin,
+    ...saved, AUTH_LOCAL: 'false', AUTH_ORIGIN: origin.origin, CHEST_LOCAL_OCR: 'true',
     MAIL_PROVIDER: mail.provider, MAIL_FROM: mail.from, MAIL_API_KEY: mail.apiKey,
     ...(mail.relayUrl ? { MAIL_RELAY_URL: mail.relayUrl } : {}), ...(mail.accountId ? { MAIL_ACCOUNT_ID: mail.accountId } : {}),
     ...(env.CHEST_OUTBOUND_HOSTS?.trim() ? { CHEST_OUTBOUND_HOSTS: env.CHEST_OUTBOUND_HOSTS.trim() } : {}),

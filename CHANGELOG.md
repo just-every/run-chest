@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- Local setup can install the pinned Collabora CODE service. After owner confirmation, opening or creating an Office file uses Collabora. Chest reports editor outages on the file and in Administration while keeping retained originals available.
+
+- Verified guests can resume large uploads from their shared folder after a lost connection or reload. Chest checks the same invitation and verified email at each step, attributes the published original to the guest, and blocks completion if the invitation is revoked.
+
+- **Windows Explorer.** Mount one Chest folder read-only, open originals on
+  demand and release their downloaded bytes with **Free up space**.
+
+- Also merged: Dropbox move-in, Android offline and photo uploads, device backups, OCR, background bulk moves, comment follow and mute, and Library reminders. Migrations 0036_android_offline_wipe and 0037_bulk_move_authority add a column and a table.
+
 ## 0.2.5 — 2026-12-01
 
 - **Files check on a busy machine.** `pnpm run test:browser:files` passes where a company's agent runs it: the resumed 150 MB upload fails only if its progress stops for three minutes (it was cut off at 93% by a fixed three-minute cap), the viewer tooltip is awaited on hover rather than after a fixed 350 ms, and the scan-field snapshots wait for the reloaded file page to load its styles before measuring width.

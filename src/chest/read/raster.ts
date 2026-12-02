@@ -30,6 +30,46 @@ export function jpeg(r: Raster, quality = 82): PageImage {
  const encoded = encodeJpeg({ data: small.data as Uint8Array, width: small.width, height: small.height }, quality)
  return { mediaType: 'image/jpeg', bytes: new Uint8Array(encoded.data), width: small.width, height: small.height }
 }
+// Rotate a tightly packed RGBA reading copy according to its TIFF/EXIF orientation.
+export function orientRgba(r: Raster, orientation: number): Raster {
+ if (orientation === 1) return r
+ const { width: w, height: h } = r, swap = orientation >= 5
+ const data = new Uint8Array(r.data.length)
+ for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+  const xx = [2, 3, 7, 8].includes(orientation) ? w - 1 - x : x, yy = [3, 4, 6, 7].includes(orientation) ? h - 1 - y : y
+  const dest = swap ? (xx * h + yy) * 4 : (yy * w + xx) * 4
+  const src = (y * w + x) * 4
+  data.set(r.data.subarray(src, src + 4), dest)
+ }
+ return { width: swap ? h : w, height: swap ? w : h, channels: 4, data }
+}
+
+function exifOrientation(bytes: Uint8Array): number {
+ const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+ for (let at = 2; at + 4 <= bytes.length && bytes[at] === 0xff;) {
+  const marker = bytes[at + 1]
+  if (marker === 0xff) { at++; continue }
+  if (marker === 0xda || marker === 0xd9) break
+  const length = v.getUint16(at + 2), end = at + 2 + length, tiff = at + 10
+  if (length < 2 || end > bytes.length) break
+  if (marker === 0xe1 && end >= tiff + 8 && v.getUint32(at + 4) === 0x45786966 && v.getUint16(at + 8) === 0) {
+   const order = v.getUint16(tiff), le = order === 0x4949
+   if ((!le && order !== 0x4d4d) || v.getUint16(tiff + 2, le) !== 42) break
+   const offset = v.getUint32(tiff + 4, le), directory = tiff + offset
+   if (offset < 8 || directory + 2 > end) break
+   const count = v.getUint16(directory, le), first = directory + 2
+   if (first + count * 12 > end) break
+   for (let i = 0; i < count; i++) {
+    const entry = first + i * 12
+    if (v.getUint16(entry, le) !== 274 || v.getUint16(entry + 2, le) !== 3 || v.getUint32(entry + 4, le) !== 1) continue
+    const orientation = v.getUint16(entry + 8, le)
+    if (orientation >= 1 && orientation <= 8) return orientation
+   }
+  }
+  at = end
+ }
+ return 1
+}
 // Dimensions from the header alone: PNG IHDR, JPEG SOF, WebP VP8/VP8L/VP8X, GIF screen.
 export function dimensions(bytes: Uint8Array, mediaType: string): { width: number; height: number } | null {
  const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
@@ -56,9 +96,10 @@ export function imageCopy(bytes: Uint8Array, mediaType: string): PageImage | { p
  if (!size) return { problem: 'The image header could not be read.' }
  if (bytes.length <= DIRECT && Math.max(size.width, size.height) <= 8000 && mediaType !== 'image/jpeg') return { mediaType: mediaType as PageImage['mediaType'], bytes, ...size }
  if (mediaType === 'image/jpeg') {
-  if (bytes.length <= DIRECT && Math.max(size.width, size.height) <= LONG) return { mediaType: 'image/jpeg', bytes, ...size }
+  const orientation = exifOrientation(bytes)
+  if (orientation === 1 && bytes.length <= DIRECT && Math.max(size.width, size.height) <= LONG) return { mediaType: 'image/jpeg', bytes, ...size }
   const r = decodeJpeg(bytes, { useTArray: true, formatAsRGBA: true, maxMemoryUsageInMB: 96 })
-  return jpeg({ width: r.width, height: r.height, channels: 4, data: r.data })
+  return jpeg(orientRgba(fit({ width: r.width, height: r.height, channels: 4, data: r.data }), orientation))
  }
  return { problem: `This ${mediaType.slice(6).toUpperCase()} image is too large to read (${Math.round(bytes.length / 1e6)} MB, ${size.width}×${size.height}). PNG, WebP and GIF images up to 4.5 MB and 8000 pixels are read.` }
 }

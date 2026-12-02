@@ -4,6 +4,7 @@ import { owner, validPerson } from '../access'
 import { id, insist, now, text, type Row } from '../model'
 import { get, list, ownerPredicate } from '../store'
 import { context, demand, who } from '../files/access'
+import { externalAudience } from '../files/guest-links'
 import { commit, fresh, next, where } from '../files/repo'
 import type { RequestPolicy, RequestSubmission } from '../files/request-model'
 import type { Checklist, Confirmation, Reminder, Requirement } from './model'
@@ -33,12 +34,15 @@ async function requirements(env:Bindings,s:Session,input:unknown,folder:string,o
  insist(new Set(result.map(r=>`${r.request}\n${r.checklist}`)).size===result.length,'collection_duplicate_requirement')
  return {requirements:result,fences}
 }
-async function audience(env:Bindings,input:unknown) {
- const values=typeof input==='string'?input.split(/[\s,;]+/).filter(Boolean):input
- insist(Array.isArray(values)&&values.length>0&&values.length<=30,'collection_recipients_required')
+async function audience(env:Bindings,input:unknown,guestInput:unknown) {
+ const staff=input??[],values=typeof staff==='string'?staff.split(/[\s,;]+/).filter(Boolean):staff
+ const guests=typeof guestInput==='string'?guestInput.split(/[\s,;]+/).filter(Boolean):guestInput??[]
+ insist(Array.isArray(values)&&Array.isArray(guests)&&values.length+guests.length>0&&values.length+guests.length<=30,'collection_recipients_required')
+ const guestRecipients=guests.length?externalAudience({audience:'guests',guests}).guests!:[]
  const recipients=[...new Set<string>(await Promise.all(values.map(v=>validPerson(env,v))))]
+ insist(!recipients.some(email=>guestRecipients.includes(email)),'collection_duplicate_recipient')
  for(const email of recipients)insist(await active(env,email),'collection_authenticated_recipient_required')
- return recipients
+ return {recipients,guestRecipients}
 }
 async function view(env:Bindings,s:Session,row:Row<Checklist>) {
  await collectionContext(env,s,row)
@@ -55,7 +59,8 @@ async function view(env:Bindings,s:Session,row:Row<Checklist>) {
   const pending=data.evidence.filter(e=>!e.recipients.find(r=>r.email===email)?.confirmed)
   if(pending.length&&pending.every(e=>e.recipients.find(r=>r.email===email)?.access))reminderDrafts.push({to:email,message:reminderDraft(env,row,pending)})
  }
- return {id:row.id,...row.payload,requirements:evidence.map(e=>e.requirement),state:data.state,evidence,reminderDrafts,reminderHistory}
+ const {guestRecipients,...checklist}=row.payload
+ return {id:row.id,...checklist,...(isOwner&&guestRecipients?.length?{guestRecipients}:{}),requirements:evidence.map(e=>e.requirement),state:data.state,evidence,reminderDrafts,reminderHistory}
 }
 export async function collectionExecute(env:Bindings,request:Request,s:Session,method:string,parts:string[],input:any,url:URL):Promise<any> {
  if(parts[0]!=='collection')return undefined
@@ -70,12 +75,12 @@ export async function collectionExecute(env:Bindings,request:Request,s:Session,m
  }
  if(parts.length===1&&method==='POST') {
   owner(s);const folder=text(input.folder,'folder'),ctx=await context(env,await who(env,s),folder);demand(ctx,'share');insist(ctx.chain.at(-1)?.payload.type==='folder','collection_folder_required')
-  const r=await requirements(env,s,input.requirements,folder),recipients=await audience(env,input.recipients)
+  const r=await requirements(env,s,input.requirements,folder),{recipients,guestRecipients}=await audience(env,input.recipients,input.guestRecipients)
   const recipientFences:Row[]=[]
   for(const email of recipients){const a=await recipientAccess(env,email,folder);insist(a.access,'collection_recipient_access_required',403);recipientFences.push(...a.fences)}
-  const row=fresh<Checklist>('collection-checklist',{title:text(input.title,'title'),folder,space:ctx.space.id,owner:s.operator.email,recipients,cadenceHours:cadence(input.cadenceHours??24),sendReminders:flag(input.sendReminders),enabled:true,requirements:r.requirements,at:now()})
+  const row=fresh<Checklist>('collection-checklist',{title:text(input.title,'title'),folder,space:ctx.space.id,owner:s.operator.email,recipients,...(guestRecipients.length?{guestRecipients}:{}),cadenceHours:cadence(input.cadenceHours??24),sendReminders:flag(input.sendReminders),enabled:true,requirements:r.requirements,at:now()})
   const guard=ownerPredicate(s)
-  await commit(env,s,[{row}],{fences:[...ctx.fences,...r.fences,...recipientFences],statements:[{sql:`INSERT INTO chest_assert(ok) SELECT CASE WHEN (${guard.sql}) THEN 1 ELSE 0 END`,params:guard.params}],audits:[{action:'collection.create',object:row.id,detail:{recipients,cadenceHours:row.payload.cadenceHours,sendReminders:row.payload.sendReminders}}]})
+  await commit(env,s,[{row}],{fences:[...ctx.fences,...r.fences,...recipientFences],statements:[{sql:`INSERT INTO chest_assert(ok) SELECT CASE WHEN (${guard.sql}) THEN 1 ELSE 0 END`,params:guard.params}],audits:[{action:'collection.create',object:row.id,detail:{recipients,guestRecipients,cadenceHours:row.payload.cadenceHours,sendReminders:row.payload.sendReminders}}]})
   return view(env,s,row)
  }
  const row=await get<Checklist>(env,'collection-checklist',parts[1]);await collectionContext(env,s,row)
@@ -85,7 +90,7 @@ export async function collectionExecute(env:Bindings,request:Request,s:Session,m
   insist(row.payload.enabled&&row.payload.recipients.includes(s.operator.email),'collection_intended_recipient_required',403)
   insist(input.confirm===true||input.confirm==='true','collection_explicit_confirmation_required')
   const data=await refresh(env,row,s),requirement=text(input.requirement,'requirement'),e=data.evidence.find(e=>e.requirement.id===requirement)
-  insist(e,'collection_requirement_not_found',404);insist(e.state!=='mismatch'&&e.requirement.item===input.item&&e.requirement.version===input.version,'collection_exact_approved_version_required',409)
+  insist(e,'collection_requirement_not_found',404);insist(!e.reasons.length&&e.requirement.item===input.item&&e.requirement.version===input.version,'collection_exact_approved_version_required',409)
   const a=await recipientAccess(env,s.operator.email,e.requirement.item!);insist(a.access&&a.permission,'collection_recipient_access_required',403)
   const item=await get(env,'item',e.requirement.item!),v=item.payload.versions.find((v:any)=>v.id===input.version)
   const confirmation=fresh<Confirmation>('collection-confirmation',{collection:row.id,requirement,item:input.item,version:input.version,checksum:v.checksum,recipient:s.operator.email,permission:a.permission,at:now()})

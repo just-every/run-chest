@@ -3,9 +3,9 @@ import { canAdmin, requireAdmin } from '../administration/roles'
 import type { Bindings } from '../../auth.server'
 import type { Session } from '../../modules/operator-auth/index.mjs'
 import { ChestError, insist, now, type Row, type Group } from '../model'
-import { list } from '../store'
+import { list, snapshot } from '../store'
 import { commit, fresh, maybe, next } from '../files/repo'
-import { ownerOnly, policy, type ContentPolicy } from './policy'
+import { contentPolicyRecord, defaultContentPolicy, ownerOnly, policy, policyKey, type ContentPolicy } from './policy'
 export type Scan = { checksum:string; size:number; filename:string; actor:string; state:'pending'|'clean'|'infected'|'failed'; sensitive:boolean; reason:string; engine:string; at:string; released?:{by:string;at:string;reason:string} }
 const key=(checksum:string)=>`content-scan:${checksum}`
 export const scanRecord=(env:Bindings,checksum:string)=>maybe<Scan>(env,'content-scan',key(checksum))
@@ -36,13 +36,26 @@ export async function assertContent(env:Bindings,checksum:string) {
  if(!row&&!p.enabled)return
  insist(row&&(row.payload.state==='clean'||row.payload.released),'content_quarantined',423)
 }
-export async function contentReadable(env:Bindings,versions:{checksum:string}[],email:string,external=false,decision?:ContentPolicy) {
- const p=decision??await policy(env);if(!p.consentAt)return true
- for(const v of versions){const r=await scanRecord(env,v.checksum);if(!r){if(p.enabled)return false;continue}if(r.payload.state!=='clean'&&!r.payload.released)return false
+export type ContentReadGuard = { sql: string; params: unknown[] }
+const contentSnapshot = (row: Row | null, id: string): ContentReadGuard =>
+ row ? snapshot(row) : { sql: 'NOT EXISTS(SELECT 1 FROM chest_records WHERE id=?)', params: [id] }
+
+export async function contentReadable(env:Bindings,versions:{checksum:string}[],email:string,external=false,decision?:ContentPolicy,guards?:ContentReadGuard[]) {
+ const saved=decision?null:await contentPolicyRecord(env)
+ if(!decision)guards?.push(contentSnapshot(saved,policyKey))
+ const p=decision??saved?.payload??defaultContentPolicy
+ if(!p.consentAt)return true
+ for(const checksum of new Set(versions.map(v=>v.checksum))){
+  const r=await scanRecord(env,checksum)
+  guards?.push(contentSnapshot(r,key(checksum)))
+  if(!r){if(p.enabled)return false;continue}
+  if(r.payload.state!=='clean'&&!r.payload.released)return false
   if(r.payload.sensitive){
    if(external)return false
    if(await env.DB.prepare("SELECT 1 FROM oa_operators WHERE email=? AND status='active' AND role='owner'").bind(email).first())continue
-   const groups=await list<Group>(env,'group');if(!groups.some(g=>p.sensitiveGroups.includes(g.id)&&g.payload.members.includes(email)))return false
+   const group=(await list<Group>(env,'group')).find(g=>p.sensitiveGroups.includes(g.id)&&g.payload.members.includes(email))
+   if(!group)return false
+   guards?.push(snapshot(group))
   }
  }
  return true

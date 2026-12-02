@@ -15,9 +15,14 @@ try{
   const fit=async(name)=>{await p.evaluate(()=>document.fonts.ready);assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await p.screenshot({path:`test-results/${width}-governance-${name}.png`,fullPage:true})};
   await p.goto(h.origin+`/app/items/${folder.id}?manage`);const governance=p.locator('form').filter({has:p.getByRole('button',{name:'Require version review',exact:true})});await governance.getByLabel('Document type').selectOption(schema.id);await fit('configure');await press(governance,'Require version review');
   await p.locator('[data-upload]').getByRole('textbox',{name:'Supplier · required',exact:true}).fill('Acme Supply');await p.locator('[data-upload]').getByLabel('Contract amount',{exact:false}).fill('12500');await p.locator('[data-upload]').getByLabel('Signed',{exact:false}).selectOption('true');await fit('upload-fields');
-  // Observe completion before selecting: the uploader navigates away after its success state.
-  const uploaded=p.locator('[data-state="done"]').waitFor();
-  await p.locator('input[data-pick]').first().setInputFiles({name:'Acme payment terms.txt',mimeType:'text/plain',buffer:Buffer.from('Acme Supply: payment within thirty days of delivery.')});await uploaded;
+  // The uploader navigates automatically after committing a single file.
+  const [started]=await Promise.all([
+   p.waitForResponse(r=>r.request().method()==='POST'&&new URL(r.url()).pathname==='/api/chest/uploads'),
+   p.locator('[data-upload] input[data-pick]').first().setInputFiles({name:'Acme payment terms.txt',mimeType:'text/plain',buffer:Buffer.from('Acme Supply: payment within thirty days of delivery.')}),
+  ]);
+  assert.equal(started.status(),200,'the typed folder admits the upload');
+  const folderPath=`/app/items/${folder.id}`;
+  await p.waitForURL(url=>url.pathname.startsWith('/app/items/')&&url.pathname!==folderPath);
   const children=(await h.api(`/items/${folder.id}`,cookie)).children,record=children.find(c=>c.name==='Acme payment terms.txt');assert.ok(record);assert.deepEqual((await h.api(`/items/${record.id}`,cookie)).metadata.filing.fields,{Supplier:'Acme Supply','Contract amount':12500,Signed:true});
   await p.waitForURL(h.origin+`/app/items/${record.id}`);await fit('saved');await press(p,'Approve this version');
   await h.api(`/schemas/${schema.id}`,cookie,{name:'Supplier agreement',fields:[{name:'Supplier',type:'text',required:true},{name:'Contract amount',type:'number',required:true},{name:'Signed',type:'boolean',required:true},{name:'Purchase order',type:'text',required:true}]});await p.reload();await fit('schema-diagnostics');

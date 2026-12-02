@@ -1,11 +1,13 @@
 import { createBusinessSettings } from './modules/business-settings/index.ts'
 import { assertDomainSession } from './chest/organisation/domains'
 import { firstRunResponse } from './base/setup'
+import { editorSettingsForProvider } from './chest/administration/editor-capacity'
+import { bundledCollabora } from './chest/office/collabora-service'
 import { fontDocumentResponse } from './base/font-response'
 import { createOperatorAuth, createAuthHandler, createSignInHandler, AuthError, devGate, devNotFound, type AuthConfig } from './modules/operator-auth/index.mjs'
 import { operatorMail } from './mail.server.mjs'
 import { createOwnerClaimHandler, OwnerClaimError } from './modules/owner-claim/index.mjs'
-import branding from './branding.json'
+import { branding, brandTheme } from './branding'
 import { companyResponse } from './chest/organisation/routes'
 import { checkInvitationScope } from './chest/administration/invitations'
 import { administrativeAuthResponse } from './chest/administration/legacy-auth'
@@ -15,7 +17,7 @@ import { requireMfa } from './chest/security/session'
 import { namingInviter } from './chest/invitation-mail'
 
 // The edition's declared theme (public/rer-theme.css), as Base frames link it.
-const theme = { href: '/rer-theme.css', productName: branding.name, accentColor: branding.primaryColor }
+const theme = { href: brandTheme, productName: branding.name, accentColor: branding.primaryColor }
 
 export interface Bindings {
  RER_BUSINESS_TRUST?: string
@@ -25,12 +27,15 @@ export interface Bindings {
  RER_DEPLOY_FINGERPRINT?: string
  RER_VERSION?: { id: string }
  COLLABORA_URL?: string
+ CHEST_LOCAL_COLLABORA_URL?: string
+ CHEST_LOCAL_COLLABORA_ORIGIN?: string
  CONTENT_SCANNER_URL?: string
  CONTENT_SCANNER_TOKEN?: string
  BLOBS: R2Bucket
  DB: D1Database
  AUTH_ORIGIN: string
  AUTH_LOCAL?: string
+ CHEST_LOCAL_OCR?: string
  RER_DEV_ORIGIN?: string
  /** Local runtimes only: the checkout's key gate and dev identity switch. Deploy refuses both. */
  RER_DEV_KEY?: string
@@ -56,7 +61,12 @@ export interface Bindings {
  RER_DEMO_EXPIRES?: string
 }
 
-export const runtimeBindings = (env: Bindings): Bindings => env.RER_DEV_ORIGIN && env.AUTH_LOCAL === 'true' ? { ...env, AUTH_ORIGIN: env.RER_DEV_ORIGIN } : env
+export const runtimeBindings = (env: Bindings): Bindings => {
+ if (env.AUTH_LOCAL !== 'true') return env
+ const local = { ...env, AUTH_ORIGIN: env.RER_DEV_ORIGIN || env.AUTH_ORIGIN }
+ if (bundledCollabora(local)) local.COLLABORA_URL = local.CHEST_LOCAL_COLLABORA_URL
+ return local
+}
 export const authConfig = (env: Bindings): AuthConfig => ({ origin: env.AUTH_ORIGIN, local: env.AUTH_LOCAL === 'true', OWNER_EMAIL: env.OWNER_EMAIL, SESSION_SECRET: env.SESSION_SECRET, SETUP_TOKEN: env.SETUP_TOKEN, MAIL_FROM: env.MAIL_FROM, branding: { productName: branding.name, accentColor: branding.primaryColor, signInPath: '/signin', theme: theme.href } })
 // `inviter` names who sends the invitation this instance mails (src/chest/invitation-mail.ts).
 const business = { settings:1, values:['display_name'], team:{roles:{admin:'admin',member:'member'}} } as const
@@ -105,6 +115,10 @@ export async function authResponse(request: Request, original: Bindings): Promis
  if (url.pathname.startsWith('/auth/')) return fontDocumentResponse(await createAuthHandler(operatorAuth(env))(request))
  if (url.pathname === '/setup' || url.pathname === '/app' || url.pathname.startsWith('/app/')) {
   const setup = await firstRunResponse(request, env, operatorAuth(env), { theme })
+  if (url.pathname === '/setup' && request.method === 'POST' && setup?.headers.get('location') === '/app' &&
+      bundledCollabora(env) && !await editorSettingsForProvider(env)) {
+   setup.headers.set('location', '/app/setup/editor')
+  }
   if (setup) return setup
  }
  return null

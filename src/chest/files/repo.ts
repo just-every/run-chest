@@ -16,6 +16,7 @@ import { facts } from '../audit/journal'
 export type Op = { row: Row; previous?: Row; remove?: boolean }
 export type Change = { item: string; space: string; kind: string }
 export type Audit = { action: string; object: string; detail?: Record<string, unknown> }
+export type Statement = { sql: string; params: unknown[] }
 // A cloned session scopes a receipt to one mutation. The receipt and the mutation share the same
 // SQL transaction; an uncertain response can therefore be resolved by reading the receipt.
 type Attachment = { accept?: (ops:Op[]) => boolean; ops: (mutation: Op[]) => Op[]; fences?: Row[]; audits?: Audit[] }
@@ -32,7 +33,7 @@ export async function folderItems(env: Bindings, space: string, parent: string |
  return result.results.map(decode<Item>)
 }
 // Without a session (a public link or file request) `by` names the audit actor.
-export async function commit(env: Bindings, actor: Session | null, ops: Op[], { fences = [], changes = [], audits = [], preconditions = [], statements = [], by = 'chest:system' }: { fences?: Row[]; changes?: Change[]; audits?: Audit[]; preconditions?: { sql: string; params: unknown[] }[]; statements?: { sql: string; params: unknown[] }[]; by?: string } = {}) {
+export async function commit(env: Bindings, actor: Session | null, ops: Op[], { fences = [], changes = [], audits = [], preconditions = [], statements = [], by = 'chest:system' }: { fences?: Row[]; changes?: Change[]; audits?: Audit[]; preconditions?: Statement[]; statements?: Statement[]; by?: string } = {}) {
  await activityAudits(env,actor,audits)
  const attachment = actor && attachments.get(actor)
  if (attachment && (!attachment.accept || attachment.accept(ops))) {

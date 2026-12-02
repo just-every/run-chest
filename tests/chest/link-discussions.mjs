@@ -16,6 +16,14 @@ try{
  assert.equal((await post(`${base}/comments/${folder.id}`,{version:'',message:'The signed delivery arrived.'})).status,303);
  assert.match(await(await h.fetch(base)).text(),/The signed delivery arrived/);
  assert.ok(h.mails.some(m=>m.subject.includes('commented') && m.text.includes('signed delivery arrived')));
+ await h.api('/notices/comment-preferences',owner,{inApp:'direct',email:'direct'});
+ assert.equal((await post(`${base}/comments/${folder.id}`,{version:'',message:'Ordinary guest comment in direct mode.'})).status,303);
+ await h.api('/notices/comment-preferences',owner,{inApp:'all',email:'all'});
+ await h.api(`/items/${folder.id}/comment-subscription`,owner,{action:'mute'});
+ assert.equal((await post(`${base}/comments/${folder.id}`,{version:'',message:'Ordinary guest comment while muted.'})).status,303);
+ await h.api(`/items/${folder.id}/comment-subscription`,owner,{action:'unmute'});
+ assert.doesNotMatch(JSON.stringify(await h.api('/notices',owner)),/Ordinary guest comment/);
+ assert.ok(!h.mails.some(m=>m.text.includes('Ordinary guest comment')));
  const viewer=await h.api(`/items/${file.id}/links`,owner,{audience:'public'});assert.equal((await post(`${new URL(viewer.url).pathname}/comments/${file.id}`,{version:file.payload.current,message:'Not allowed'})).status,403);
  const other=await h.api(`/items/${folder.id}/links`,owner,{audience:'public',role:'commenter'});assert.doesNotMatch(await(await h.fetch(new URL(other.url).pathname)).text(),/signed delivery arrived/);
  await h.api(`/items/${folder.id}/comments`,owner,{message:'Private internal budget discussion'});assert.doesNotMatch(await(await h.fetch(base)).text(),/Private internal budget/);

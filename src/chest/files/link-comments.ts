@@ -8,7 +8,7 @@ import { resolveLink, type Resolved } from './public-links'
 import { publicVersion } from './link-snapshots'
 import { passwordPage, refusedLink } from './ui-public'
 import type { Comment } from './comments'
-import { deliver, notice } from './notify'
+import { commentNotices, deliver } from './notify'
 type LinkComment = Comment & { link: string }
 // External visitors see only the discussion explicitly made through this link, on its selected version.
 // Internal comments and discussions belonging to another link never leak through a broader audience.
@@ -32,8 +32,9 @@ export async function externalComment(env:Bindings,request:Request,secret:string
  const recent=await env.DB.prepare("SELECT COUNT(*) n FROM chest_audit WHERE action='link.comment' AND object_id=? AND at>? AND json_extract(detail,'$.link')=?").bind(key,new Date(Date.now()-15*60000).toISOString(),r.link.id).first<{n:number}>()
  insist((recent?.n??0)<20,'comment_rate_limited',429)
  const row=fresh<LinkComment>('comment',{item:key,version:version??null,author:actor,message:text(form.get('message'),'comment',4000),at:now(),link:r.link.id})
- const custodian=r.link.payload.custodian??r.link.payload.createdBy,notes=[notice(custodian,'comment',key,actor,`${actor} commented on "${r.root.payload.name}":\n\n${row.payload.message}`)]
- await commit(env,null,[{row},...notes.map(row=>({row}))],{by:actor,fences:r.fences,audits:[{action:'link.comment',object:key,detail:{link:r.link.id,comment:row.id,version}}]})
- await deliver(env,null,notes)
+ const custodian=r.link.payload.custodian??r.link.payload.createdBy
+ const notes=await commentNotices(env,actor,{item:key,thread:row.id,version:row.payload.version},[[custodian,{type:'comment',direct:false}]],()=>`${actor} commented on "${r.root.payload.name}":\n\n${row.payload.message}`)
+ await commit(env,null,[{row},...notes.rows.map(row=>({row}))],{by:actor,fences:r.fences,preconditions:notes.preconditions,audits:[{action:'link.comment',object:key,detail:{link:r.link.id,comment:row.id,version}}]})
+ await deliver(env,null,notes.rows)
  return new Response(null,{status:303,headers:{location:base,'cache-control':'no-store'}})
 }

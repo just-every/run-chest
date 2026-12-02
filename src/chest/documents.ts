@@ -22,6 +22,16 @@ export async function lifecycle(env:Bindings,s:Session,row:Row<Document>,input:a
  if(input.action==='trash'||input.action==='restore'){const r=await roles(env,s,{...doc,trash:false});insist(r.roles.length,'not_found',404);insist(doc.trash===(input.action==='restore'),input.action==='trash'?'document_trashed':'not_in_trash',409);insist(isOwner(s)||(r.roles.includes('editor')&&(input.action==='trash'||doc.trashedBy===s.operator.email)),'trash_refused',403);doc.trash=input.action==='trash';if(doc.trash)doc.trashedBy=s.operator.email;return write(env,s,changed(row,doc),`document.${input.action}`,row,r.fences)}
  const fences=await access(env,s,row.payload,'editor')
  if(input.action==='complete'){insist(['review','expiry'].includes(input.kind),'invalid_work_kind');const date=input.kind==='review'?doc.reviewDate:doc.expiryDate;insist(date,'no_scheduled_work');doc.completions.push({actor:s.operator.email,at:now(),evidence:text(input.evidence,'evidence',4000),kind:input.kind,date})}
+ else if(input.action==='reminder'){
+  insist(!doc.trash,'document_trashed',409)
+  const value:unknown=input.days
+  if(value===null||value==='')delete doc.reminder
+  else{
+   const days=typeof value==='string'&&/^\d+$/.test(value)?Number(value):value
+   insist(typeof days==='number'&&Number.isInteger(days)&&days>=1&&days<=365,'invalid_reminder_days')
+   doc.reminder={days,recipient:s.operator.email}
+  }
+ }
  else insist(false,'invalid_action')
  return write(env,s,changed(row,doc),`document.${input.action}`,row,fences)
 }

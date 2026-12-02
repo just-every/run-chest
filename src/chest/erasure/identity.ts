@@ -43,6 +43,7 @@ export async function identityPlan(env: Bindings, s: Session, email: string) {
  }
  for(const r of (await env.DB.prepare('SELECT * FROM chest_records').all<any>()).results){const row={...r,payload:JSON.parse(r.payload)}
   if(row.kind.startsWith('erasure')||row.kind==='audit-erased'||row.kind==='person'||row.kind==='extract')continue
+  if(['comment-preferences','comment-subscription'].includes(row.kind)&&row.payload.person===email){ops.push({row,previous:row,remove:true});continue}
   const payload=redact(row.payload)
   if(JSON.stringify(payload)!==r.payload)ops.push({row:next(row,payload),previous:row})
  }

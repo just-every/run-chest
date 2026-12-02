@@ -11,17 +11,17 @@ import { officeText } from './office'
 import { pageImage, pdfText, PdfProblem } from './pdf'
 import { imageCopy, jpeg, type PageImage } from './raster'
 import { readFields, ReaderError, transcribe, type Proposal, type ReaderConfig, type Usage } from './provider'
-import { readerState } from './settings'
+import { localOcr, readerState } from './settings'
 import { reserveScan } from './scan-policy'
 import { tiff, tiffPages, TiffProblem } from './tiff'
 // Reading runs in the background, one small unit at a time: open a file and read its PDF text layer, then read one
-// scanned page or photo with the AI model, then the next. Each unit saves its progress, so a page that is interrupted
+// scanned page or photo, then the next. Each unit saves its progress, so a page that is interrupted
 // (a Worker stopped, a provider timeout) is picked up again by the next unit; uploads never wait for any of it.
 // Units run after any signed-in request (waitUntil) and while a file page that shows progress is open.
 // Unknown binaries are looked at too: Word, Excel, PowerPoint and OpenDocument files are recognised from their contents.
 const RTF_MEDIA_TYPE = 'application' + '/rtf'
 export const READABLE = [RTF_MEDIA_TYPE, 'application/pdf', 'image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/heic', 'image/tiff', 'application/octet-stream']
-export type Page = { n: number; source: 'text' | 'scan' | 'photo'; state: 'done' | 'waiting' | 'failed' | 'empty' | 'skipped'; chars: number; language?: string; confidence?: number; image?: { mediaType: string; width: number; height: number }; problem?: string; attempts?: number }
+export type Page = { n: number; source: 'text' | 'scan' | 'photo'; state: 'done' | 'waiting' | 'failed' | 'empty' | 'skipped'; chars: number; parser?: string; language?: string; confidence?: number; image?: { mediaType: string; width: number; height: number }; problem?: string; attempts?: number }
 export type ExtractState = 'queued' | 'reading' | 'done' | 'partial' | 'failed' | 'unsupported' | 'needs_key' | 'unavailable'
 // The record's ID is `extract:<SHA-256>`: identical bytes are read once. The payload never repeats the hash, so it
 // never counts as a reference to the original when a file is erased.
@@ -31,6 +31,7 @@ export type Decision = { status: 'accepted' | 'corrected' | 'rejected'; value: u
 export type Reading = { schema?: string; schemaRevision?: string; unchanged?: number; document: string; version: string; checksum: string; state: ReadingState; proposals: (Proposal & { decision?: Decision })[]; model: string | null; problem: string | null; lease: string | null; attempts: number; usage: { input: number; output: number }; createdAt: string; updatedAt: string }
 // Per file: at most this many scanned pages are read, and this much text is kept (any cut is shown with its offset).
 export const MAX_SCAN_PAGES = 60, MAX_TEXT = 900_000, MAX_FIELD_PAGES = 5, MAX_BYTES = 50_000_000
+const MAX_OCR_PIXELS = 16_000_000
 const LEASE = 45_000, SEP = '\f'
 type Row<T> = { id: string; kind: string; payload: T; revision: string }
 const decode = <T>(r: any): Row<T> => ({ ...r, payload: JSON.parse(r.payload) })
@@ -63,7 +64,7 @@ async function discover(env: Bindings) {
 // The next unit: an extraction with work left, or a field reading whose extraction has finished.
 async function nextUnit(env: Bindings): Promise<Row<any> | null> {
  const t = now()
- const extract = await env.DB.prepare(`SELECT * FROM chest_records WHERE kind='extract' AND json_extract(payload,'$.state') IN ('queued','reading') AND coalesce(json_extract(payload,'$.lease'),'')<? ORDER BY json_extract(payload,'$.createdAt') LIMIT 1`).bind(t).first()
+ const extract = await env.DB.prepare(`SELECT * FROM chest_records WHERE kind='extract' AND (json_extract(payload,'$.state') IN ('queued','reading') OR (? AND json_extract(payload,'$.state') IN ('needs_key','unavailable') AND EXISTS (SELECT 1 FROM json_each(payload,'$.pages') p WHERE json_extract(p.value,'$.state')='waiting'))) AND coalesce(json_extract(payload,'$.lease'),'')<? ORDER BY json_extract(payload,'$.createdAt') LIMIT 1`).bind(localOcr(env) ? 1 : 0, t).first()
  if (extract) return decode(extract)
  const reading = await env.DB.prepare(`SELECT r.* FROM chest_records r WHERE r.kind='reading' AND json_extract(r.payload,'$.state') IN ('waiting','reading') AND coalesce(json_extract(r.payload,'$.lease'),'')<? AND EXISTS (SELECT 1 FROM chest_records e WHERE e.id='extract:'||json_extract(r.payload,'$.checksum') AND json_extract(e.payload,'$.state') NOT IN ('queued','reading')) ORDER BY json_extract(r.payload,'$.createdAt') LIMIT 1`).bind(t).first()
  return reading ? decode(reading) : null
@@ -118,7 +119,7 @@ async function picture(bytes: Uint8Array, mediaType: string, n: number): Promise
  if (mediaType === 'image/tiff') { try { return jpeg(await tiff(bytes, n)) } catch (e) { return { problem: e instanceof TiffProblem ? e.message : 'This TIFF page could not be decoded.' } } }
  try { return imageCopy(bytes, mediaType) } catch { return { problem: 'This image could not be decoded.' } }
 }
-async function readPage(env: Bindings, row: Row<Extraction>, config: ReaderConfig) {
+async function readPage(env: Bindings, row: Row<Extraction>, config: ReaderConfig | null) {
  const checksum = row.id.slice('extract:'.length), x = row.payload, page = x.pages.find(p => p.state === 'waiting')!
  const pages = x.pages.map(p => ({ ...p })), mine = pages.find(p => p.n === page.n)!, texts = x.text.split(SEP)
  while (texts.length < pages.length) texts.push('')
@@ -127,23 +128,34 @@ async function readPage(env: Bindings, row: Row<Extraction>, config: ReaderConfi
  const image = await picture(bytes, x.mediaType, page.n)
  if (!image) Object.assign(mine, { state: 'empty', problem: 'This page has no text and no picture.' })
  else if ('problem' in image) Object.assign(mine, { state: 'failed', problem: image.problem })
+ else if (!config && image.width * image.height > MAX_OCR_PIXELS) Object.assign(mine, { state: 'failed', problem: 'This page image exceeds the local OCR limit of 16 megapixels.' })
  else {
-  await env.BLOBS.put(copyKey(checksum, page.n), image.bytes, { httpMetadata: { contentType: image.mediaType } })
-  const reservation = await reserveScan(env, checksum, config, 'ocr')
-  if ('unavailable' in reservation) return save(env, row, { ...x, state: 'unavailable', problem: reservation.unavailable, lease: null })
-  config = reservation.config
   try {
-   const t = await attempt(env,'chest:reader','provider.ocr',row.id,{authority:'installation reader',provider:config.provider,model:config.model,page:page.n,checksum:row.id.slice(8)},()=>transcribe({...config,accounting:{env,actor:'chest:reader',object:row.id}}, image, ['application/pdf', 'image/tiff'].includes(x.mediaType) ? `page ${page.n} of ${pages.length} of a scanned ${x.mediaType === 'image/tiff' ? 'TIFF' : 'PDF'}` : 'this photo of a document'))
-   Object.assign(mine, { state: 'done', chars: t.text.length, language: t.language, confidence: t.confidence, image: { mediaType: image.mediaType, width: image.width, height: image.height }, problem: t.readable ? undefined : 'No legible text on this page.', attempts: undefined })
-   texts[page.n - 1] = t.text.replaceAll(SEP, ' ')
-   x.usage = added(x.usage, t.usage)
+   let result: { text: string; language: string; confidence: number; readable: boolean }
+   if (config) {
+    const reservation = await reserveScan(env, checksum, config, 'ocr')
+    if ('unavailable' in reservation) return save(env, row, { ...x, state: 'unavailable', problem: reservation.unavailable, lease: null })
+    const approved = reservation.config
+    const t = await attempt(env,'chest:reader','provider.ocr',row.id,{authority:'installation reader',provider:approved.provider,model:approved.model,page:page.n,checksum},()=>transcribe({...approved,accounting:{env,actor:'chest:reader',object:row.id}}, image, ['application/pdf', 'image/tiff'].includes(x.mediaType) ? `page ${page.n} of ${pages.length} of a scanned ${x.mediaType === 'image/tiff' ? 'TIFF' : 'PDF'}` : 'this photo of a document'))
+    x.usage = added(x.usage, t.usage)
+    x.model = approved.model
+    result = t
+   } else {
+    const { recognize, OCR_PARSER } = await import('./ocr')
+    const t = await recognize(env, image)
+    mine.parser = x.parser = OCR_PARSER
+    result = { ...t, readable: !!t.text }
+   }
+   await env.BLOBS.put(copyKey(checksum, page.n), image.bytes, { httpMetadata: { contentType: image.mediaType } })
+   Object.assign(mine, { state: 'done', chars: result.text.length, language: result.language, confidence: result.confidence, image: { mediaType: image.mediaType, width: image.width, height: image.height }, problem: result.readable ? undefined : 'No legible text on this page.', attempts: undefined })
+   texts[page.n - 1] = result.text.replaceAll(SEP, ' ')
   } catch (e) {
-   const message = e instanceof ReaderError ? e.message : 'The AI model gave no usable reading.'
+   const message = e instanceof ReaderError ? e.message : config ? 'The AI model gave no usable reading.' : 'Local OCR could not read this page.'
    Object.assign(mine, { state: 'failed', problem: message })
   }
  }
- const { text, truncatedAt } = join(texts)
- return save(env, row, { ...x, pages, text, truncatedAt, model: config.model, state: finished(pages), lease: null })
+ const joined = join(texts)
+ return save(env, row, { ...x, ...joined, truncatedAt: x.truncatedAt ?? joined.truncatedAt, searchText: !config || x.searchText !== undefined ? joined.text.toLowerCase() : undefined, pages, state: finished(pages), lease: null })
 }
 async function readDocument(env: Bindings, row: Row<Reading>, config: ReaderConfig | null, blocked: { state: 'needs_key' | 'unavailable'; line: string } | null) {
  const r = row.payload, doc = await maybe<Document>(env, 'document', r.document), item = doc ? null : await maybe<Item>(env, 'item', r.document), extraction = await maybe<Extraction>(env, 'extract', extractId(r.checksum))
@@ -177,12 +189,20 @@ async function readDocument(env: Bindings, row: Row<Reading>, config: ReaderConf
 async function unit(env: Bindings, found: Row<any>) {
  const lease = new Date(Date.now() + LEASE).toISOString()
  if (found.kind === 'extract') {
-  const x = found.payload as Extraction, waiting = x.pages.find(p => p.state === 'waiting')
-  const pages = waiting ? x.pages.map(p => p.n === waiting.n ? { ...p, attempts: (p.attempts ?? 0) + 1 } : p) : x.pages
-  const row = await save<Extraction>(env, found, { ...x, pages, lease })
+  const x = found.payload as Extraction, waiting = x.pages.find(p => p.state === 'waiting'), local = localOcr(env)
+  const resuming = local && (x.state === 'needs_key' || x.state === 'unavailable')
+  const attempts = resuming ? 0 : waiting?.attempts ?? 0
+  const pages = waiting ? x.pages.map(p => p.n === waiting.n ? { ...p, attempts: attempts + 1 } : p) : x.pages
+  const row = await save<Extraction>(env, found, { ...x, pages, lease, ...(resuming ? { state: 'reading', problem: null } : {}) })
   if (!row) return
   if (!x.pages.length) return analyse(env, row)
-  if (waiting && (waiting.attempts ?? 0) >= 1) return save(env, row, { ...row.payload, pages: row.payload.pages.map(p => p.n === waiting.n ? { ...p, state: 'failed' as const, problem: p.problem ?? 'Reading this page was interrupted. A provider call may have been billed; automatic reading stopped.' } : p), state: finished(row.payload.pages.map(p => p.n === waiting.n ? { ...p, state: 'failed' as const } : p)), lease: null })
+  if (!waiting) return save(env, row, { ...row.payload, state: finished(pages), lease: null })
+  if (attempts >= 1) {
+   const problem = local ? 'Local OCR was interrupted. Choose Read again to retry this page.' : 'Reading this page was interrupted. A provider call may have been billed; automatic reading stopped.'
+   const stopped = pages.map(p => p.n === waiting.n ? { ...p, state: 'failed' as const, problem } : p)
+   return save(env, row, { ...row.payload, pages: stopped, state: finished(stopped), lease: null })
+  }
+  if (local) return readPage(env, row, null)
   const reader = await readerState(env)
   if (!('config' in reader)) return save(env, row, { ...row.payload, pages: x.pages, state: 'unavailable' in reader ? 'unavailable' : 'needs_key', problem: 'unavailable' in reader ? reader.unavailable : reader.missing, lease: null })
   return readPage(env, row, reader.config)
@@ -241,7 +261,7 @@ export const extraction = async (env: Bindings, checksum: string) => {
 // versions the person can open.
 export async function textHits(env: Bindings, q: string): Promise<Map<string, string>> {
  if (!q) return new Map()
- // SQLite lower only folds ASCII; native RTF readings also retain their Unicode-folded search text.
+ // SQLite lower only folds ASCII; native RTF and local OCR retain their Unicode-folded search text.
  const rows = (await env.DB.prepare(`SELECT id, json_extract(payload,'$.text') AS text FROM chest_records WHERE kind='extract' AND (NOT (coalesce(json_extract(payload,'$.mediaType'),'')=? OR coalesce(json_extract(payload,'$.format'),'')='RTF document') OR json_extract(payload,'$.parser')=?) AND instr(coalesce(json_extract(payload,'$.searchText'),lower(json_extract(payload,'$.text'))), ?) > 0`).bind(RTF_MEDIA_TYPE,RTF_PARSER,q.toLowerCase()).all()).results as { id: string; text: string }[]
  // The snippet starts at a word a little before the match, so the match stays in view on a one-line result row.
  const snippet = (text: string) => { const at = text.toLowerCase().indexOf(q.toLowerCase()), from = Math.max(0, at - 24), start = from && text.slice(from, at).search(/\s/) >= 0 ? from + text.slice(from, at).search(/\s/) + 1 : from

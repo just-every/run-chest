@@ -11,6 +11,10 @@
       "label": "First owner"
     },
     {
+      "id": "editor",
+      "label": "Local Office editor"
+    },
+    {
       "id": "mail",
       "label": "Email"
     }
@@ -30,7 +34,15 @@
       "label": "Brand colour",
       "kind": "colour",
       "required": true,
-      "default": "#356c60",
+      "default": "#181818",
+      "group": "application"
+    },
+    {
+      "name": "APP_PURPOSE",
+      "label": "Lobby description",
+      "help": "A short, public description shown under the installation name on the Lobby.",
+      "kind": "text",
+      "required": false,
       "group": "application"
     },
     {
@@ -41,6 +53,26 @@
       "required": true,
       "prefill": "account-email",
       "group": "owner"
+    },
+    {
+      "name": "CHEST_LOCAL_EDITOR",
+      "label": "Local Office editor",
+      "help": "Install the bundled Collabora Online Development Edition with Docker Compose and host networking. Confirm its terms in Chest after signing in.",
+      "kind": "select",
+      "required": false,
+      "default": "skip",
+      "localDefault": "skip",
+      "options": [
+        {
+          "value": "skip",
+          "label": "Keep the current setup"
+        },
+        {
+          "value": "collabora",
+          "label": "Install bundled Collabora CODE"
+        }
+      ],
+      "group": "editor"
     },
     {
       "name": "SESSION_SECRET",

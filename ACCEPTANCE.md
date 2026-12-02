@@ -8,10 +8,10 @@ The primary journey: create a team space, move originals and rights in, install 
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 40 | 45 | 38 | 123 |
+| Core | 40 | 50 | 33 | 123 |
 | Agent surface | 0 | 2 | 24 | 26 |
-| Later | 1 | 4 | 16 | 21 |
-| Full target | 41 | 51 | 78 | 170 |
+| Later | 1 | 6 | 14 | 21 |
+| Full target | 41 | 58 | 71 | 170 |
 
 Judged from the code and tests at commit `9e923814f40e83242ce8b8e8c6cc73fcae7a8ab7` (21 October 2026). Field proof register: 25 rows; 0 passed, 0 failed, 25 not run.
 
@@ -37,12 +37,13 @@ Core · published · **done** · Cites BASE-ACCESS-001, BASE-ACCESS-002
 
 Core · published · **done**
 
-**Requirement.** Owners manage collections, editable typed schemas, required fields, and accountable people and groups. Schema edits keep stored values, diagnose missing or invalid fields only on records the viewer can access, and validate new filings and uploads against the current definitions.
+**Requirement.** Owners manage collections, editable typed schemas, required fields, and accountable people and groups. Owners can choose which saved typed values appear in accessible Library record rows. Schema edits keep stored values, diagnose missing or invalid fields only on records the viewer can access, and validate new filings and uploads against the current definitions.
 
 **Acceptance.** Through the owner form and API:
 1. Create and edit a type.
 2. An old record stays unchanged while it is diagnosed.
 3. Invalid new values are refused, and diagnostics are hidden from an outsider.
+4. An opted-in field is shown in accessible Library rows and search results, and changing the display choice keeps its saved value.
 
 **Evidence.** `tests/chest/flows.mjs`
 **Gap.** None.
@@ -315,14 +316,14 @@ Core · target · **partial** · Cites BASE-OPS-004
 **Acceptance.** In the browser at 1440 and 390:
 1. 200 files across two subfolders, 5 of them under no-download, download as one archive whose tree, names and hashes match the manifest, with the 5 listed as excluded.
 2. A bulk move and bulk share where 3 items are refused by role or policy reports 197 successes and 3 refusals.
-3. A server restart mid-job completes the job once, with no duplicate moves or audit entries.
+3. After a server restart mid-move, scheduled runs finish permitted items once, with a refusal for any unprocessed file whose access was revoked. The stored receipt shows the per-item outcomes and no move or audit entry is duplicated.
 
 **Evidence.** `tests/chest/bulk.mjs`; `tests/chest/browser-bulk.mjs`; `docs/bulk.md`
-**Gap.** After a restart a job finishes only on explicit continuation (the old gap's "autonomous server-side execution"); unbounded trees remain.
+**Gap.** The Worker finishes new staff bulk moves after restart and records current-access refusals. Other actions use browser continuation. Unbounded trees remain.
 
 #### BULK-002 — Archives for guests and request recipients
 
-Core · target · **missing** · From BULK-001
+Core · target · **partial** · From BULK-001
 
 **Requirement.** Guests on a folder link (SHARE-001, SHARE-005) and request recipients get the same archive download within their grant.
 
@@ -330,8 +331,8 @@ Core · target · **missing** · From BULK-001
 1. A guest downloads a 6 GB folder through a folder link as a valid ZIP64 archive containing only granted items.
 2. A request recipient's archive holds only what their grant covers.
 
-**Evidence.** None.
-**Gap.** Guest and request-recipient archive grants and the 6 GB guest run do not exist.
+**Evidence.** `tests/chest/guest-folder-archive.mjs`; `tests/chest/browser-guest-links.mjs`; `docs/bulk.md`
+**Gap.** Point 1 covers a 6 GB ZIP64 download through a verified guest link, with exact member hashes, restricted descendants omitted and refusal after revocation. Point 2, file-request recipient archives, remains open.
 
 #### SYNC-001 — Sync protocol for clients
 
@@ -346,11 +347,11 @@ Core · target · **partial** · Rules D-1
 4. A revoked device key is refused at once.
 
 **Evidence.** `tests/chest/files.mjs`; `tests/chest/scale-sync.mjs`
-**Gap.** Fresh-judge candidate: the old gap says this protocol exists; only the native clients (SYNC-008) were missing.
+**Gap.** The device protocol is exercised by the current flows. The desktop journeys remain tracked under SYNC-008.
 
 #### SYNC-008 — macOS and Windows clients
 
-Core · target · **missing** · From SYNC-001, TRANSFER-001, BULK-001
+Core · target · **partial** · From SYNC-001, TRANSFER-001, BULK-001
 
 **Requirement.** Installable macOS and Windows clients mount Chest in Finder and Explorer for existing applications. Users choose on-demand files or mirrored folders per space, pin folders offline, set cache budgets and see hydration state. An on-demand file takes no local space for its content until opened, opening it downloads only that file, and **Free up space** returns it to online-only while it stays listed. A VERSION-001 restore reaches each client as a remote change to the same file. Updates, sign-out and uninstall keep unsent work and show what remains locally.
 
@@ -360,8 +361,8 @@ Core · target · **missing** · From SYNC-001, TRANSFER-001, BULK-001
 3. Switch mirror and stream modes, pin a folder, and sign out and uninstall with unsent edits, showing exactly what happens to local work.
 4. A 10 GB online-only folder lists every file while local disk use grows by under 100 MB; opening one 1 GB file downloads only it, and **Free up space** returns the disk use.
 
-**Evidence.** None.
-**Gap.** No native client exists.
+**Evidence.** `scripts/sync-companion/windows/cli.mjs`; `scripts/sync-companion/windows/Program.cs`; `tests/chest/windows-explorer.mjs`; `docs/windows-explorer.md`
+**Gap.** Windows 11 has a read-only Explorer companion for one folder with on-demand originals and Free up space. The native Windows journey and 10 GB scale are unverified. Signed packaging, macOS, writeback, live version updates, mirror and cache controls and unsent-work journeys remain.
 
 #### SYNC-009 — Supported platforms and managed install
 
@@ -375,7 +376,7 @@ Core · target · **missing** · From SYNC-001 · Register R-4, R-5
 3. A release build produces signed installers.
 
 **Evidence.** None.
-**Gap.** No client exists. Notarization and Authenticode receipts are R-4; Jamf and Intune runs are R-5.
+**Gap.** The supported platform matrix and managed installers remain unverified. Notarization and Authenticode receipts are R-4; Jamf and Intune runs are R-5.
 
 #### SYNC-002 — Offline edits and lossless conflicts
 
@@ -388,8 +389,8 @@ Core · target · **partial** · Rules D-2
 2. Delete versus edit and a case-only rename each keep both sides.
 3. After a permission revocation, the reconnect writes nothing remotely and keeps the local copy.
 
-**Evidence.** `tests/chest/files.mjs`
-**Gap.** The server side keeps the remote version current and files the client bytes as a named conflict; the client offline queue, mode switch and private recovery copy do not exist.
+**Evidence.** `tests/chest/files.mjs`; `tests/chest/browser-sync-repair.mjs`
+**Gap.** The folder companion resolves divergent edits in Sync repair, retains both originals across restart, and refuses a pending choice after revocation. Native pinning, mirror-to-stream switches, moved parents, delete versus edit and case-only renames remain open.
 
 #### SYNC-003 — Sync status and device control
 
@@ -416,7 +417,7 @@ Core · target · **missing** · From SYNC-003
 2. After a manager erases content or an admin raises the limit, the queued upload completes without user action and its hash matches.
 
 **Evidence.** None.
-**Gap.** No native client exists.
+**Gap.** The Explorer companion is read-only. Client-side storage-limit refusal and retry journeys remain.
 
 #### SYNC-004 — Streamed creative assets and safe locks
 
@@ -435,7 +436,7 @@ Core · target · **missing** · Register R-9
 
 #### SYNC-006 — Computer folder backup
 
-Core · target · **missing**
+Core · target · **partial**
 
 **Requirement.** The desktop client also backs up folders already on the computer (Desktop, Documents, Pictures, Downloads and any folder the user adds), as Google Drive for desktop and OneDrive Known Folder Move do. Each becomes a device-named folder in the user's personal area that keeps its local path and syncs two ways or uploads only, as the user or policy chooses. Admins enforce, prevent or leave backup to users per group and can block paths or file types. The client shows per-folder status, and the console shows each device's folders and last success. Local deletions follow CHEST-13 and stay recoverable. On a new or wiped computer the user restores any device's folders to their original paths or a chosen place.
 
@@ -445,8 +446,8 @@ Core · target · **missing**
 3. After a wipe, both folders restore on a second computer to their original paths with matching tree and hashes, and a deleted file restores from trash.
 4. The console shows enrolled folders and last success for both devices.
 
-**Evidence.** None.
-**Gap.** No delivered workflow.
+**Evidence.** `tests/chest/folder-backup.mjs`; `docs/sync-repair.md`
+**Gap.** The command-line companion uploads chosen folders to a device folder in My files under the direct-upload size limits, retains versions and Trash, shows last successful backup in Sync devices, and restores verified current originals to a chosen path using a second device key. Native clients, two-way folder backup, original-path recovery, managed path and type rules, administrator-wide backup status and the SYNC-008 platform matrix remain.
 
 #### SYNC-007 — Office presence and newer-version alerts
 
@@ -491,22 +492,22 @@ Core · target · **missing** · From SYNC-007 · Register R-5, R-8
 
 #### MOBILE-001 — iOS and Android apps for everyday files
 
-Core · target · **missing** · From MOBILE-001, TRANSFER-001, BULK-001 · Register R-7
+Core · target · **partial** · From MOBILE-001, TRANSFER-001, BULK-001 · Register R-7
 
-**Requirement.** Native iOS and Android apps browse and search team folders, preview and share, scan with the camera, upload photos from chosen albums in a user-approved background queue, multi-select and download archives, integrate with the system Files and document pickers, open files in other apps and save new versions. Every writable folder has the **New** menu (EDIT-004). The upload queue shows each file's percentage received and resumes after the app is killed. A QUOTA-001 refusal shows on each held item with scope, limit and usage.
+**Requirement.** Native iOS and Android apps browse and search team folders, preview and share, scan with the camera, upload photos from chosen albums in a user-approved background queue, multi-select and download archives, integrate with the system Files and document pickers, open files in other apps and save new versions. Every writable folder has the **New** menu (EDIT-004). The upload queue shows each file's percentage received and resumes after the app is killed. Staff can set photo uploads to wait for Wi-Fi. A QUOTA-001 refusal shows on each held item with scope, limit and usage.
 
 **Acceptance.** In the iOS simulator and Android emulator on the current releases:
-1. A multi-page scan and album photos upload; a killed app resumes from its stored percentage.
+1. A multi-page scan and album photos upload; a killed app resumes from its stored percentage. On Android, select two photos with Wi-Fi-only enabled, disable Wi-Fi after the first part, restart, and see both originals arrive once when Wi-Fi returns.
 2. A file is shared with a permitted recipient, and opened and saved through the system picker as a new version.
 3. Multi-select downloads an archive of only permitted items.
 4. Over a QUOTA-001 limit, a photo upload shows the refusal with scope, limit and usage.
 
-**Evidence.** None.
-**Gap.** No native app exists; phone-width browser upload is SPACE-001. Physical devices are R-7.
+**Evidence.** `android/`; `tests/chest/mobile-uploads-flow.mjs`; `tests/chest/android-photo-queue.mjs`; `docs/android-photos.md`
+**Gap.** Android album selection, Wi-Fi-only background queue, restart and per-photo progress are implemented using enrolled devices and resumable uploads. The native scan, browse and search, sharing, archive, picker save and New menu journeys and the iOS app remain. The mobile quota journey and physical device runs (R-7) remain.
 
 #### MOBILE-002 — Offline files and device protection on phones
 
-Core · target · **missing** · From MOBILE-001
+Core · target · **partial** · From MOBILE-001
 
 **Requirement.** Users pin files for offline edits. Device lock, local encryption, revocation and an explicit offline-grant expiry protect cached business data; an unreachable wipe is shown as such.
 
@@ -515,8 +516,8 @@ Core · target · **missing** · From MOBILE-001
 2. A revoked device loses access, and an unreachable cache wipe is shown as unconfirmed.
 3. After the offline-grant expiry, cached files no longer open.
 
-**Evidence.** None.
-**Gap.** No native app exists.
+**Evidence.** `tests/chest/mobile-offline-flow.mjs`; `tests/chest/android-offline-pins.mjs`
+**Gap.** Android pins an exact version for offline reading behind its screen lock and encrypted cache. Grants expire after 24 hours. Sync devices shows the cache wipe as unconfirmed until the revoked app reconnects and reports deletion. Offline edits and conflict reconciliation, and iOS, remain.
 
 #### MOBILE-003 — Mobile platforms and distribution
 
@@ -530,7 +531,7 @@ Core · target · **missing** · From MOBILE-001 · Register R-5, R-6, R-7
 3. Release builds are signed for both stores.
 
 **Evidence.** None.
-**Gap.** No native app exists. Store listings are R-6, managed configuration R-5, physical devices R-7.
+**Gap.** Android photo uploads are tracked in MOBILE-001. Store releases, platform integrations and the device matrix remain. Store listings are R-6, managed configuration R-5, physical devices R-7.
 
 ### Sharing and exchange
 
@@ -591,7 +592,7 @@ Core · target · **done** · From SHARE-002, CHEST-20 · Cites BASE-ACCESS-003,
 2. On a hosted Chest the requester receives the notice email.
 3. Another submitter's files, path traversal, disallowed content and an expired or closed request are refused, and none grants library access.
 
-**Evidence.** `tests/chest/file-requests.mjs`; `tests/chest/browser-file-requests.mjs`; `tests/chest/request-browser-flow.mjs`; `tests/chest/files.mjs`
+**Evidence.** `tests/chest/file-requests.mjs`; `tests/chest/browser-files.mjs`; `tests/chest/request-browser-flow.mjs`; `tests/chest/files.mjs`
 **Gap.** None.
 
 #### SHARE-003 — Large-file transfers and delivery receipts
@@ -668,13 +669,13 @@ Core · target · **partial** · From SHARE-005
 **Requirement.** Guests co-edit Office files in the shipped Collabora Online editor (EDIT-005) with no Microsoft or Google licence, and upload into folders where they hold contributor or editor. Every guest edit, upload, comment and version carries the guest's verified email. Guest editors and contributors download, restore, replace and name retained versions under VERSION-001 (on a governed file a restore is a submission); guest viewers and commenters cannot.
 
 **Acceptance.** A guest editor on a DOCX and contributor on a folder, on an installation with no Microsoft or Google provider:
-1. The guest co-edits with a staff member, and uploads two files, including one above the 8 MB direct-form limit by resumable upload; history and audit name the guest's email.
+1. The guest co-edits with a staff member and uploads two files. For the file above the 8 MB direct-form limit, reloading after an interruption sends only the missing parts and publishes one file. History and audit name the guest's email. Revoking the grant before another upload completes prevents publication.
 2. As editor and as contributor, the guest restores version 2 as version 4 with equal bytes, earlier versions kept and the stable ID and link serving version 4.
 3. On a governed file the guest's restore is a submission and the approved pointer stays.
 4. Guest viewers and commenters are refused restore, replacement and naming, and a revoked editor's next restore is refused.
 
-**Evidence.** `tests/chest/guest-editing-flow.mjs`; `tests/chest/wopi-flow.mjs`; `tests/chest/collabora-live.mjs`
-**Gap.** Resumable guest uploads above the 8 MB direct-form limit are unproved. Native guest collaboration in the apps and desktop clients (MOBILE-001, SYNC-008) remains.
+**Evidence.** `tests/chest/guest-editing-flow.mjs`; `tests/chest/browser-guest-uploads.mjs`; `tests/chest/wopi-flow.mjs`; `tests/chest/collabora-live.mjs`
+**Gap.** Native guest collaboration in the apps and desktop clients (MOBILE-001, SYNC-008) remains.
 
 #### POLICY-001 — Organization sharing policy
 
@@ -717,8 +718,8 @@ Core · target · **partial** · Rules D-1
 3. Revoking access while a preview is open denies fresh pages and ranges.
 4. Corrupt and malicious files and a renderer outage show the exact failure, and the original stays downloadable to an authorized user.
 
-**Evidence.** `tests/chest/office.mjs`; `tests/chest/browser-preview.mjs`; `tests/chest/archive-preview.mjs`; `tests/chest/browser-files.mjs`; `docs/office.md`
-**Gap.** DOCX, XLSX and PPTX previews and bounded ZIP directory listings exist; advanced Office layouts, themes and charts, Google formats, iWork, EML/MSG, the rest of the image, audio and video matrix, seek, full-matrix page and thumbnail checks and processor-outage acceptance remain.
+**Evidence.** `tests/chest/office.mjs`; `tests/chest/browser-preview.mjs` through `tests/chest/browser-files.mjs` (H.264 MP4 and MP3 playback and midpoint seek at desktop and phone widths, fresh ranges refused after download revocation and restart, and a damaged MP4 still downloadable); `tests/chest/archive-preview.mjs`; `docs/office.md`
+**Gap.** DOCX, XLSX and PPTX previews, bounded ZIP directory listings and seekable H.264 MP4 and MP3 file previews exist; advanced Office layouts, themes and charts, Google formats, iWork, EML/MSG, the rest of the image, audio and video matrix, transcoding, full-matrix page, thumbnail and corrupt-file checks and processor-outage acceptance remain.
 
 #### PREVIEW-002 — Previews for creative and CAD formats
 
@@ -743,11 +744,11 @@ Core · target · **partial** · From SEARCH-001, CHEST-21 · Rules D-1, D-2
 1. A fixture per listed format with a distinctive phrase (a scanned English invoice, a scanned Spanish receipt, a spreadsheet, a Google document, an MSG with a DOCX attachment) is found, and an encrypted PDF shows as unread.
 2. A word only inside an uploaded PDF and inside a PDF from a file request finds both.
 3. A member outside a space finds nothing inside its files, and the owner's same search finds them.
-4. OCR provenance shows the version, language and confidence.
+4. On a fresh local install with no AI account, an English invoice PDF and a Spanish receipt photo are searchable by text visible only in their images. **Text inside** shows page, language and confidence for the uploaded version.
 5. A group revoked before the index refreshes leaks no snippet, count or autocomplete through the UI or API.
 
 **Evidence.** `tests/chest/reading.mjs`; `tests/chest/files.mjs`; `tests/chest/search.mjs`; `tests/chest/browser-search.mjs`; `tests/chest/scan-fields.mjs`
-**Gap.** Legacy Office, iWork, Google export and EML/MSG extraction are missing, and native RTF displayed text is delivered; all other non-RTF matrix acceptance remains unproved, and OCR is unavailable on RER Managed until an egress relay exists.
+**Gap.** Local OCR is proved for an English image-only PDF and Spanish JPEG, including page provenance and immediate group revocation of hits and snippets. Native RTF displayed text is delivered. Legacy Office, iWork, Google export and EML/MSG extraction are missing, the full format and language matrix remains unproved, and OCR is unavailable on RER Managed until an egress relay exists.
 
 #### SEARCH-003 — Search filters
 
@@ -791,8 +792,8 @@ Core · target · **partial**
 1. `rer install` and `rer setup` deploy the editor, and after the owner confirms it, office files open in it by default.
 2. Stopping the editor service names the outage on the file and in the console, and the original still downloads.
 
-**Evidence.** `services/collabora/compose.yaml`; `tests/chest/collabora-live.mjs`
-**Gap.** Installer and default-provider packaging remain; the live runs use a configured CODE service.
+**Evidence.** `services/collabora/compose.yaml`; `services/collabora/local.yaml`; `tests/chest/collabora-live.mjs`; `tests/chest/collabora-setup-flow.mjs`
+**Gap.** Local setup provisions the pinned CODE service and the owner's confirmation makes it the default for opening and creating Office files. The fresh-checkout journey covers two local spreadsheet editors, a stopped service, and exact retained downloads. Independent subscription lapse and the full format matrix remain unproved.
 
 #### EDIT-005 — Co-authoring sessions
 
@@ -808,8 +809,8 @@ Core · target · **partial** · From EDIT-001 · Register R-8
 5. Tables, formulas and comments round-trip in all three formats and open intact in LibreOffice and validate against the ECMA-376 schemas.
 6. Editing a review-gated file leaves its approved version unchanged.
 
-**Evidence.** `tests/chest/collabora-live.mjs`; `tests/chest/wopi-flow.mjs`; `tests/chest/office.mjs`; `docs/office.md`
-**Gap.** DOCX co-editing by staff and a verified guest is proven with real CODE; XLSX and PPTX co-authoring and the formula and presentation round trips remain. Licensed desktop Office round trips are R-8.
+**Evidence.** `tests/chest/collabora-live.mjs`; `tests/chest/collabora-setup-flow.mjs`; `tests/chest/wopi-flow.mjs`; `tests/chest/office.mjs`; `docs/office.md`
+**Gap.** Real CODE proves DOCX co-editing by staff and a verified guest, and XLSX co-editing by two local staff. Guest XLSX and PPTX co-authoring, and the formula and presentation round trips, remain. Licensed desktop Office round trips are R-8.
 
 #### EDIT-006 — Editor capacity and cost
 
@@ -883,9 +884,10 @@ Core · target · **partial** · From EDIT-001, EDIT-003
 3. B resolves the comment on the file page; it shows resolved inside the document and leaves B's task list.
 4. A's reply inside the document shows on the file-page thread within 60 seconds.
 5. Reassigning moves the task and notifies both people.
+6. A posts and saves a new Word comment in Collabora. Within 60 seconds B sees one thread on the file page with A's identity and a link to the saved version. A saves again while the editor remains open, and the first thread keeps its original version without duplicating.
 
-**Evidence.** `tests/chest/role-review-flow.mjs`; `tests/chest/annotation-flow.mjs`
-**Gap.** File-page mentions and assignment exist; the editor-to-thread sync both ways, tasks from in-document comments and email replies reaching the document do not.
+**Evidence.** `tests/chest/role-review-flow.mjs`; `tests/chest/annotation-flow.mjs`; `tests/chest/wopi-flow.mjs`; `tests/chest/collabora-live.mjs`
+**Gap.** File-page mentions and assignment exist. New Word comments in accepted Collabora saves create attributed, version-linked file-page threads. Text anchors, other formats, further editor thread state and reply sync in both directions, in-document assignments and notifications remain open.
 
 #### EDIT-009 — Review loop: commenters suggest, contributors decide
 
@@ -1134,8 +1136,8 @@ Core · target · **partial** · Cites BASE-SECRET-001, BASE-SECRET-002, BASE-AC
 2. Rotating or revoking a provider key and a device key makes the old one fail, while authorized originals stay recoverable under the documented key policy.
 3. A cross-origin mutation, an unauthenticated request and a stale-grant race all fail closed.
 
-**Evidence.** `tests/chest/reading.mjs`; `tests/chest/files.mjs`; `tests/chest/upgrade.mjs`; `tests/chest/restore.mjs`
-**Gap.** Transport and owner-storage encryption proof, installation-wide rotation and recovery, runtime-log canaries and the stale-grant race across every mutation door remain, and so does device-cache encryption on the desktop and mobile clients (SYNC-008, MOBILE-002), which do not exist yet.
+**Evidence.** `tests/chest/reading.mjs`; `tests/chest/files.mjs`; `tests/chest/upgrade.mjs`; `tests/chest/restore.mjs`; `tests/chest/android-offline-pins.mjs`
+**Gap.** Transport and owner-storage encryption proof, installation-wide rotation and recovery, runtime-log canaries and the stale-grant race across every mutation door remain. Android offline pins use local encryption; device-cache encryption for the planned desktop and iOS clients remains (SYNC-008, MOBILE-002).
 
 #### SECURITY-002 — Malware scanning and classification
 
@@ -1174,11 +1176,11 @@ Core · target · **partial**
 1. A burst of high-entropy rewrites through the API pauses the token before any current version changes, and the alert names it.
 2. A legitimate edit from another source continues while paused.
 3. The one-action restore returns each file to its pre-incident SHA-256, with suspect versions kept as quarantined history.
-4. A mass rename to a new extension is detected.
+4. A burst of file renames to new extensions through sync holds the triggering rename before publication, and a scoped security admin sees the affected files and paused device.
 5. A deliberate false positive is released and uploads resume with no loss.
 
-**Evidence.** `tests/chest/browser-upload-protection.mjs`; `docs/upload-protection.md`
-**Gap.** Mass rename detection, complete ordinary-version quarantine history and large-original release remain.
+**Evidence.** `tests/chest/browser-upload-protection.mjs`; `tests/chest/rename-protection-flow.mjs`; `docs/upload-protection.md`
+**Gap.** Complete ordinary-version quarantine history and large-original release remain.
 
 #### SECURITY-005 — Client-side ransomware protection
 
@@ -1450,7 +1452,7 @@ Core · target · **partial** · Register R-14
 3. The comment arrives as an attributed thread with no notification, or is a named gap.
 
 **Evidence.** `tests/chest/browser-files.mjs`
-**Gap.** Dropbox zip and synced-folder import with the tree exists; a direct connection, team folders, permissions, links, versions and delta do not. A live team run is R-14.
+**Gap.** Dropbox zip and synced-folder import keep the tree. The owner can preview checked revision hashes and account mappings for a local history bundle, then import revisions, approved file grants and named replacement links. The bundle supports a defined manifest format. Official-schema reconciliation, direct connection, team-folder membership, deleted and missing-file history, comments, delta and live R-14 evidence remain open.
 
 #### MIGRATE-004 — Box
 
@@ -1703,9 +1705,10 @@ Core · target · **partial** · Cites BASE-MAIL-001, BASE-OPS-004
 1. A dated request and review move through due, reminder and escalation states, and completing the exact task stops reminders.
 2. A failed provider and a worker restart leave a durable outcome, with no duplicate reminder and no forbidden content after completion or revocation.
 3. A migrated assigned comment sends nothing during migration or on cutover day, and its first reminder arrives one interval after cutover.
+4. A Library editor saves a lead time for a record and receives one in-app notice before each open review and expiry check, including across a Worker restart. Completing the check, turning off reminders or losing access before delivery stops the pending notice.
 
-**Evidence.** `tests/chest/flows.mjs`; `tests/chest/files.mjs`
-**Gap.** Due work, evidence completion and share, request and expiry notices by in-app and email exist; background reminders, push, chat channels and provider outcomes do not.
+**Evidence.** `tests/chest/flows.mjs`; `tests/chest/files.mjs`; `tests/chest/document-reminders.mjs`
+**Gap.** Due work, evidence completion, share and request notices, and point 4's scheduled Library reminders are proven. Cross-channel reminders, file-request deadlines, escalation, quiet hours, migrated-task timing and authorized provider retries remain.
 
 ### Agents that maintain the file system
 
@@ -1758,6 +1761,7 @@ Core · push-further · **done**
 **Acceptance.**
 1. Two vendor records, a stale file and then the approved replacement are reconciled, the intended recipient confirms, and reminders stop.
 2. A later revocation or superseding version reopens the issue with a proposed new delivery to the checklist's recipients only, and binding or delivering the new evidence does not approve it.
+3. For a named guest on the checklist, a verified explicit receipt for the exact current approved version through a pinned delivery satisfies that guest's confirmation. A view, completed download, provider acknowledgment, or receipt for a different version or recipient leaves it open. Revoking the delivery reopens the requirement when no other matching receipt is still valid.
 
 **Evidence.** `tests/chest/collection.mjs`; `tests/chest/browser-collection.mjs`; `docs/collections.md`
 **Gap.** None.
@@ -2308,7 +2312,7 @@ Later · target · **missing** · From SYNC-001
 1. SYNC-008's journey passes on Windows 10 22H2 x64.
 
 **Evidence.** None.
-**Gap.** No client exists.
+**Gap.** The Explorer companion targets Windows 11. The Windows 10 journey is unimplemented.
 
 #### SYNC-012 — Proxy and bandwidth settings
 
@@ -2364,7 +2368,7 @@ Later · target · **missing** · From SEARCH-001
 
 #### EDIT-010 — Chest commands inside the editor
 
-Later · target · **missing** · From EDIT-001
+Later · target · **partial** · From EDIT-001
 
 **Requirement.** Inside the editor's comment box, as with Google Docs' "Assign to", the author assigns a comment by mentioning one person and choosing **Assign**. An **Insert Chest link** command in the toolbar and Insert menu, with a shortcut, searches files the author can open and inserts a stable Chest link with the item's name. A link opens under the reader's access, and a reader without access sees Request access. When readers of the document cannot open the linked item, the author is told who and offered a one-step grant where they may share, or the refusal with the rule named. A pasted Chest URL behaves the same.
 
@@ -2373,8 +2377,8 @@ Later · target · **missing** · From EDIT-001
 2. Insert Chest link finds a contract in a restricted folder the author can open, and finds nothing the author cannot open.
 3. The author is told that colleague B cannot open the link and offered a viewer grant; declined, B following the link sees Request access.
 
-**Evidence.** None.
-**Gap.** No in-editor Chest commands exist.
+**Evidence.** `tests/chest/browser-collabora-links.mjs` (live CODE at 1440 and 390, invoked by `tests/chest/collabora-live.mjs` with --chest-links)
+**Gap.** Staff editing DOCX can search files they can open, insert stable named Chest links, and offer current staff readers a viewer grant under sharing policy. The command uses Collabora's Insert tab Smart Picker, with a named button and shortcut on the Chest host page. A named command and shortcut inside the frame, other formats, assigning from the editor comment box, checking pasted Chest URLs, guest authoring and checking guest audiences remain.
 
 #### EDIT-011 — Download as another format
 
@@ -2542,7 +2546,7 @@ Later · target · **missing** · From FOLLOW-001
 
 #### FOLLOW-003 — Personal notification settings
 
-Later · target · **missing** · From FOLLOW-001
+Later · target · **partial** · From FOLLOW-001
 
 **Requirement.** Each person chooses, per channel, which comment notifications they get (all on files they own or follow; only mentions, assignments and replies; or none), mutes a file or thread, and can switch email to a daily digest at a chosen US time. Mentions and assignments on a muted file still appear in their task list. Service-settings admins set organization and group defaults that people can change.
 
@@ -2550,8 +2554,8 @@ Later · target · **missing** · From FOLLOW-001
 1. A person set to "only mentions, assignments and replies" gets nothing for a plain comment and a notice for a mention; a mention on a muted file sends nothing but appears in their task list.
 2. A daily-digest person gets one email at their chosen time listing the day's comments.
 
-**Evidence.** None.
-**Gap.** Personal settings do not exist.
+**Evidence.** `tests/chest/browser-comment-notifications.mjs`
+**Gap.** Point 1 passes for file and thread mutes. Scheduled email digests and organization and group defaults are missing.
 
 ### Agents that maintain the file system
 

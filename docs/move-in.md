@@ -6,11 +6,9 @@ Today it takes:
 - a folder on your computer, such as your Dropbox, Google Drive or Box Drive
   folder.
 
-What arrives is every file and its folder tree. Sharing settings, shared links,
-comments and earlier versions from those services are **not carried over yet**:
-the files take the access of the place you put them in, so share them again in
-Chest once they are in. Chest has no direct connection to those services yet, so
-you download first, then move in.
+Ordinary downloads bring the current files and folder tree. Files take the
+access of the place you put them in. With a prepared Dropbox history bundle, the
+owner can also import earlier revisions and review which people get access.
 
 ## Get your files out
 
@@ -36,6 +34,87 @@ In Chest the files arrive in a folder named **Google Drive**.
    10,000 files, so take big folders one at a time.
 
 With the Dropbox desktop app you can instead choose its folder on your computer.
+
+#### Dropbox history and sharing
+
+The installation owner can use **Move in › Dropbox history and sharing** with a
+ZIP prepared from Dropbox revision downloads and sharing metadata. Create a ZIP
+with `chest-dropbox.json` at the root and a ZIP entry containing the original
+bytes of each revision. A Dropbox folder download uses the ordinary move-in
+picker above.
+
+1. Choose the history bundle and click **Review Dropbox bundle**.
+2. Review the inventory with each revision's source ID, time, size and verified
+   SHA-256. Check each source email. Chest proposes exact matches to active accounts.
+   Select an account or **Leave access closed** for each person.
+   If you change a mapping, review the bundle again.
+3. Choose **Import files and apply reviewed access**. Files and new folders
+   start restricted in the owner's **My files**. Chest checks the revision hashes,
+   imports the history, and applies reviewed access allowed by current policy.
+4. Copy the replacement URLs from the results and send them to the named
+   recipients. Guest verification uses your Chest installation's outbound mail.
+   The report lists access that stayed closed.
+
+To retry, review the same bundle and mappings again. Chest keeps the original
+file, versions, grants and links. The result says a link was already issued if
+its URL is no longer on the page. Owners can revoke and replace a lost URL from
+the file's sharing controls. A later publication refusal, such as a storage
+limit, can leave empty destination folders for the next retry.
+
+The manifest describes each path under **My files**. Give each Dropbox file
+its stable source ID and list its revisions oldest first. Each revision needs
+its Dropbox revision ID, ZIP entry path, UTC modification time, byte count and
+lowercase SHA-256 of the original bytes. The newest supplied revision becomes
+current. ZIP entry paths locate the original bytes for import. Chest keeps the
+source file and revision IDs and modification times in file history. The review
+shows source emails and link IDs alongside the intended grants and replacement
+links. Chest stores the resulting Chest access records. The example below uses
+`Draft terms` followed by a newline as the bytes of `originals/v1.txt`. Compute
+the SHA-256 from the downloaded bytes with a tool such as `shasum -a 256`.
+
+```json
+{
+  "format": "chest-dropbox-1",
+  "files": [
+    {
+      "id": "id:dropbox-file-id",
+      "path": "Contracts/Terms.txt",
+      "revisions": [
+        {
+          "id": "dropbox-revision-id",
+          "entry": "originals/v1.txt",
+          "modifiedAt": "2026-07-01T08:00:00Z",
+          "size": 12,
+          "sha256": "3141e7920b96bf0a8caf181fe9589a1e9e6f0d70d8590ed0e1cde3fadb9f0b8e"
+        }
+      ],
+      "grants": [{"recipient": "reader@example.com", "role": "viewer"}],
+      "links": [{"id": "source-link-id", "recipient": "vendor@example.com"}]
+    }
+  ]
+}
+```
+
+- `grants` is optional. Supported roles are `viewer`, `commenter` and `editor`.
+  Use `expires` with an exact UTC timestamp when the source grant has a deadline.
+- `links` is optional. Provide an opaque source link ID and the intended
+  recipient's source email, or leave the recipient empty by omitting it. Use
+  `expires` for the source deadline and `download: false` for preview-only links.
+  Chest issues viewer links with a named recipient and its guest expiry policy.
+  Leave source URLs, passwords and Dropbox credentials out of the bundle.
+- The manifest accepts only the fields shown here and the optional fields named
+  above. Review refuses unsupported fields and ZIP files absent from the
+  manifest. ZIP directory entries are ignored. The file paths in the manifest
+  define the folder tree, so empty source folders are outside this bundle format.
+- A bundle supports up to 100 files, 20 revisions per file, 8 MB per nonempty
+  revision and 12 MB of original bytes per file. A file can include up to 20
+  grants and 10 links. Combined version metadata, including extracted text,
+  must fit within 750 KB per file. Chest's file content, retention and sharing
+  policies still apply.
+
+Direct Dropbox connection, deleted files, team-folder membership, comments and
+incremental catch-up remain part of the broader Dropbox Business migration
+contract.
 
 ### Box
 

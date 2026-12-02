@@ -5,13 +5,22 @@ import {join} from 'node:path';
 import {readArchive} from '@runeditrun/rer/modules/portability';
 import {command,serving,key,devSession} from './local.mjs';
 async function archive(path){const data=await readFile(path),records=[];for await(const record of readArchive(new ReadableStream({start(c){c.enqueue(data);c.close()}})))records.push(record);return records}
-export async function restoreJourney({root,target,port,oldCookie,expected,oldMemberCookie,reviewerEmail,reviewerPersona,custody}){
+export async function restoreJourney({root,target,port,oldCookie,expected,schema,oldMemberCookie,reviewerEmail,reviewerPersona,custody,adoption}){
  await command(root,['export','--output','public/exposure.rer'],{refuse:true});
  await command(root,['export','--output','exports/complete.rer']);const before=await archive(join(root,'exports/complete.rer'));
  const graph=before.filter(r=>r.kind==='part').flatMap(r=>r.items).filter(i=>i.kind==='row'&&i.table==='chest_records').map(i=>({...i.row,payload:JSON.parse(i.row.payload)}));
+ assert.deepEqual(graph.find(r=>r.id===schema.id).payload,schema.payload);
  assert.deepEqual(graph.find(r=>r.id===custody.group.id).payload,custody.group.payload);
  assert.deepEqual(graph.find(r=>r.id===custody.trash.id).payload,custody.trash.payload);assert.equal(custody.trash.payload.trash,true);
  assert.deepEqual(graph.find(r=>r.id===custody.imported.id).payload,custody.imported.payload);assert.equal(custody.imported.payload.private,true);assert.ok(custody.imported.payload.source);
+ for(const {link} of adoption.links){
+  const archived=graph.find(r=>r.id===link.id);
+  assert.equal(archived.kind,link.audience==='organisation'?'archived-link':'archived-public-link');
+  assert.equal(archived.payload.item,adoption.delivery);
+  assert.equal(archived.payload.audience,link.audience);
+  assert.deepEqual(archived.payload.guests,link.guests);
+  assert.ok(!Object.hasOwn(archived.payload,'tokenHash')&&!Object.hasOwn(archived.payload,'password'),'archive contains share history without credentials');
+ }
  assert.ok(expected.payload.versions.some(v=>v.state==='submitted'));assert.ok(expected.payload.approved);
  assert.ok(before[0].objects.length>0);assert.ok(before[0].excludedTables.some(n=>n==='oa_sessions'));assert.ok(before[0].excludedTables.includes('chest_device_credentials'),'sync device credentials never leave the installation');assert.ok(before[0].tables.some(t=>t.name==='chest_records'));
  // A filename change, JSON spacing and a long prefix must not publish private data.
@@ -36,6 +45,14 @@ export async function restoreJourney({root,target,port,oldCookie,expected,oldMem
  const server=await serving(target,'dev',port);const origin=`http://127.0.0.1:${port}`,devKey=await key(target);
  try{for(const old of [oldCookie,oldMemberCookie])assert.equal((await fetch(origin+'/api/chest/library',{headers:{cookie:old,'x-rer-dev-key':devKey}})).status,401);const cookie=await devSession(origin,devKey,'owner');
  const result=await(await fetch(origin+'/api/chest/library',{headers:{cookie,'x-rer-dev-key':devKey}})).json();const doc=result.documents.find(r=>r.id===expected.id);assert.deepEqual(doc.payload,expected.payload);
+ assert.deepEqual(result.schemas.find(r=>r.id===schema.id).payload,schema.payload);
+ const finished=await fetch(origin+'/setup',{method:'POST',headers:{cookie,origin,'x-rer-dev-key':devKey,'content-type':'application/x-www-form-urlencoded'},body:'confirm=yes',redirect:'manual'});
+ assert.equal(finished.status,303);
+ const search=await fetch(origin+'/app/library?q=cert-1',{headers:{cookie,'x-rer-dev-key':devKey}});
+ assert.equal(search.status,200);
+ const html=await search.text();
+ assert.match(html,/<dt>reference<\/dt><dd>CERT-1<\/dd>/);
+ assert.match(html,/<span data-rer-name>Chest<\/span>/,'a stock restore keeps its own brand');
  assert.deepEqual(result.groups.find(r=>r.id===custody.group.id).payload,custody.group.payload);
  assert.deepEqual(result.documents.find(r=>r.id===custody.imported.id).payload,custody.imported.payload);
  const trash=await(await fetch(origin+'/api/chest/documents/'+custody.trash.id,{headers:{cookie,'x-rer-dev-key':devKey}})).json();assert.deepEqual(trash.payload,custody.trash.payload);
@@ -45,6 +62,26 @@ export async function restoreJourney({root,target,port,oldCookie,expected,oldMem
  const memberCookie=await devSession(origin,devKey,reviewerPersona);assert.equal((await fetch(origin+'/api/chest/documents/'+expected.id,{headers:{cookie:memberCookie,'x-rer-dev-key':devKey}})).status,200);
  assert.equal((await fetch(origin+'/api/chest/documents/'+custody.trash.id,{headers:{cookie:memberCookie,'x-rer-dev-key':devKey}})).status,404);
  assert.equal((await fetch(origin+'/api/chest/documents/'+custody.imported.id,{headers:{cookie:memberCookie,'x-rer-dev-key':devKey}})).status,404);
+ const headers={cookie,'x-rer-dev-key':devKey};
+ const query='/api/chest/library?q='+adoption.accountCode;
+ const bakery=await(await fetch(origin+query,{headers})).json();
+ assert.equal(bakery.count,1);
+ assert.deepEqual(bakery.documents[0].payload,adoption.record.payload);
+ assert.deepEqual(bakery.schemas.find(s=>s.id===adoption.schema.id),adoption.schema);
+ const original=await fetch(`${origin}/api/chest/documents/${adoption.record.id}/bytes/${adoption.record.payload.versions[0].id}?download=true`,{headers});
+ assert.equal(original.status,200);
+ assert.deepEqual(Buffer.from(await original.arrayBuffer()),adoption.original);
+ assert.deepEqual((await(await fetch(origin+'/api/chest/link-policy',{headers})).json()).defaults,adoption.policy);
+ for(const {url} of adoption.links){
+  const response=await fetch(origin+new URL(url).pathname,{headers,redirect:'manual'});
+  assert.equal(response.status,404,'restored share history cannot open a file');
+ }
+ const memberHeaders={...headers,cookie:memberCookie};
+ assert.equal((await(await fetch(origin+'/api/chest/search?q=Caf%C3%A9%20delivery',{headers:memberHeaders})).json()).count,0);
+ assert.equal((await(await fetch(origin+query,{headers:memberHeaders})).json()).count,0);
+ const lobby=await(await fetch(origin)).text();
+ assert.match(lobby,/<span class="word" data-rer-name>Chest<\/span>/);
+ if(adoption.brand.APP_PURPOSE)assert.ok(!lobby.includes(adoption.brand.APP_PURPOSE),'installation branding stays with the source checkout');
 
  }finally{await server.stop()}
  console.log('CHEST-12 passed: real RER export, public-asset refusal, corrupt/nonempty refusal, fresh clone restore, complete semantic/byte equality and old credential refusal');

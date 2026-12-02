@@ -1,14 +1,18 @@
 import type { Bindings } from '../../auth.server'
 import type { Session } from '../../modules/operator-auth/index.mjs'
-import { insist, id, now } from '../model'
+import { insist, id, now, type Row } from '../model'
 import { sessionPredicate, snapshot } from '../store'
 import { commit, type Audit } from '../files/repo'
 import { deliver, notice } from '../files/notify'
 import { principalCanAdmin, requireAdmin } from '../administration/roles'
 import { rules } from './policy'
 const windowMs=10*60_000
+type ExternalActivity = {
+ actor: string; source: string; fences?: Row[]
+ onAdmitted?: (unpaused: string, subjects: string) => Promise<D1PreparedStatement[]>
+}
 // Account totals span all sessions. Devices and OAuth tokens additionally have independent pause identities.
-export async function activity(env:Bindings,s:Session|null,kind:'download'|'delete',size=0,external?:{actor:string;source:string;fences?:any[]},weight=1) {
+export async function activity(env:Bindings,s:Session|null,kind:'download'|'delete',size=0,external?:ExternalActivity,weight=1) {
  insist(Number.isSafeInteger(weight)&&weight>0,'invalid_activity_weight')
  const fingerprint=s?Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s.id))),b=>b.toString(16).padStart(2,'0')).join(''):''
  const actor=s?.operator.email??external!.actor,source=s?(String((s as any).device?`device:${(s as any).device}`:(s as any).contentToken?`token:${(s as any).contentToken}`:`session:${fingerprint}`)):external!.source
@@ -29,6 +33,8 @@ export async function activity(env:Bindings,s:Session|null,kind:'download'|'dele
    if(config.pause)statements.push(prepare(`INSERT OR IGNORE INTO chest_activity_pauses(subject,actor,rule,at) SELECT ?,?,?,? WHERE EXISTS(SELECT 1 FROM chest_activity_events WHERE id=?) AND (${count}>? ${kind==='download'?`OR ${bytes}>?`:''})`,subject,actor,config.id,at,batch,identity,kind,since,limit,...(kind==='download'?[identity,since,config.bytes]:[])))
   }
  }
+ // Publish admission after evaluating new pauses, in the same batch as the fences and event.
+ if (external?.onAdmitted) statements.push(...await external.onAdmitted(active, JSON.stringify(subjects)))
  statements.push(prepare("INSERT INTO chest_audit SELECT id,actor,'security.activity.alert',subject,detail,? FROM chest_activity_alerts WHERE batch=?",now(),batch),prepare('DELETE FROM chest_activity_events WHERE at<=?',since),prepare('DELETE FROM chest_assert'),prepare('SELECT * FROM chest_activity_alerts WHERE batch=?',batch),prepare('SELECT * FROM chest_activity_pauses WHERE subject IN (SELECT value FROM json_each(?))',JSON.stringify(subjects)))
  const result=await env.DB.batch(statements),alerts=result.at(-2)!.results as any[],pauses=result.at(-1)!.results as any[]
  if(alerts.length){const operators=(await env.DB.prepare("SELECT email FROM oa_operators WHERE status='active'").all<{email:string}>()).results,rows=[]

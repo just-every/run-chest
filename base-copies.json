@@ -42,7 +42,7 @@
       },
       "acknowledged": {
         ".github/workflows/verify-nightly.yml": {
-          "sha256": "4f30e2448555f53712ca713b9051d9dee0b1303ff468a3680af6b80a80892e06",
+          "sha256": "5d4174d3057fb6f3d2dc06431559f1a551967fd65fa337dbc8da94a8f901b7ba",
           "mode": "100644"
         }
       }
@@ -65,7 +65,7 @@
       },
       "acknowledged": {
         ".github/workflows/verify.yml": {
-          "sha256": "19e6ededc3d00343a726c79584262f09c4ffc7315bd7dcef664e78bf35eb522d",
+          "sha256": "29ac7ea341165131a1ddc84e09302ca7ada57a18c6aaf5e05db45574d9081fbd",
           "mode": "100644"
         }
       }
@@ -1162,7 +1162,16 @@
       },
       "originFiles": [
         "foundation/template/scripts/installer/seed.mjs"
-      ]
+      ],
+      "adapted": {
+        "scripts/installer/seed.mjs": "8b925fa5ffaa577df9f2e4ebab6ede8af5155baa"
+      },
+      "acknowledged": {
+        "scripts/installer/seed.mjs": {
+          "sha256": "f03a76a8348b391328d093d6f3c47cda0867a75465f44b0235ee8f4cff2c95be",
+          "mode": "100644"
+        }
+      }
     },
     {
       "path": "scripts/installer/ui/background.svg",
@@ -1260,7 +1269,16 @@
       },
       "originFiles": [
         "export/verify-plan.mjs"
-      ]
+      ],
+      "adapted": {
+        "scripts/verify-plan.mjs": "8b925fa5ffaa577df9f2e4ebab6ede8af5155baa"
+      },
+      "acknowledged": {
+        "scripts/verify-plan.mjs": {
+          "sha256": "0c71d1c5482206596bacc2a9eab5f9998b91052da707d0b0a7996e7ba07520a2",
+          "mode": "100644"
+        }
+      }
     },
     {
       "path": "src/base/contract-anchor.mjs",
@@ -1498,7 +1516,16 @@
       },
       "originFiles": [
         "foundation/runtime/lobby.ts"
-      ]
+      ],
+      "adapted": {
+        "src/base/lobby.ts": "8b925fa5ffaa577df9f2e4ebab6ede8af5155baa"
+      },
+      "acknowledged": {
+        "src/base/lobby.ts": {
+          "sha256": "bf36c43a27157d3d903af8b485788e76060b2ca615f41822a82e453a399232ce",
+          "mode": "100644"
+        }
+      }
     },
     {
       "path": "src/base/page-style.ts",
@@ -2056,7 +2083,16 @@
         "modules/agent-door/transport.ts",
         "modules/agent-door/types.ts",
         "modules/agent-door/wire.ts"
-      ]
+      ],
+      "adapted": {
+        "src/modules/agent-door/credentials.ts": "8b925fa5ffaa577df9f2e4ebab6ede8af5155baa"
+      },
+      "acknowledged": {
+        "src/modules/agent-door/credentials.ts": {
+          "sha256": "3142bda81a5ff37d225970f45b17f605c7461f915fde55f24f7c94521045160f",
+          "mode": "100644"
+        }
+      }
     },
     {
       "path": "src/modules/business-settings",

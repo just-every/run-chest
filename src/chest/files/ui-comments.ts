@@ -1,8 +1,10 @@
 import { threadNavigation } from './comments'
+import { isOffice } from '../office/service'
 import { esc, field, area, select, form, hidden, details, stamp } from '../ui-shared'
 
 const inline = { className: 'form form-inline', buttonClass: 'btn btn-outline' }
-const recipientFields = () => field('Mention people (email addresses, comma separated)', 'mentions', '', 'text', false) + field('Assign comment (email address)', 'assignee', '', 'email', false)
+const mentionField = () => field('Mention people (email addresses, comma separated)', 'mentions', '', 'text', false)
+const recipientFields = () => mentionField() + field('Assign comment (email address)', 'assignee', '', 'email', false)
 const versionNumber = (d: any, id: string) => d.versions.length - d.versions.findIndex((v: any) => v.id === id)
 const percent = (n: number) => Math.round(n * 10000) / 100
 function coordinate(label: string, name: string, value: number, max = 100) {
@@ -48,25 +50,32 @@ function original(d: any, c: any) {
  if (!c.version) return ''
  const v = d.versions.find((v: any) => v.id === c.version), label = `Version ${versionNumber(d, c.version)}`, old = c.version !== d.item.current
  const base = `/api/chest/items/${d.id}`
- const href = c.anchor ? d.can.download ? `${base}/bytes/${c.version}#page=${c.anchor.page}` : `${base}/rendered-preview/${c.version}?page=${c.anchor.page}` : v?.mediaType?.includes('officedocument') ? d.can.download ? `${base}/office-preview/${c.version}` : `${base}/rendered-preview/${c.version}` : d.can.download ? `${base}/bytes/${c.version}` : ''
+ const office = v && (isOffice(v.filename) || v.mediaType?.includes('officedocument'))
+ const href = c.anchor ? d.can.download ? `${base}/bytes/${c.version}#page=${c.anchor.page}` : `${base}/rendered-preview/${c.version}?page=${c.anchor.page}` : office ? d.can.download ? `${base}/office-preview/${c.version}` : `${base}/rendered-preview/${c.version}` : d.can.download ? `${base}/bytes/${c.version}` : ''
  const link = href ? `<a class="link" href="${esc(href)}" target="_blank" rel="noopener">${c.anchor ? 'Open original page' : 'Open original version'}</a>` : ''
  const location = c.anchor ? ` · Page ${c.anchor.page} · Region ${c.anchor.region.map((n: number) => percent(n) + '%').join(', ')}` : ''
  return `<p class="mono">${esc(label)}${old ? ' · earlier version' : ''}${esc(location)}${link ? ` · ${link}` : ''}</p>`
 }
 function thread(d: any, c: any, returnTo: string) {
  const path = `/items/${d.id}/comments/${c.id}`
+ const muted = d.commentSubscription.threads.includes(c.id)
+ const mute = form(`${path}/subscription`, hidden('action', muted ? 'unmute' : 'mute'), muted ? 'Unmute thread' : 'Mute thread', `${returnTo}?comment=${c.id}#comment-${c.id}`, inline)
  const replies = (c.replies ?? []).map((r: any) => `<li><span class="mono">${esc(r.author)} · ${stamp(r.at)}</span><p>${esc(r.message)}</p>${r.mentions?.length ? `<p>Mentioned: ${r.mentions.map(esc).join(', ')}</p>` : ''}</li>`).join('')
  const provenance = c.imported ? `<p class="mono">Migrated from ${esc(c.imported.provider)} · Source file ${esc(c.imported.file)} · Source thread ${esc(c.imported.id)} · Source state: ${esc(c.imported.state ?? 'recorded')}</p>${c.imported.anchorMissing ? `<p>Anchor not found</p><blockquote>${esc(c.imported.quotedText)}</blockquote>` : ''}${c.assignmentGap ? `<p>${esc(c.assignmentGap)}</p>` : ''}` : ''
  const state = c.resolved ? `<p class="quiet">${c.resolved.source ? 'Resolved in source · State recorded' : `Resolved by ${esc(c.resolved.by)}`} · ${stamp(c.resolved.at)}</p>` : ''
- const controls = d.can.comment ? `<div class="doc-actions">${form(`${path}/resolve`, hidden('decision', c.resolved ? 'reopen' : 'resolve'), c.resolved ? 'Reopen thread' : 'Resolve thread', returnTo, inline)}${!c.resolved ? details('Reply', form(`${path}/reply`, area('Reply', 'message', ''), 'Post reply', returnTo, { buttonClass: 'btn btn-outline' }), 'btn btn-outline') : ''}</div>` : ''
+ const controls = d.can.comment ? `${form(`${path}/resolve`, hidden('decision', c.resolved ? 'reopen' : 'resolve'), c.resolved ? 'Reopen thread' : 'Resolve thread', returnTo, inline)}${!c.resolved ? details('Reply', form(`${path}/reply`, area('Reply', 'message', '') + field('Mention in reply (email addresses, comma separated)', 'mentions', '', 'text', false), 'Post reply', returnTo, { buttonClass: 'btn btn-outline' }), 'btn btn-outline') : ''}` : ''
  const lineage = c.carriedFrom ? `<p>Carried forward by ${esc(c.carriedFrom.by)} from <a class="link" href="${esc(returnTo)}?comment=${esc(c.carriedFrom.thread)}#comment-${esc(c.carriedFrom.thread)}">original thread · Version ${versionNumber(d, c.carriedFrom.version)} · Page ${c.carriedFrom.anchor.page}</a></p>` : ''
- return `<li id="comment-${esc(c.id)}" data-comment="${esc(c.id)}"><span class="mono">${esc(c.author)} · <span class="nowrap">${stamp(c.at)}</span></span>${original(d, c)}${provenance}${lineage}<p>${esc(c.message)}</p>${c.assignee ? `<p>Assigned to ${esc(c.assignee)}</p>` : ''}${c.taskCustodians?.length ? `<p>Task custodians: ${c.taskCustodians.map(esc).join(', ')}</p>` : ''}${c.mentions?.length ? `<p>Mentioned: ${c.mentions.map(esc).join(', ')}</p>` : ''}${state}${replies ? `<ol class="events" aria-label="Replies">${replies}</ol>` : ''}${controls}${carryForm(d, c, returnTo)}</li>`
+ return `<li id="comment-${esc(c.id)}" data-comment="${esc(c.id)}"><span class="mono">${esc(c.author)} · <span class="nowrap">${stamp(c.at)}</span></span>${original(d, c)}${provenance}${lineage}<p>${esc(c.message)}</p>${c.assignee ? `<p>Assigned to ${esc(c.assignee)}</p>` : ''}${c.taskCustodians?.length ? `<p>Task custodians: ${c.taskCustodians.map(esc).join(', ')}</p>` : ''}${c.mentions?.length ? `<p>Mentioned: ${c.mentions.map(esc).join(', ')}</p>` : ''}${state}${replies ? `<ol class="events" aria-label="Replies">${replies}</ol>` : ''}<div class="doc-actions">${mute}${controls}</div>${carryForm(d, c, returnTo)}</li>`
 }
 export function commentsPanel(d: any, returnTo: string) {
+ const { muted, following, owned } = d.commentSubscription
+ const subject = d.item.type === 'folder' ? 'folder' : 'file'
+ const mute = form(`/items/${d.id}/comment-subscription`, hidden('action', muted ? 'unmute' : 'mute'), `${muted ? 'Unmute' : 'Mute'} ${subject} comments`, `${returnTo}#comments`, inline)
+ const follow = owned ? '' : form(`/items/${d.id}/comment-subscription`, hidden('action', following ? 'unfollow' : 'follow'), `${following ? 'Unfollow' : 'Follow'} ${subject} comments`, `${returnTo}#comments`, inline)
  const open = d.comments.filter((c: any) => !c.resolved), resolved = d.comments.filter((c: any) => c.resolved)
  const list = (rows: any[]) => `<ol class="events">${rows.map(c => thread(d, c, returnTo)).join('')}</ol>`
  const body = open.length ? list(open) : `<p class="quiet">${resolved.length ? 'No open comments.' : 'No comments yet.'}</p>`
  const closed = resolved.length ? details(`Resolved threads (${resolved.length})`, list(resolved), 'btn btn-outline').replace('<details ', resolved.some((c: any) => c.id === d.focusComment) ? '<details open ' : '<details ') : ''
  const composer = d.can.comment ? form(`/items/${d.id}/comments`, (d.item.type === 'file' ? hidden('version', d.item.current) : '') + area('Comment', 'message', '') + recipientFields(), 'Post comment', returnTo, { buttonClass: 'btn btn-outline' }) : ''
- return `<section aria-label="Comments"><h2 class="section-title">Comments</h2><p><a class="link" href="/app/notices#tasks">Your assigned comments</a>${d.ownerRole && d.item.type === 'file' && d.can.contribute ? ` · <a class="link" href="${returnTo}/import-comments">Import review threads</a>` : ''}</p>${navigation(d, returnTo)}${allNavigation(d, returnTo)}${body}${closed}${composer}${annotationForm(d, returnTo)}</section>`
+ return `<section id="comments" aria-label="Comments"><h2 class="section-title">Comments</h2><p><a class="link" href="/app/notices#tasks">Your comment tasks</a> · <a class="link" href="/app/notices">Comment notification settings</a>${d.ownerRole && d.item.type === 'file' && d.can.contribute ? ` · <a class="link" href="${returnTo}/import-comments">Import review threads</a>` : ''}</p><div class="doc-actions">${mute}${follow}</div>${navigation(d, returnTo)}${allNavigation(d, returnTo)}${body}${closed}${composer}${annotationForm(d, returnTo)}</section>`
 }

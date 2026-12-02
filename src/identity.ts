@@ -1,4 +1,4 @@
-import branding from './branding.json'
+import { branding, brandTheme } from './branding'
 import type { EditionIdentity } from './base/identity'
 
 export const identity: EditionIdentity = {
@@ -8,3 +8,5 @@ export const identity: EditionIdentity = {
   signInPath: '/signin', runSite: 'https://run-chest.com', installedHome: 'lobby',
   accentColor: branding.primaryColor, theme: '/rer-theme.css', fonts: '/fonts/fonts.css', mark: '/brand/mark.svg', band: '/brand/band.svg',
 }
+
+export const installedIdentity = { ...identity, theme: brandTheme, lobbyDescription: branding.purpose }

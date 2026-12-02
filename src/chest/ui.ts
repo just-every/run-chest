@@ -1,4 +1,7 @@
-import { EditorCapacityRefusal } from './administration/editor-capacity'
+import { bundledEditorEnabled, EditorCapacityRefusal, editorSettingsForProvider } from './administration/editor-capacity'
+import { confirmBundledEditor } from './administration/editor-ui'
+import { bundledCollabora } from './office/collabora-service'
+import { extensionOf } from './office/create-model'
 import { offboardingView } from './organisation/offboarding'
 import { offboardingCard } from './organisation/offboarding-ui'
 import { domainView } from './organisation/domains'
@@ -56,7 +59,12 @@ async function ui(request:Request,original:Bindings){const url=new URL(request.u
   const fields=await request.formData();const input:any={};for(const [key,value] of fields)if(typeof value==='string')input[key]=value
   const returnTo=input.returnTo||'/app/files';back=returnTo
   // Document type forms send one row per field; a row without a name is left out.
-  if(/^\/schemas(\/[^/]+)?$/.test(input.path))input.fields=[...fields.keys()].filter(k=>/^f\.\d+\.name$/.test(k)).map(k=>k.split('.')[1]).filter(n=>String(input[`f.${n}.name`]).trim()).map(n=>({name:String(input[`f.${n}.name`]).trim(),type:input[`f.${n}.type`],required:input[`f.${n}.required`]==='true'}))
+  if(/^\/schemas(\/[^/]+)?$/.test(input.path))input.fields=[...fields.keys()]
+   .filter(k=>/^f\.\d+\.name$/.test(k)&&String(input[k]).trim())
+   .map(k=>{
+    const prefix=k.slice(0,-'name'.length)
+    return {name:String(input[k]).trim(),type:input[prefix+'type'],required:input[prefix+'required']==='true',showInList:input[prefix+'showInList']==='true'}
+   })
   // Filing forms send typed fields as one input per field of the chosen document type.
   if(typeof input.schema==='string'&&/^\/documents(\/[^/]+\/filing)?$/.test(input.path))input.fields=typedValues(await get<Schema>(env,'schema',input.schema),input)
   if(input.path==='/security/policy')input.groups=Object.keys(input).filter(k=>k.startsWith('mfaGroup:')).map(k=>k.slice(9))
@@ -88,7 +96,18 @@ async function ui(request:Request,original:Bindings){const url=new URL(request.u
   if(input.path==='/reading/settings/test')return page(testReceipt(result),me,'/app/admin')
   if(input.path==='/archive/preview')return page(mappingPage(input,result),me,'/app/archive')
   if(input.path.startsWith('/archive/')||input.action==='sessions')return page(receiptPage(input,result),me,returnTo)
-  const location=input.path==='/links/open'&&result?.item?`/app/items/${result.item}`:input.path==='/new-files'&&result?.kind==='item'?`/app/items/${result.id}${/\.(docx|xlsx)$/i.test(result.payload.name)?'?edit=1':''}`:result?.kind==='document'?`/app/documents/${result.id}`:result?.kind==='item'&&input.path==='/items'?`/app/items/${result.id}`:returnTo;return new Response(null,{status:303,headers:{...headers,location:location.startsWith('/app')?location:'/app'}})
+  if (input.path === '/new-files' && result?.kind === 'item') {
+   const extension = extensionOf(result.payload.name)
+   const collabora = extension && await bundledEditorEnabled(env)
+   const mode = collabora ? '?open=collabora' : ['docx','xlsx'].includes(extension ?? '') ? '?edit=1' : ''
+   return new Response(null, { status:303, headers:{...headers,location:`/app/items/${result.id}${mode}`} })
+  }
+  const location=input.path==='/links/open'&&result?.item?`/app/items/${result.item}`:result?.kind==='document'?`/app/documents/${result.id}`:result?.kind==='item'&&input.path==='/items'?`/app/items/${result.id}`:returnTo;return new Response(null,{status:303,headers:{...headers,location:location.startsWith('/app')?location:'/app'}})
+ }
+ if (url.pathname === '/app/setup/editor') {
+  owner(s)
+  if (!bundledCollabora(env) || await editorSettingsForProvider(env)) return new Response(null, {status:303,headers:{...headers,location:'/app/files'}})
+  return page(confirmBundledEditor(), me, url.pathname)
  }
  if(url.pathname==='/app/erasure'){return page(erasurePage(await erasureView(env,s)),me,url.pathname)}
  const administrative=await administrationPage(env,s,url);if(administrative)return page(administrative,me,url.pathname)

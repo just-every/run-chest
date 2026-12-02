@@ -14,7 +14,7 @@ import { itemPaths } from './item-paths'
 // Current access, computed on every request from the space, each folder on the path and the person's live groups.
 // Inherited roles accumulate down the tree; a restricted folder or file stops inheritance except for space managers.
 // Expired grants, removed links and trashed ancestors take effect on the next request through every door.
-export type Who = { agent?: AgentIdentity; email: string; principals: string[]; groups: Row<Group>[]; opened: string[]; linkSessions?:Row[]; guest?: {root:string;role:Role;download:boolean;fences:Row[]} }
+export type Who = { agent?: AgentIdentity; email: string; principals: string[]; groups: Row<Group>[]; opened: string[]; linkSessions?:Row[]; guest?: {link:string;root:string;role:Role;download:boolean;fences:Row[]} }
 export type State = { role: Role | null; manager: boolean; noDownload: boolean; trash: Row<Item> | null; memberOnlyRefused?: boolean; externalDownloadOff?: boolean }
 export type Ctx = { space: Row<Space>; chain: Row<Item>[]; state: State; links: Row<Link>[]; fences: Row[]; directState?:State; memberLinks?:Row<Link>[] }
 // Organization links a person has opened come from the durable audit, never from a grant.

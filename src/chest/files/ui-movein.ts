@@ -17,6 +17,20 @@ export function moveInPage(destinations: { id: string; label: string }[], owner:
  <p class="quiet">Leave this page open while it runs. If it stops (a closed tab, a lost connection), choose the same files and start again: what already arrived is skipped and a half-sent file carries on.</p></section>
  <section class="card" data-movein-needs-script><h2>Bring them into Chest</h2><p>Move in runs in the browser, and this browser is not running Chest's page scripts. Open a folder in <a class="link" href="/app/files">Files</a> and upload from there instead.</p></section>`
  const library = owner ? `<p class="quiet">The Library (records with sign-off) has its own importer for a Chest archive file: <a class="link" href="/app/archive">Library archive move-in</a>.</p>` : ''
- return `<div class="page-head"><h1>Move in</h1><p class="lede">Bring your files into Chest with their folders: a folder from this computer, or the .zip downloads that Google Drive, Dropbox and Box give you. What arrives is the files and their folder tree. Sharing settings, shared links, comments and earlier versions from those services are not carried over yet; files take the access of the place you put them.</p></div>
- ${steps}${importer}${library}<script src="/chest-zip.js" defer></script><script src="/chest-movein.js" defer></script>`
+ const dropbox = owner ? `<section class="card" data-dropbox hidden>
+ <h2>Dropbox history and sharing</h2>
+ <p>Import a <a class="link" href="https://run-chest.com/docs/move-in#dropbox-history-and-sharing">Dropbox history bundle</a> into My files. Review which Chest accounts receive each file's access before you import.</p>
+ <label class="field"><span class="field-label">Dropbox history bundle (.zip)</span><input type="file" accept=".zip,application/zip" data-dropbox-zip></label>
+ <p><button type="button" class="btn btn-outline" data-dropbox-preview>Review Dropbox bundle</button></p>
+ <p data-dropbox-state role="status"></p>
+ <div data-dropbox-review hidden>
+ <h3>Recipient mappings</h3><div data-dropbox-mappings></div>
+ <h3>Files and access to review</h3><p data-dropbox-inventory></p><ul class="plain-list" data-dropbox-plan></ul>
+ <p class="quiet">Unmapped access stays closed. Replacement links allow named recipients to verify by email as external guests. Copy the replacement URLs when they appear.</p>
+ <p><button type="button" class="btn" data-dropbox-apply disabled>Import files and apply reviewed access</button></p>
+ </div>
+ <ul class="plain-list" data-dropbox-results></ul>
+ </section>` : ''
+ return `<div class="page-head"><h1>Move in</h1><p class="lede">Bring your files into Chest with their folders from this computer or from .zip downloads. Ordinary downloads bring the current files, which take the access of the place you put them.</p></div>
+ ${steps}${importer}${dropbox}${library}<script src="/chest-zip.js" defer></script><script src="/chest-movein.js" defer></script>`
 }

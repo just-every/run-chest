@@ -3,8 +3,16 @@
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {harness} from './harness.mjs';
+import {mobileUploadsFlow} from './mobile-uploads-flow.mjs';
+import {mobileOfflineFlow} from './mobile-offline-flow.mjs';
 import {syncTreeFlow} from './sync-tree-flow.mjs';
+import {folderBackupFlow} from './folder-backup.mjs';
+import {windowsExplorerFlow} from './windows-explorer.mjs';
 await syncTreeFlow();
+await folderBackupFlow();
+await windowsExplorerFlow();
+await mobileUploadsFlow();
+await mobileOfflineFlow();
 const h=await harness(),b64=v=>Buffer.from(v).toString('base64'),sha=v=>createHash('sha256').update(v).digest('hex'),day=86_400_000;
 const check=async(id,fn)=>{await fn();console.log(`${id} passed`)};
 const people={};let space,personalOf={};
@@ -429,6 +437,20 @@ try{
   await h.api(`/items/${conflict.kept}/rename`,people.ana,{name:'After catch-up boundary.txt'});
   const completed=await(await sync(`/sync/changes?cursor=${feed.cursor}&until=${feed.until}`)).json();assert.deepEqual(completed.changes,[]);assert.equal(completed.cursor,feed.until,'a fixed catch-up finishes while later changes arrive');
   const later=await(await sync(`/sync/changes?cursor=${completed.cursor}`)).json();assert.equal(later.changes.find(c=>c.id===conflict.kept).item.name,'After catch-up boundary.txt');
+  const restricted=await upload(people.mo,{parent:space.contracts,name:'Confidential '.repeat(18).trim()+'.txt',base64:b64('initial restricted original')});
+  await h.api(`/items/${restricted.id}/settings`,people.mo,{restricted:true,noDownload:true});
+  await h.api(`/items/${restricted.id}/shares`,people.mo,{principal:'ana@example.test',role:'editor'});
+  await h.api(`/items/${restricted.id}/versions`,people.mo,{base64:b64('remote restricted original')});
+  const restrictedConflict=await sync(`/sync/items/${restricted.id}/content`,{
+   method:'PUT',headers:{'if-match':restricted.payload.current},body:'restricted offline original',
+  });
+  assert.equal(restrictedConflict.status,200,'long source names still produce a valid conflict copy');
+  const restrictedCopy=(await restrictedConflict.json()).kept;
+  const copyVersion=(await h.api(`/items/${restrictedCopy}`,people.ana)).item.current;
+  assert.equal(sha(await bytesOf('ana',restrictedCopy,copyVersion)),sha('restricted offline original'));
+  await h.api(`/items/${restrictedCopy}`,people.ben,undefined,403);
+  await bytesOf('ben',restrictedCopy,copyVersion,403);
+  assert.ok(!(await h.api(`/items/${space.contracts}`,people.ben)).children.some(child=>child.id===restrictedCopy));
   assert.equal((await h.api('/trash',people.ana)).find(t=>t.id===created.item).trashedBy,'ana@example.test');
   const benDevice=await h.api('/devices',people.ben,{name:'Ben phone',platform:'ios'});assert.equal((await h.fetch(`/api/chest/sync/items?parent=${space.contracts}&name=no.txt`,{method:'POST',headers:{authorization:`Bearer ${benDevice.token}`},body:'x'})).status,403);
   assert.ok((await h.api('/devices',people.owner)).some(d=>d.id===device.device.id&&d.lastSeen));await h.api(`/devices/${device.device.id}/revoke`,people.ben,{},404);

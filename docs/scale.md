@@ -42,9 +42,10 @@ Use the **Scale journey** workflow on the candidate branch. Its manual `dimensio
 profile selects 100 folders and 600 direct grants in the populated measurement space,
 300 total device credentials and 10,000 immediate renames. Invitations use
 distinct synthetic client addresses at the test runtime network edge; all
-authentication rate limits remain enabled. This is a bounded protocol profile. Changes to its workflow, generator or journey start it on a pull request at the exact candidate head; manual dispatch is also available after workflow registration on the default branch.
-It runs separately from push Verify, records the exact checked-out commit and
-uploads measurements and browser captures. It exercises the actual built Worker
+authentication rate limits remain enabled. This is a bounded protocol profile.
+Verify runs the diagnostic profile when a branch push changes the scale workflow,
+generator or journey. Both profiles record the exact checked-out commit and upload
+measurements and browser captures. The journey exercises the actual built Worker
 in an isolated local runtime, without a network latency claim. The real 10 TB,
 2,000,000-item installation, 150 people, 300 synced devices, 500,000-item space,
 600 direct members, 100 levels, 20,000-child scrolling without reload, US-region

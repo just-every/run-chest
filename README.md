@@ -4,27 +4,44 @@
 curl -fsSL https://runeditrun.com/install.sh | sh -s -- dev just-every/run-chest
 ```
 
-Have Node 22 or later? `npx -y @runeditrun/rer dev just-every/run-chest` does the same. git is required; rer brings Node and pnpm. The installer changes no shell settings, so if it prints an `export PATH=…` line, run that line to use `rer` again later. To set Chest up without starting it, use `setup` in place of `dev`.
+Have Node 22 or later? `npx -y @runeditrun/rer dev just-every/run-chest` starts the same app. Git is required. RER acquires Chest's pinned Node and pnpm versions for project work. If either download fails, follow the [pinned-tool fallback](RUN-LOCALLY.md#when-tool-downloads-fail).
 
-To start it again later, run `cd run-chest && rer dev`. To be the owner under your own address, run these from the checkout instead:
+To start it again later, run `cd run-chest && rer dev`. To use your own owner address from an existing Git checkout, run these in its root.
 
 ```sh
+curl -fsSL https://runeditrun.com/install.sh | sh
+export PATH="$HOME/.local/bin:$PATH"
 rer install
-rer setup --owner-email you@example.com
+rer setup --owner-email you@example.com --non-interactive
 rer dev
 ```
+
+Setup briefly starts the app to prepare the owner. If setup applies migrations
+but fails during local startup, see [resume a first launch](RUN-LOCALLY.md#resume-a-first-launch).
 
 Chest is a private, owner-operated file system for a business's files: a free,
 open source alternative to Google Drive, Dropbox and Box that you run yourself.
 Phase one needs no provider account. Local D1 and R2 persist under
 `.wrangler/state`; local runs send no email.
 
+## Adapt Chest for your business
+
+Use the [adoption guide](docs/adapt-chest.md) to brand your installation,
+define a record type with custom fields, and change sharing policy. The
+[Kettle & Crumb example](examples/kettle-and-crumb/README.md) walks through
+all three on a fresh checkout.
+[Saltmarsh Outdoor Co.](examples/saltmarsh-outdoor/README.md) applies those
+settings to warranty claims for a Maine outdoor-gear retailer.
+
+## Explore Chest
+
 The project site is live at https://run-chest.com, and https://run-chest.com/run
 shows how to run Chest. A local `rer dev` serves the same page at `/run` on the
 `RER_SITE` address it prints.
 
-Open the `RER_OPEN` link on this computer and finish first-run setup. Treat that
-link as a credential. Create staff from **People & settings**; with outbound
+Open the `RER_OPEN` link on this computer and complete the first-run form if
+shown. Keep that credential-bearing link out of logs and transcripts. Use
+`RER_READY` for the app address without sign-in. Create staff from **People & settings**. With outbound
 email configured they follow the emailed invitation and return through **Sign in**.
 Deactivation revokes their sessions; session inspection also supports individual
 revocation. Locally no email is sent: `rer dev --as their@email` opens Chest as
@@ -47,8 +64,8 @@ file requests that let anyone upload into a folder. **Links** lists what is
 shared too widely, with **Make private**.
 
 **Search and reading.** Search covers file names and the words inside PDFs and
-Word, Excel, PowerPoint and OpenDocument files, read in the Worker, and scans
-and photos, read by an AI model with the owner's own key. Every result follows
+Word, Excel, PowerPoint and OpenDocument files. A local install also reads
+English and Spanish scans and photos with bundled OCR. Every result follows
 current access.
 
 **The Library.** For records that need sign-off: create a collection and a
@@ -61,18 +78,34 @@ owner moves Library records to trash or restores them; trash retains all
 originals and history. Library originals are limited to 8 MB.
 
 PDF and raster previews use browser viewers. UTF-8 text is served as sandboxed
-plain text. Other formats, including Office files, download; there is no
-in-browser editor and no desktop or phone sync app yet (**Sync devices** says
-so and points to browser and phone uploads). HTML and SVG never render as
-active content.
+plain text. In [Files](docs/files.md), staff with download access can play and
+seek through H.264 MP4 and MP3 files in compatible browsers. See
+[Office files](docs/office.md) for document, spreadsheet and presentation
+previews. The command-line companion backs up a computer folder to **My files**
+and restores it to a path you choose. **Sync devices** shows its last successful
+backup. See [computer folder backup](docs/sync-repair.md#back-up-a-computer-folder).
+For browser co-editing, install the bundled Collabora editor during
+[local setup](RUN-LOCALLY.md#add-browser-co-editing) and confirm it in Chest.
+HTML and SVG are served as sandboxed plain text.
+
+**Windows Explorer.** The Windows 11 companion opens files on demand from one
+Chest folder. Enroll it in **Sync devices** and [build and run the read-only
+companion](docs/windows-explorer.md).
+
+**Android photo uploads.** Enroll the Android app from **Sync devices**, choose
+photos and a writable destination, and track each original in its upload queue.
+The queue can wait for Wi-Fi and resumes when the app is reopened.
+[Build and connect Chest for Android](docs/android-photos.md).
 
 ## Move-in and recovery
 
 **Move in** brings a folder from your computer, or the `.zip` downloads from
 Google Takeout (Drive), Dropbox and Box, into any space or folder with their
-folder tree, through the same checked, resumable upload as any file; running it
-again skips what arrived. Sharing, shared links, comments and earlier versions
-from those services are not carried over yet. Steps for each service:
+folder tree, through the same checked, resumable upload as any file. Running it
+again skips what arrived. For Dropbox history and sharing, the owner can review
+a local bundle of original revisions, map its recipients to active Chest
+accounts, and import into **My files** with named grants and replacement links
+under Chest's sharing policy. See the download steps and bundle format in
 [docs/move-in.md](docs/move-in.md).
 
 For the Library, [ARCHIVE.md](ARCHIVE.md) describes the supported owner-created archive. Preview
@@ -99,9 +132,10 @@ rer check --profile first-party
 
 Import requires an empty destination. Full local archives include originals,
 all versions, metadata, portable people/groups/roles/grants, responsibilities,
-review decisions, evidence, trash, audit and import custody. Authentication
-sessions, links, development credentials and provider secrets are
-excluded. Run setup after restore to create new local credentials, then invite
+review decisions, evidence, trash, audit and import custody. Sharing links and
+file requests are retained as inactive history. Authentication sessions,
+sharing link and file request credentials, development credentials and provider
+secrets are excluded. Run setup after restore to create new local credentials, then invite
 staff again using the same portable email identities. Old credentials cannot
 open the restored installation. Keep archives under `exports/`, outside served
 assets; export refuses public directories and builds refuse archived public data.

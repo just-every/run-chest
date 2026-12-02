@@ -1,7 +1,8 @@
 import { pdfNavigation } from './comments'
 import { compareVersions, comparisonPage } from './compare'
 import { commentImportForm, commentImportPreview } from './ui-comment-import'
-import { assignedComments } from './comments'
+import { commentTasks } from './comments'
+import { commentPreferences } from './comment-preferences'
 import { owner } from '../access'
 import { canAdmin } from '../administration/roles'
 import { guestPolicyCard } from './guest-policy'
@@ -24,6 +25,7 @@ import { home, itemView, search, spaceView } from './views'
 import { trashView } from './trash'
 import { notices, requestView, sharedWithMe } from './shares'
 import { devices } from './devices'
+import { backupFolders } from './sync'
 import { openLink } from './links'
 import { filesExecute } from './api'
 import { itemCrumbs, itemPage, requestAccessPage, rewindDonePage, rewindPage, rewindUndonePage } from './ui-item'
@@ -38,6 +40,9 @@ import type { Space } from './model'
 import { quotas, quotaView, quotaPolicyView } from '../quota/api'
 import { quotaPage, quotasPage } from '../quota/ui'
 import { readOffice } from '../office/service'
+import { extensionOf } from '../office/create-model'
+import { bundledCollabora, collaboraAvailable } from '../office/collabora-service'
+import { bundledEditorEnabled, editorSettings } from '../administration/editor-capacity'
 import { moveInPage } from './ui-movein'
 import { zoned } from './zone'
 import { linkPolicies } from './link-policy'
@@ -47,7 +52,7 @@ import { personal } from './spaces'
 import { spacePolicyView } from './space-policy'
 import { spaceSettingsView } from './space-settings'
 import { spacePolicyPage } from './ui-space-policy'
-import { readerState } from '../read/settings'
+import { localOcr, readerState } from '../read/settings'
 import { isAdmin } from './access'
 import { listTemplates } from '../office/create-templates'
 import { creationSettings } from '../office/create-settings'
@@ -84,7 +89,9 @@ export function filesInput(input: any) {
 // Pages that must show a one-time secret instead of redirecting.
 export function filesReceipt(input: any, result: any) {
  if (/^\/items\/[^/]+\/comment-import\/preview$/.test(input.path)) return commentImportPreview(input, result)
- if (input.path === '/devices') return secretPage('Companion key created',result.token,'This key is shown once. Store it privately and supply it to the companion through CHEST_DEVICE_TOKEN. It authorizes this device with your current file permissions. Revoke it from Sync devices.','/app/devices')
+ if (input.path === '/devices') return input.platform === 'android'
+  ? secretPage('Android device key created', result.token, 'This key is shown once. Enter it and this Chest’s address in the Android app. Revoke the key from Sync devices.', '/app/devices')
+  : secretPage('Companion key created',result.token,'This key is shown once. Store it privately and supply it to the companion through CHEST_DEVICE_TOKEN. It authorizes this device with your current file permissions. Revoke it from Sync devices.','/app/devices')
  if (input.path === '/transfers') return secretPage('Delivery package created',result.url,`Copy this link now. Email: ${result.email}. Email acknowledgment is not a recipient receipt.`, '/app/transfers/'+result.id)
  if (input.path === '/space-requests') return `<div class="page-head"><h1>Space request sent</h1></div><p>Your request is recorded and appears in Notices for ${esc(result.notifiedAdmins)} service-settings admin(s).</p><p><a class="link" href="/app/files">Back to Files</a></p>`
  if (/^\/items\/[^/]+\/links$/.test(input.path)) return secretPage('Link created', result.url, 'Copy this link now. Chest keeps only a fingerprint of it and cannot show it again.', input.returnTo || '/app/files')
@@ -107,7 +114,8 @@ async function destinations(env: Bindings, w: Awaited<ReturnType<typeof who>>) {
 async function browser(env: Bindings, s: Session, w: Awaited<ReturnType<typeof who>>, space: string, parent: string | null, ids: string[], url: URL) {
  const { rows, conflicts } = await folderRows(env, s, w, space, parent, ids), pick = url.searchParams.get('file'), show = ['files', 'folders'].includes(url.searchParams.get('show') ?? '') ? url.searchParams.get('show')! : ''
  const selected = pick && rows.some(r => r.id === pick && r.type === 'file') ? await itemView(env, s, w, pick) : null
- return { rows, conflicts, agent: await agentData(env, s, w, ids), selected: selected ? { ...selected, members: await members(env, w, pick!) } : null, show }
+ const defaultCollabora = await bundledEditorEnabled(env)
+ return { rows, conflicts, defaultCollabora, agent: await agentData(env, s, w, ids), selected: selected ? { ...selected, members: await members(env, w, pick!) } : null, show }
 }
 // Who reaches an item through its space: the space's members, unless the item or a folder above it is restricted.
 async function members(env: Bindings, w: Awaited<ReturnType<typeof who>>, key: string) {
@@ -132,30 +140,48 @@ export async function filesPage(env: Bindings, request: Request, s: Session, url
  if (path === '/app/ownership') return { body: ownershipInboxPage(await ownershipInbox(env, s, w)) }
  if (parts[1] === 'ownership' && parts[2]) return { body: ownershipPage(await ownershipView(env, s, w, parts[2])) }
  if (path === '/app/files/space-policy') { const scope = url.searchParams.get('scope') ?? 'organisation'; return { body: spacePolicyPage(await spacePolicyView(env, s), scope, scope.startsWith('space:') ? await spaceSettingsView(env, s, scope.slice(6)) : undefined) } }
- if (path === '/app/files') return { body: homePage(await home(env, s, w)) }
- if (path === '/app/files/search') { const reader = await readerState(env); return { body: searchPage(url.searchParams.get('q') || '', await search(env, w, url), 'config' in reader ? null : 'unavailable' in reader ? reader.unavailable : reader.missing, people) } }
+ if (path === '/app/files') return { body: homePage(await home(env, s, w), await bundledEditorEnabled(env)) }
+ if (path === '/app/files/search') { const reader = localOcr(env) ? null : await readerState(env); return { body: searchPage(url.searchParams.get('q') || '', await search(env, w, url), !reader || 'config' in reader ? null : 'unavailable' in reader ? reader.unavailable : reader.missing, people, await bundledEditorEnabled(env)) } }
  if (path === '/app/files/trash') return { body: trashPage(await trashView(env, s, w)) }
- if (parts[1] === 'spaces' && parts[2]) { const d = await spaceView(env, w, parts[2]), creation = d.can.contribute ? await listTemplates(env, s, w, { space: d.id }) : null, folder = await browser(env, s, w, d.id, null, d.children.map((c: any) => c.id), url); return { body: spacePage({ ...d, folder, creation, serviceAdmin: isAdmin(s), quotaOwner: s.operator.role === 'owner', manage: url.searchParams.has('manage') }, people, groups), bar: bar([{ label: d.name }], creation, { space: d.id }, `/app/spaces/${d.id}`, d.can.contribute) } }
+ if (parts[1] === 'spaces' && parts[2]) {
+  const d = await spaceView(env, w, parts[2]), folder = await browser(env, s, w, d.id, null, d.children.map(c => c.id), url)
+  const creation = d.can.contribute ? { ...await listTemplates(env, s, w, { space: d.id }), defaultCollabora: folder.defaultCollabora } : null
+  return { body: spacePage({ ...d, folder, creation, serviceAdmin: isAdmin(s), quotaOwner: s.operator.role === 'owner', manage: url.searchParams.has('manage') }, people, groups), bar: bar([{ label: d.name }], creation, { space: d.id }, `/app/spaces/${d.id}`, d.can.contribute) }
+ }
  if (parts[1] === 'items' && parts[2]) {
   try {
    if (parts[3] === 'import-comments') { owner(s); return { body: commentImportForm(await itemView(env, s, w, parts[2])) } }
    if (parts[3] === 'compare') return { body: comparisonPage(await compareVersions(env, w, parts[2], url.searchParams.get('left'), url.searchParams.get('right'))) }
-   const d = await itemView(env, s, w, parts[2]), returnTo = `/app/items/${d.id}`, officeEdit = url.searchParams.get('edit') === '1' && d.can.download ? await readOffice(env, w, parts[2], undefined, true, url.searchParams.get('mode')==='suggest') : null
+   const d = await itemView(env, s, w, parts[2]), returnTo = `/app/items/${d.id}`
+   const filename = d.versions.find(v=>v.id===d.item.current)?.filename
+   const bundled = bundledCollabora(env)
+   const settings = d.can.download && filename && extensionOf(filename) ? (await editorSettings(env))?.payload : null
+   const configured = settings?.enabled && (!env.COLLABORA_URL || !!settings.bundled === bundled)
+   const defaultEditor = configured && d.canOpenCollabora ? await collaboraAvailable(env) ? 'collabora' : 'unavailable' : null
+   const navigation = request.headers.get('sec-fetch-site')
+   const openEditor = bundled && defaultEditor === 'collabora' && url.searchParams.get('open') === 'collabora' &&
+    navigation !== 'cross-site' && navigation !== 'same-site'
+   const bundledDefault = !!settings?.bundled && !!configured
+   const officeEdit = url.searchParams.get('edit') === '1' && d.can.download && !bundledDefault ? await readOffice(env, w, parts[2], undefined, true, url.searchParams.get('mode')==='suggest') : null
    const selectedThread = url.searchParams.get('thread')
    if (selectedThread && d.comments.some(c => c.id === selectedThread && c.resolved && c.anchor?.kind === 'pdf')) {
     return { redirect: `${returnTo}?comment=${encodeURIComponent(selectedThread)}#comment-${encodeURIComponent(selectedThread)}` }
    }
-   const creation = d.item.type === 'folder' && d.can.contribute ? await listTemplates(env, s, w, { parent: parts[2] }) : null, folder = d.item.type === 'folder' ? await browser(env, s, w, d.space.id, d.id, d.children.map((c: any) => c.id), url) : null
-   return { body: itemPage({ ...d, focusComment: url.searchParams.get('comment'), annotationNavigation: pdfNavigation(d.unresolvedPdf, url.searchParams.get('thread')), folder, members: await members(env, w, d.id), creation, officeEdit, me: s.operator.email, ownerRole: s.operator.role === 'owner', templateAdmin: await canAdmin(env, s, 'service-settings'), manage: url.searchParams.has('manage') }, { people, groups, destinations: await destinations(env, w) }), bar: d.item.type === 'folder' ? bar(itemCrumbs(d), creation, { parent: d.id }, returnTo, d.can.contribute, d.can.share ? '?manage#share' : undefined) : { crumbs: itemCrumbs(d), new: d.can.contribute ? undefined : null, upload: d.can.contribute ? '#upload' : null, share: d.can.share ? '#share' : undefined } }
+   const folder = d.item.type === 'folder' ? await browser(env, s, w, d.space.id, d.id, d.children.map(c => c.id), url) : null
+   const creation = folder && d.can.contribute ? { ...await listTemplates(env, s, w, { parent: d.id }), defaultCollabora: folder.defaultCollabora } : null
+   return { body: itemPage({ ...d, focusComment: url.searchParams.get('comment'), annotationNavigation: pdfNavigation(d.unresolvedPdf, url.searchParams.get('thread')), folder, members: await members(env, w, d.id), creation, officeEdit, defaultEditor, bundledDefault, openEditor, autoStart:bundled, me: s.operator.email, ownerRole: s.operator.role === 'owner', templateAdmin: await canAdmin(env, s, 'service-settings'), manage: url.searchParams.has('manage') }, { people, groups, destinations: await destinations(env, w) }), bar: d.item.type === 'folder' ? bar(itemCrumbs(d), creation, { parent: d.id }, returnTo, d.can.contribute, d.can.share ? '?manage#share' : undefined) : { crumbs: itemCrumbs(d), new: d.can.contribute ? undefined : null, upload: d.can.contribute ? '#upload' : null, share: d.can.share ? '#share' : undefined } }
   }
   catch (e) { if (e instanceof ChestError && e.code === 'access_required') return { body: requestAccessPage(parts[2]) }; throw e }
  }
- if (path === '/app/shared') return { body: sharedPage(await sharedWithMe(env, w, url.searchParams), url.searchParams) }
+ if (path === '/app/shared') return { body: sharedPage(await sharedWithMe(env, w, url.searchParams), url.searchParams, await bundledEditorEnabled(env)) }
  if (path === '/app/requests') return { body: requestsPage(await filesExecute(env, request, s, 'GET', ['requests'], {}, url)) }
  if (parts[1] === 'requests' && parts[2]) return { body: requestPage(await requestView(env, s, w, parts[2])) }
- if (path === '/app/notices') return { body: noticesPage(await notices(env, w), await assignedComments(env, w)) }
+ if (path === '/app/notices') return { body: noticesPage(await notices(env, w), await commentTasks(env, w), await commentPreferences(env, w.email)) }
  if (path === '/app/links') return { body: linksPage({ ...await linksView(env, s, w), repairs: await repairView(env,s), policy: ['owner','admin'].includes(s.operator.role) ? await linkPolicies(env,s) : null, policyScope: url.searchParams.get('policyScope') ?? 'organisation' })+await guestPolicyCard(env,s) }
- if (path === '/app/devices') return { body: devicesPage(await devices(env, s),await repairs(env,s)) }
+ if (path === '/app/devices') {
+  const [rows, reports, backups] = await Promise.all([devices(env, s), repairs(env, s), backupFolders(env, s)])
+  return { body: devicesPage(rows, reports, backups) }
+ }
  if (path === '/app/move-in') { await personal(env, s); return { body: moveInPage(await destinations(env, w), s.operator.role === 'owner') } }
  throw new ChestError('not_found', 404)
 }

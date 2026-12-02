@@ -60,7 +60,10 @@ A document type says what a record is and which fields it must carry. Enter a
 **Type name**, then fill one row per field: its name, its **Kind** (Text,
 Number, Date or Yes or no) and whether it is **Required**, for example
 *policy number* (Text, required), *insurer* (Text, required) and *cover*
-(Number). Press **Create document type**.
+(Number). Use **Show in Library list** to display the saved value on accessible
+record rows. Press **Create document type**. Search within **Library** to look
+up any saved field value. The owner's full `rer export` archive includes
+document types and their saved values.
 
 You can change a type later: open it, edit the rows (blank rows add fields;
 clearing a name removes that field) and press **Save document type**. Values already

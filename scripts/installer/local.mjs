@@ -1,22 +1,35 @@
-import { writeFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { operatorInstaller, developmentTarget, previewTarget } from '@runeditrun/rer/operator-installer';
 import { selectLocalState } from '@runeditrun/rer/local/state';
 import { commandAdapter as createCommandAdapter } from '@runeditrun/rer/adapter';
 import { deploy } from './deploy.mjs';
+import { prepareLocalCollabora } from './collabora.mjs';
 import { chestPortability } from '../portability/index.mjs';
 import * as model from './ui/seed.mjs';
 
 export { selectLocalState };
+export async function brandingDefaults(root) {
+ const branding = JSON.parse(await readFile(join(root, 'src/branding.json'), 'utf8'));
+ return { APP_NAME: branding.name, PRIMARY_COLOR: branding.primaryColor, APP_PURPOSE: branding.purpose ?? '' };
+}
 const lifecycle = operatorInstaller({
  database: 'foundation', features: model.features,
  async prepare({ root, input, store }) {
   // export and import run prepare without answers; the saved branding stays.
-  if (input.APP_NAME === undefined && input.PRIMARY_COLOR === undefined) return;
+  if (input.APP_NAME === undefined && input.PRIMARY_COLOR === undefined && input.APP_PURPOSE === undefined) return;
+  const defaults = await brandingDefaults(root);
+  const purpose = (input.APP_PURPOSE ?? defaults.APP_PURPOSE).trim();
+  const branding = { name: input.APP_NAME ?? defaults.APP_NAME, primaryColor: input.PRIMARY_COLOR ?? defaults.PRIMARY_COLOR, ...(purpose ? { purpose } : {}) };
   await store.step('Saving application branding');
-  await writeFile(join(root, 'src/branding.json'), JSON.stringify({ name: input.APP_NAME, primaryColor: input.PRIMARY_COLOR }, null, 2) + '\n');
+  await writeFile(join(root, 'src/branding.json'), JSON.stringify(branding, null, 2) + '\n');
  },
 });
+const saveSettings = lifecycle.hooks.secrets.afterWrite;
+lifecycle.hooks.secrets.afterWrite = async context => {
+ await saveSettings(context);
+ await prepareLocalCollabora(context);
+};
 export const adapter = lifecycle;
 export const { install } = lifecycle;
 export const commandAdapter = createCommandAdapter(lifecycle, {
@@ -31,6 +44,6 @@ export const commandAdapter = createCommandAdapter(lifecycle, {
  devIdentity: { entry: 'src/server.dev.ts', output: ['dist'] },
  // Copied from the locked pdf.js package by scripts/build-review-viewer.mjs on every app build.
  generatedOutputs: ['public/chest-pdfjs.mjs', 'public/chest-pdfjs.LICENSE.txt'],
- localOnlyKeys: ['RER_DEV_ORIGIN', 'RER_DEV_IDENTITY'],
- product: model.product.name, input: { names: { email: 'OWNER_EMAIL', name: 'displayName' }, async defaults(root) { const { readFile } = await import('node:fs/promises'); const branding = JSON.parse(await readFile(join(root, 'src/branding.json'), 'utf8')); return { APP_NAME: branding.name, PRIMARY_COLOR: branding.primaryColor }; } },
+ localOnlyKeys: ['RER_DEV_ORIGIN', 'RER_DEV_IDENTITY', 'CHEST_LOCAL_COLLABORA_URL', 'CHEST_LOCAL_COLLABORA_ORIGIN'],
+ product: model.product.name, input: { names: { email: 'OWNER_EMAIL', name: 'displayName' }, defaults: brandingDefaults },
 });

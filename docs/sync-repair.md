@@ -28,7 +28,22 @@ response bytes with the server's SHA-256 and size. A file is reported
 tracked file use its stored base version in `If-Match`. If that base is stale,
 Chest keeps the current remote version and creates a named conflict copy from
 the local bytes. The companion preserves the local file and reports the conflict
-copy's stable ID for a person to inspect.
+copy for a person to inspect.
+
+In **Sync repair**, open the server file and the preserved conflict copy, then
+choose **Keep the server version current** or **Make the preserved offline copy current**.
+Save the choice and run the companion again. The choice applies to the versions
+shown and uses the device's current access. If either the server version or
+the working file changes while the choice is pending, review the change and
+choose again. If access is removed, the local edit stays on disk. Choices
+on a paused queue wait for resume. The offline choice adds a version to the
+server file. When a choice replaces the working file, the companion keeps its
+prior bytes under `.chest-sync/retained/`. Both originals stay available through
+the server file's version history and the named conflict copy, which starts
+with the source file's restrictions. Files with an approved version
+still require ordinary review before a replacement can become current.
+For conflicts created before this picker was available, recover the originals
+from the named copy and the server file's version history.
 
 Pause transfers with:
 
@@ -59,18 +74,20 @@ bytes are not mistaken for a completed local file. Low free space produces
 verified remote version are retained privately under `.chest-sync/retained/`.
 No automated cache deletion is performed.
 
-Conflicts, revoked access, unsafe paths and uncertain upload outcomes wait for a
-person. The companion never deletes a remote or local file, widens permissions,
-or retries an uncertain content PUT: a lost response may already have committed
-or made a conflict copy. Check the remote version history and conflict item,
-preserve the wanted local bytes and reconcile them deliberately before starting
-with a new local root. Revocation leaves existing local bytes in place; control
-those bytes through the device's ordinary security and retention practices.
+Revoked access, unsafe paths and uncertain upload outcomes wait for a person.
+For an interrupted content upload with no receipt, check the remote version
+history and conflict items, preserve the wanted local bytes and reconcile them
+before starting with a new local root. For a saved conflict choice, rerun the
+companion after an interruption. Chest returns the recorded version of a
+committed choice, even if another edit has since become current. The companion
+verifies that version and reconciles later edits through the normal queue.
+In the sync mode the companion leaves local and remote files intact and never
+widens permissions. Revocation leaves existing local bytes in place.
 
-This bounded companion handles up to 500 tracked files per folder/root. It does
-not upload newly created local files, propagate local deletion or rename, move
-files after remote path changes, resolve conflicts, clean cache, or provide a
-backup. Symlinks, hard-linked local files, path traversal, reserved metadata
+This sync mode handles up to 500 tracked files per folder/root. It leaves local
+deletions, renames, remote path changes and cache maintenance to you. Use the
+upload-only backup mode below to send new files and local deletions to Chest.
+Symlinks, hard-linked local files, path traversal, reserved metadata
 names and ambiguous local paths are refused. Existing local permissions are
 preserved; new files are private. A concurrently open editor's prior inode is
 retained when a verified remote version replaces an unchanged cached file.
@@ -82,3 +99,40 @@ transport failure. The importable entry point is
 `runCompanion({ origin, folder, root, token, pause, resume, allowHttp, fetch })`
 from `scripts/sync-companion/run.mjs` or `cli.mjs`; omitted `fetch` uses Node's
 normal fetch. Integration callers can supply the real Worker's HTTP transport.
+
+## Back up a computer folder
+
+Open **Files → Sync devices → Command-line companion** and create a companion
+key named for this computer. Supply the key through `CHEST_DEVICE_TOKEN` as
+described above. Choose an existing folder, for example Documents.
+
+```sh
+node scripts/sync-companion/cli.mjs --origin https://chest.example --backup --root "$HOME/Documents"
+```
+
+The backup appears in **My files** inside the device-named folder. Its name
+defaults to the local folder's name. Use `--name NAME` on every run if you choose
+a different name. Each command runs once. Repeat it to upload new files and
+create versions for edits. Local deletions of previously backed-up items go
+to Chest's **Trash**, where they can be restored. Keep the private `.chest-sync`
+state in the source folder so each run tracks the same items. The companion
+reserves directories named `.chest-sync` and leaves them on the computer.
+
+**Sync devices** shows each backup's last successful run, a link to its folder,
+and an ID for restoring it. On a replacement computer, sign in to the same
+Chest account, create a new companion key, and use the backup's restore ID.
+
+```sh
+node scripts/sync-companion/cli.mjs --origin https://chest.example --restore BACKUP_ID --root "$HOME/Recovered Documents"
+```
+
+Restore downloads the current originals and verifies their SHA-256 hashes.
+If a run was interrupted, the folder can include changes made since the last
+successful run. Each original is kept in version history or Trash.
+Choose an empty destination or retry in the same folder. A retry reuses
+matching files. Extra paths and files with different bytes stop the restore.
+Backup uses Chest's direct upload limits of 8 MB per original and 500 KB for
+text classified by the uploader. Chest's usual content and storage policies
+apply. If files are added or changed in My files, reconcile the backup with the
+local folder before running it again. To keep a file recovered from Trash in the
+backup, put its original bytes back at the corresponding local path.

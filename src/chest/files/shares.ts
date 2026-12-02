@@ -2,9 +2,10 @@ import type { Bindings } from '../../auth.server'
 import type { Session } from '../../modules/operator-auth/index.mjs'
 import { get, list } from '../store'
 import { validPerson } from '../access'
-import { insist, now, type Group, type Row } from '../model'
-import { commit, fresh, maybe, next, type Op } from './repo'
-import { allowed, context, demand, descend, everything, isAdmin, level, start, type Who } from './access'
+import { canReadDocumentNotice } from '../reminders'
+import { ChestError, insist, now, type Group, type Row } from '../model'
+import { commit, fresh, maybe, next, where, type Op } from './repo'
+import { allowed, context, demand, descend, everything, isAdmin, level, start, type Ctx, type Who } from './access'
 import { deliver, notice } from './notify'
 import { personLine } from '../names'
 import { day, live, rank, role, shareRoles, type AccessRequest, type Expiry, type Grant, type Item, type Link, type Notice, type Prefs, type Space } from './model'
@@ -33,15 +34,39 @@ async function expiryOps(env: Bindings, item: string, principal: string, grant?:
  const payload: Expiry = { item, principal, expires: grant.expires, by: grant.by }
  return [old ? { row: next(old, payload), previous: old } : { row: fresh('expiry', payload, expiryKey(item, principal)) }]
 }
-export async function share(env: Bindings, s: Session, w: Who, key: string, input: any) {
- const ctx = await context(env, w, key), item = ctx.chain.at(-1)!; demand(ctx, 'share')
+export async function namedSharePolicy(env: Bindings, w: Who, ctx: Ctx, emails: string[], input: any) {
+ const memberFences = await memberRecipients(env, ctx, emails), policy = await sharePolicy(env, w, ctx, emails, input)
+ return { ...policy, fences: [...memberFences, ...policy.fences] }
+}
+async function grantPolicy(env: Bindings, s: Session, w: Who, ctx: Ctx, principal: string, emails: string[], input: any) {
+ insist(principal !== s.operator.email, 'cannot_share_with_self')
+ return namedSharePolicy(env, w, ctx, emails, input)
+}
+// Move-in records the exact source deadline, while enforcing the same policy and expiry duties as a new grant.
+export async function prepareImportedGrant(env: Bindings, s: Session, w: Who, ctx: Ctx, principal: string, r: Grant['role'], expires: string | null) {
+ demand(ctx, 'share')
+ insist(rank[r] <= rank[ctx.state.role!], 'role_above_own', 403)
+ const policy = await grantPolicy(env, s, w, ctx, principal, [principal], { confirmExternal: true })
+ const maximum = await maybe<{ maxGrantDays: number | null }>(env, 'policy', 'policy:sharing')
+ if (expires) {
+  insist(Date.parse(expires) > Date.now(), 'invalid_expiry')
+  insist(maximum?.payload.maxGrantDays == null || Date.parse(expires) <= Date.now() + maximum.payload.maxGrantDays * day, 'expiry_beyond_maximum')
+ } else insist(maximum?.payload.maxGrantDays == null, 'expiry_required_by_policy')
+ const object = ctx.chain.at(-1)!.id
+ const grant: Grant = { principal, role: r, at: now(), by: s.operator.email, ...(expires ? { expires } : {}) }
+ return { grant, ops: await expiryOps(env, object, principal, grant), fences: [...policy.fences, ...(maximum ? [maximum] : [])], audit: { action: 'share.grant', object, detail: { ...policy.audit, principal, role: r, expires } } }
+}
+export async function share(env: Bindings, s: Session, w: Who, key: string, input: any, checked?: { target: Ctx; fences: Row[]; preconditions: { sql: string; params: unknown[] }[] }) {
+ const ctx = checked?.target ?? await context(env, w, key)
+ const item = (checked ? ctx.fences.find(r => r.id === key) : ctx.chain.at(-1))! as Row<Item>
+ demand(ctx, 'share')
  const r = role(input.role, shareRoles); insist(rank[r] <= rank[ctx.state.role!], 'role_above_own', 403)
- const { principal, emails } = await recipients(env, input.principal); insist(principal !== s.operator.email, 'cannot_share_with_self')
- const memberFences=await memberRecipients(env,ctx,emails),policy=await sharePolicy(env,w,ctx,emails,input)
+ const { principal, emails } = await recipients(env, input.principal)
+ const policy = await grantPolicy(env, s, w, ctx, principal, emails, input)
  const message = optional(input.message, 'message'), expires = await expiry(env, input.expires, input.zone)
  const grant: Grant = { principal, role: r, by: s.operator.email, at: now(), ...(expires ? { expires } : {}), ...(message ? { message } : {}) }
  const notices = emails.filter(e => e !== s.operator.email).map(e => notice(e, 'share', key, s.operator.email, `${personLine(s.operator.displayName, s.operator.email)} shared "${item.payload.name}" with you as ${r}.${message ? `\n\n${message}` : ''}${expires ? `\n\nAccess expires ${expires.slice(0, 10)}.` : ''}`))
- await commit(env, s, [{ row: next(item, { ...item.payload, grants: [...item.payload.grants.filter(g => g.principal !== principal), grant] }), previous: item }, ...await expiryOps(env, key, principal, grant), ...notices.map(row => ({ row }))], { fences: [...ctx.fences,...memberFences,...policy.fences], changes: [{ item: key, space: ctx.space.id, kind: 'access' }], audits: [{ action: 'share.grant', object: key, detail: { ...policy.audit, principal, role: r, expires: expires ?? null } }] })
+ await commit(env, s, [{ row: next(item, { ...item.payload, grants: [...item.payload.grants.filter(g => g.principal !== principal), grant] }), previous: item }, ...await expiryOps(env, key, principal, grant), ...notices.map(row => ({ row }))], { fences: [...ctx.fences,...policy.fences,...(checked?.fences ?? [])], preconditions: checked?.preconditions, changes: [{ item: key, space: ctx.space.id, kind: 'access' }], audits: [{ action: 'share.grant', object: key, detail: { ...policy.audit, principal, role: r, expires: expires ?? null } }] })
  await deliver(env, s, notices)
  return get<Item>(env, 'item', key)
 }
@@ -136,7 +161,27 @@ export async function decide(env: Bindings, s: Session, w: Who, id: string, inpu
 export async function pending(env: Bindings, w: Who, item?: string) { return (await list<AccessRequest>(env, 'request')).filter(r => r.payload.status === 'pending' && r.payload.approvers.includes(w.email) && (!item || r.payload.item === item)) }
 export async function notices(env: Bindings, w: Who) {
  const rows=[]
- for(const row of (await list<Notice>(env,'notice')).filter(n=>n.payload.to===w.email)){
+ const commentAccess = new Map<string, Ctx | null>()
+ for(const row of await where<Notice>(env,'notice','$.to',w.email)){
+  if (row.payload.inApp === false) continue
+  if(row.payload.document && !await canReadDocumentNotice(env,row.payload.document,w.email))continue
+  const { type, item, commentVersion } = row.payload
+  if (type === 'comment' || type.startsWith('comment.')) {
+   if (!item) continue
+   if (!commentAccess.has(item)) {
+    try { commentAccess.set(item, await context(env, w, item)) }
+    catch (error) {
+     if (!(error instanceof ChestError && error.status === 404)) throw error
+     commentAccess.set(item, null)
+    }
+   }
+   const ctx = commentAccess.get(item)
+   if (!ctx || ctx.state.trash || !allowed(ctx, 'view')) continue
+   const versions = ctx.chain.at(-1)!.payload.versions
+   if (commentVersion && !versions.some(v => v.id === commentVersion)) continue
+   // Older notices have no version binding. Hide them if a link projects only part of the file's history.
+   if (!commentVersion && ctx.memberLinks?.length && ctx.fences.some(r => r.id === item && r.payload.versions.length > versions.length)) continue
+  }
   if(row.payload.type!=='filing'){rows.push(row);continue}
   try{const ctx=await context(env,w,row.payload.item!);demand(ctx,'view');const move=await maybe<any>(env,'filing_move',row.payload.undo??'');rows.push({...row,canUndo:allowed(ctx,'manage')&&move?.payload.status==='filed'&&ctx.chain.at(-1)!.revision===move.payload.movedRevision})}catch{}
  }

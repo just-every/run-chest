@@ -6,7 +6,7 @@ import type { Session } from '../../modules/operator-auth/index.mjs'
 import { get } from '../store'
 import { insist, now, type Row } from '../model'
 import { commit, fresh, maybe, next, spaceItems, where } from './repo'
-import { chain, context, demand, descend, isAdmin, start, stillSharing, type State, type Who } from './access'
+import { chain, context, demand, descend, isAdmin, start, stillSharing, type Ctx, type State, type Who } from './access'
 import { hashPassword, randomToken, tokenHash, tokenShape } from './capability'
 import type { Item, PublicLink } from './model'
 import { normalizeLinkVersion, linkedVersion } from './link-versions'
@@ -31,7 +31,14 @@ export function limitOf(value: unknown) {
  const n = typeof value === 'string' ? Number(value) : value; insist(Number.isInteger(n) && (n as number) >= 1 && (n as number) <= 100_000, 'invalid_download_limit'); return n as number
 }
 export async function createPublicLink(env: Bindings, s: Session, w: Who, key: string, input: any) {
- const ctx = await context(env, w, key); demand(ctx, 'share'); insist(!ctx.state.noDownload || input.download === false, 'download_restricted', 403)
+ const ctx = await context(env, w, key), plan = await preparePublicLink(env, s, w, ctx, input)
+ await commit(env, s, [{ row: plan.row }], { fences: plan.fences, changes: [{ item: key, space: ctx.space.id, kind: 'access' }], audits: [plan.audit] })
+ return { link: describe(plan.row), url: plan.url }
+}
+// An import can publish the same policy-checked link in the batch that creates its file.
+export async function preparePublicLink(env: Bindings, s: Session, w: Who, ctx: Ctx, input: any, sourceExpiry?: string | null) {
+ const key = ctx.chain.at(-1)!.id
+ demand(ctx, 'share'); insist(!ctx.state.noDownload || input.download === false, 'download_restricted', 403)
  insist(await contentReadable(env,ctx.chain.at(-1)!.payload.versions,w.email,true),'classification_external_sharing_refused',403)
  const audience=externalAudience(input),policy=await sharePolicy(env,w,ctx,audience.guests??(audience.domain?[audience.domain]:['Anyone with this link']),input,audience.audience)
  insist(input.download === undefined || typeof input.download === 'boolean','invalid_download')
@@ -41,10 +48,11 @@ export async function createPublicLink(env: Bindings, s: Session, w: Who, key: s
  const choice=normalizeLinkVersion(ctx.chain.at(-1)!.payload,input)
  const snapshot=ctx.chain.at(-1)!.payload.type==='folder' && choice.versionMode==='pinned'?await folderSnapshot(env,ctx.chain.at(-1)!):null
  const password = input.password === undefined || input.password === '' ? null : await hashPassword(input.password)
- const expiry=linkDate(input.expires,input.zone),expires=audience.audience==='guests'?await newGuestExpiry(env,expiry):expiry
+ const expiry=sourceExpiry===undefined?linkDate(input.expires,input.zone):sourceExpiry
+ insist(!expiry || Date.parse(expiry)>Date.now(),'invalid_expiry')
+ const expires=audience.audience==='guests'?await newGuestExpiry(env,expiry):expiry
  const secret = randomToken(publicPrefix), row = fresh<PublicLink>('public-link', { ...audience, ...choice, role:input.role ?? 'viewer', noReshare:true, ...(snapshot?{snapshot:snapshot.files}:{}), download: input.download ?? true, item: key, tokenHash: await tokenHash(secret), password, expires, limit: limitOf(input.limit), downloads: 0, createdBy: s.operator.email, at: now() })
- await commit(env, s, [{ row }], { fences: [...ctx.fences,...policy.fences,...(snapshot?.fences??[])], changes: [{ item: key, space: ctx.space.id, kind: 'access' }], audits: [{ action: 'link.create', object: key, detail: { ...policy.audit, link: row.id, audience: audience.audience, role:row.payload.role, versionMode: choice.versionMode, version: choice.version, download: row.payload.download, password: !!password, expires: row.payload.expires, limit: row.payload.limit } }] })
- return { link: describe(row), url: `${env.AUTH_ORIGIN}/l/${secret}` }
+ return { row, url: `${env.AUTH_ORIGIN}/l/${secret}`, fences: [...ctx.fences,...policy.fences,...(snapshot?.fences??[])], audit: { action: 'link.create', object: key, detail: { ...policy.audit, link: row.id, audience: audience.audience, role:row.payload.role, versionMode: choice.versionMode, version: choice.version, download: row.payload.download, password: !!password, expires: row.payload.expires, limit: row.payload.limit } } }
 }
 // The creator, anyone who may share the item now, or an admin revokes in one step; it only narrows access, so it works
 // on a trashed item too.
@@ -80,10 +88,10 @@ export async function resolveLink(env: Bindings, secret: string): Promise<Resolv
  const [link] = await where<PublicLink>(env, 'public-link', '$.tokenHash', await tokenHash(secret)); if (!link) return { refused: 'not_found' }
  return resolveLinkRecord(env,link)
 }
-export async function resolveLinkRecord(env:Bindings,link:Row<PublicLink>):Promise<Resolved|Refusal>{
+export async function resolveLinkRecord(env:Bindings,link:Row<PublicLink>,{startedDownload=false}={}):Promise<Resolved|Refusal>{
  if (link.payload.custodyRevokedAt && !link.payload.revokedAt) return { refused: 'unavailable' }
  if(link.payload.audience==='guests'&&await guestExpiry(env,link.payload)<=Date.now())return {refused:'expired'}
- const s = linkState(link.payload); if (s !== 'active') return { refused: s === 'revoked' ? 'revoked' : s === 'expired' ? 'expired' : 'limit' }
+ const s = linkState(link.payload); if (s !== 'active' && !(startedDownload && s === 'limit reached')) return { refused: s === 'revoked' ? 'revoked' : s === 'expired' ? 'expired' : 'limit' }
  const ctx = await stillSharing(env, link.payload.custodian ?? link.payload.createdBy, link.payload.item); if (!ctx) return { refused: 'unavailable' }
  const policy=await creatorLinkPolicy(env,link.payload.custodian ?? link.payload.createdBy,ctx.space.id);if(publicPolicyReason(policy.rules,link.payload))return {refused:'policy'}
  if(!await contentReadable(env,ctx.chain.at(-1)!.payload.versions,'',true))return {refused:'policy'}
@@ -95,22 +103,33 @@ export async function resolveLinkRecord(env:Bindings,link:Row<PublicLink>):Promi
 }
 // A folder link reaches only live, unrestricted descendants. Above the declared bound it refuses explicitly.
 export async function reachable(env: Bindings, r: Resolved) {
- if (r.root.payload.type === 'file') return [{ row: r.root, path: '' }]
- const rows = (await spaceItems(env, r.root.payload.space)).filter(x => !x.payload.trash && !x.payload.restricted), out: { row: Row<Item>; path: string }[] = []
+ if (r.root.payload.type === 'file') return [{ row: r.root, path: '', canDownload: !r.state.noDownload }]
+ const rows = (await spaceItems(env, r.root.payload.space)).filter(x => !x.payload.trash && !x.payload.restricted), out: { row: Row<Item>; path: string; canDownload: boolean }[] = []
  const seen=new Set<string>(),children=new Map<string,Row<Item>[]>()
  for(const row of rows){if(row.payload.parent){const list=children.get(row.payload.parent)??[];list.push(row);children.set(row.payload.parent,list)}}
- const walk = (parent: string, path: string,depth=0) => { insist(depth<=100,'folder_link_too_deep',413);for (const x of (children.get(parent)??[]).sort((a, b) => a.payload.name.localeCompare(b.payload.name))) { insist(!seen.has(x.id),'tree_corrupt',503);seen.add(x.id);insist(seen.size<=5000,'folder_link_too_large',413); if (x.payload.type === 'folder') walk(x.id, `${path}${x.payload.name} / `,depth+1); else out.push({ row: x, path }) } }
- walk(r.root.id, ''); const safe=[],security=await contentPolicy(env);for(const file of out)if(await contentReadable(env,file.row.payload.versions,'',true,security))safe.push(file);if(!r.link.payload.snapshot)return safe
- const current=new Map(safe.map(f=>[f.row.id,f]));return r.link.payload.snapshot.flatMap(f=>{const live=current.get(f.item);return live && publicVersion(live.row,r.link.payload)?[{row:{...live.row,payload:{...live.row.payload,name:f.name}},path:f.path}]:[]})
+ const walk = (parent: string, path: string, canDownload: boolean, depth = 0) => {
+  insist(depth <= 100, 'folder_link_too_deep', 413)
+  for (const row of (children.get(parent) ?? []).sort((a, b) => a.payload.name.localeCompare(b.payload.name))) {
+   insist(!seen.has(row.id), 'tree_corrupt', 503)
+   seen.add(row.id)
+   insist(seen.size <= 5000, 'folder_link_too_large', 413)
+   const allowed = canDownload && !row.payload.noDownload
+   if (row.payload.type === 'folder') walk(row.id, `${path}${row.payload.name} / `, allowed, depth + 1)
+   else out.push({ row, path, canDownload: allowed })
+  }
+ }
+ walk(r.root.id, '', !r.state.noDownload)
+ const safe=[],security=await contentPolicy(env);for(const file of out)if(await contentReadable(env,file.row.payload.versions,'',true,security))safe.push(file);if(!r.link.payload.snapshot)return safe
+ const current=new Map(safe.map(f=>[f.row.id,f]));return r.link.payload.snapshot.flatMap(f=>{const live=current.get(f.item);return live && publicVersion(live.row,r.link.payload)?[{...live,row:{...live.row,payload:{...live.row.payload,name:f.name}},path:f.path}]:[]})
 }
 // One file through the link: in the linked tree, with no restricted, trashed or no-download step on the way down.
 export async function fileThrough(env: Bindings, r: Resolved, key: string, preview = false) {
  const candidate=await maybe<Item>(env,'item',key);if(!candidate||!await contentReadable(env,candidate.payload.versions,'',true))return null
  if(r.link.payload.snapshot && !r.link.payload.snapshot.some(f=>f.item===key))return null
- if (key === r.root.id) return r.root.payload.type === 'file' && (preview || !r.state.noDownload) ? { row: r.root, fences: r.fences } : null
+ if (key === r.root.id) return r.root.payload.type === 'file' && (preview || !r.state.noDownload) ? { row: r.root, fences: r.fences, below: [] } : null
  const { chain: nodes } = await chain(env, key), at = nodes.findIndex(n => n.id === r.root.id)
  if (at < 0) return null
  const below = nodes.slice(at + 1), row = nodes.at(-1)!
  if (row.payload.type !== 'file' || below.some(n => n.payload.restricted || n.payload.trash || (!preview && n.payload.noDownload)) || (!preview && r.state.noDownload)) return null
- return { row, fences: [...r.fences, ...below] }
+ return { row, fences: [...r.fences, ...below], below }
 }

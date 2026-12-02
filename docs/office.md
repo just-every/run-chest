@@ -1,10 +1,12 @@
 # Office files in Chest
 
-Open a `.docx`, `.xlsx` or `.pptx` in **Files** to preview it inside Chest. Word text, tables, basic run formatting and embedded raster pictures are rendered in the installation. Workbooks show each sheet, resolved shared strings and saved cell values. Slides follow the presentation's relationship order, with text, basic shapes, tables and embedded raster pictures. No editor account, remote conversion service or external font or image request is used.
+With the [bundled local editor confirmed during setup](../RUN-LOCALLY.md#add-browser-co-editing), open a Word, Excel, PowerPoint or OpenDocument file from its folder to co-edit in Collabora Online. Use **Back to file** for Chest's preview and version history. If the editor is unavailable, the file page and **Administration → Costs** show the outage and retained originals remain downloadable.
 
-Owners and people with contributor or editor access can choose **Edit in browser** on Word and Excel files. Change existing text or cell values, then **Save new version**. The file's address, permissions and links stay the same. The original upload and all later versions remain in Version history; **Restore as current version** creates an attributed restoration without deleting later work. Office packages retain untouched ZIP records and parts, including original images and custom XML.
+Chest's preview renders Word text, tables, basic run formatting and embedded raster pictures in the installation. Workbooks show each sheet, resolved shared strings and saved cell values. Slides follow the presentation's relationship order, with text, basic shapes, tables and embedded raster pictures.
 
-The editor changes existing text runs and cell values. It does not redesign documents, edit formulas, recalculate workbooks, or edit presentations. Formula results are the workbook's saved calculation; edited workbooks request recalculation when opened in a spreadsheet application. Unsupported Office layout features, themes, charts and animations may differ from the originating app. Encrypted files, ZIP64 packages, files above 8 MB and oversized or malformed parts are refused.
+When Collabora is off, owners and people with contributor or editor access can choose **Edit in browser** on Word and Excel files. Change existing text or cell values, then **Save new version**. The file's address, permissions and links stay the same. The original upload and all later versions remain in Version history; **Restore as current version** creates an attributed restoration without deleting later work. Office packages retain untouched ZIP records and parts, including original images and custom XML.
+
+Chest's built-in editor changes existing text runs and cell values. Formula results show the workbook's saved calculation. Edited workbooks request recalculation when opened in a spreadsheet application. Unsupported Office layout features, themes, charts and animations may differ from the originating app. Encrypted files, ZIP64 packages, files above 8 MB and oversized or malformed parts are refused.
 
 **Presence** shows other signed-in people viewing or editing the same file. Heartbeats expire after 45 seconds and recheck current sessions and access. Saving independent fields merges with the latest version when their structure is unchanged; overlapping or structurally stale edits are refused. The built-in editor uses explicit saves. With Collabora configured, staff and verified guests can type together in the engine; DOCX commenters record tracked changes and contributors decide them. The broader shared review thread and email loop remain under EDIT-001 and EDIT-003.
 
@@ -16,7 +18,7 @@ The public-door core flow lives in `tests/chest/office.mjs`, with synthetic Offi
 
 ## Create a new file
 
-Open a writable folder or space and choose **New** beside **New folder** and **Upload a file**. Create a document, spreadsheet or presentation, blank or from a template. Office documents and spreadsheets open in Chest’s existing text and cell editor; save to add an immutable version. Presentations and OpenDocument files download for editing in your own application.
+Open a writable folder or space and choose **New** beside **New folder** and **Upload a file**. Create a document, spreadsheet or presentation, blank or from a template. When enabled, Collabora Online opens the new file. Otherwise Office documents and spreadsheets open in Chest’s text and cell editor, and presentations and OpenDocument files are available to download.
 
 **Files › Templates** shows the gallery and lets an organization service-settings admin choose Office (DOCX/XLSX/PPTX) or OpenDocument (ODT/ODS/ODP) defaults, including group overrides. Each format includes letter, memo, meeting notes, project proposal, invoice, budget, project tracker, schedule and two presentation designs. Publish a current Office or OpenDocument file from its file page as an organization, group or space template; an organization service-settings admin publishes for the organization or named groups, and a space manager publishes for their space. Delegation grants no source-file access. Removing the administrative grant immediately hides these administrative controls and refuses further changes. Templates are snapshots: users can make independent copies without access to the source. Unpublishing hides a template and keeps existing copies. Published templates use the existing 8 MB Office limit.
 
@@ -32,9 +34,17 @@ For a reviewed file, choose **Create link › Audience › Anyone with the link*
 
 ## Restores in an open Collabora session
 
-When Collabora is configured, **Open in Collabora Online** opens a Chest host page. Continue once to load the editor in its frame. The host checks for restores every 12 seconds using the same expiring editor token and current staff or verified guest authority. A restore starts Collabora's version-restore handshake; the engine reconciles, closes and reloads the current original. The host accepts messages only from its editor frame at the configured origin and never discards that frame on a timer. If reconciliation cannot finish, keep unsaved work in the editor before reopening it. A stale lock refresh or save cannot overwrite restored bytes.
+**Open in Collabora Online** opens a Chest host page. A bundled local editor loads immediately. Externally configured editors can be opened with **Continue to Collabora**. The host checks for restores every 12 seconds using the same expiring editor token and current staff or verified guest authority. A restore starts Collabora's version-restore handshake; the engine reconciles, closes and reloads the current original. The host accepts messages only from its editor frame at the configured origin and never discards that frame on a timer. If reconciliation cannot finish, keep unsaved work in the editor before reopening it. A stale lock refresh or save cannot overwrite restored bytes.
 
 `tests/chest/wopi-flow.mjs` covers the authenticated state door, stale-write refusal and host protocol. Its `liveCollaboraRestoreFlow` runs against an explicitly provisioned engine with trusted local TLS and proves DOCX and XLSX remote restores at 1440 and 390 through the engine's original-read audit and exact downloaded bytes. This configured integration does not establish the other EDIT-001 requirements.
+
+## Insert Chest links in Word documents
+
+While editing a Word document in Collabora Online, choose **Insert Chest link** above the editor or **Smart Picker** on Collabora’s **Insert** tab. **Alt+Shift+K** also opens the picker when focus is on the Chest host page. Search by file name or contents and select a result to insert its name as a link.
+
+Chest checks which active staff can open the document and shows who needs access to the linked file. Choose **Grant viewer access** for a colleague when sharing policy allows it. If policy requires a warning for a recipient outside the organization domains, choose **Confirm external viewer grant**. You can also choose **Insert without sharing**. The link opens the file under the reader’s current access. A reader who needs permission sees **Request access**.
+
+In a fresh test checkout with a built Worker, Docker and Playwright Chromium, run `CHEST_TEST_CHECKOUT=1 node tests/chest/collabora-live.mjs --chest-links` for the 1440- and 390-pixel browser journey against pinned Collabora CODE.
 
 ## Tracked suggestions in the built-in DOCX editor
 

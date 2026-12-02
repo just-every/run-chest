@@ -1,12 +1,12 @@
 import { renderRestrictedVersion } from './restricted-preview'
 import { meterOriginal } from '../administration/egress'
 import { openCollabora } from '../office/wopi'
-import { guestAuthority } from './guest-mutations'
-import { guestTools, guestPage, guestChange, guestVersion } from './guest-mutations'
+import { guestAuthority, guestTools, guestPage, guestChange, guestVersion, guestUpload } from './guest-mutations'
 import { activity } from '../content-security/activity'
 import { transferPublic } from '../transfers/public'
 import { runtimeBindings, type Bindings } from '../../auth.server'
-import { publicVersion } from './link-snapshots'
+import { guestUsesWorkingVersions, publicVersion } from './link-snapshots'
+import { downloadFolder } from './link-archive'
 import { externalComments, externalComment } from './link-comments'
 import { esc } from '../ui-shared'
 import { list } from '../store'
@@ -29,9 +29,15 @@ export async function publicResponse(request: Request, original: Bindings): Prom
  const url = new URL(request.url), [door, secret, sub, key, extra] = url.pathname.split('/').filter(Boolean)
  if ((door !== 'l' && door !== 'r') || !secret || extra !== undefined) return null
  const env = runtimeBindings(original)
+ const guestUploads=door==='l'&&sub==='uploads'
  try {
   if (request.method === 'POST') insist(request.headers.get('origin') === env.AUTH_ORIGIN && request.headers.get('sec-fetch-site') !== 'cross-site', 'invalid_origin', 403)
   else insist(request.method === 'GET' || request.method === 'HEAD', 'method_not_allowed', 405)
+  if(guestUploads){
+   const r=await resolveLink(env,secret)
+   if('refused' in r)throw new ChestError(r.refused,refusedLink(r.refused).status)
+   return await guestUpload(env,request,r,key)
+  }
   if (door === 'l') { const transfer=await transferPublic(env,request,secret,sub,key);if(transfer)return transfer }
   if(door==='l'&&sub==='sign-out'&&request.method==='POST'){
    const r=await resolveLink(env,secret);if('refused' in r)return refusedLink(r.refused)
@@ -47,7 +53,7 @@ export async function publicResponse(request: Request, original: Bindings): Prom
   }
   if(door==='l'&&(sub==='guest'||sub==='v'||sub==='editor')&&key){
    const r=await resolveLink(env,secret);if('refused' in r)return refusedLink(r.refused)
-   if(sub==='editor'&&request.method==='POST'){const {s}=await guestAuthority(env,request,r);return await openCollabora(env,s,key)}
+   if(sub==='editor'&&request.method==='POST'){const {s}=await guestAuthority(env,request,r);insist(guestUsesWorkingVersions(r.link.payload),'editor_requires_current_link',403);return await openCollabora(env,s,key)}
    if(sub==='v'&&request.method==='GET')return await guestVersion(env,request,r,key)
    if(sub==='guest'&&request.method==='POST')return await guestChange(env,request,r,`/l/${secret}`,key)
    if(sub==='guest'&&request.method==='GET')return await guestPage(env,request,r,`/l/${secret}`,key)
@@ -55,18 +61,19 @@ export async function publicResponse(request: Request, original: Bindings): Prom
   }
   if(door==='l' && sub==='comments' && key && request.method==='POST')return await externalComment(env,request,secret,key)
   if (door === 'l' && !sub) return await (request.method === 'POST' ? unlock(env, request, secret) : open(env, request, secret))
+  if (door === 'l' && sub === 'archive' && !key && request.method === 'GET') return await downloadFolder(env, request, secret)
   if (door === 'l' && sub === 'p' && key && request.method === 'GET') return await preview(env, request, secret, key)
   if (door === 'l' && sub === 'f' && key && request.method === 'GET') return await download(env, request, secret, key)
   if (door === 'r') return await requestResponse(env, request, secret, sub, key)
   return refusedLink('not_found')
- } catch (e) { const r = failure(e), body = await r.json() as { error: string }; return publicPage('Not accepted', `<p>Chest did not accept that request.</p><p class="mono">${body.error}</p>`, r.status) }
+ } catch (e) { const r = failure(e); if(guestUploads)return r; const body = await r.json() as { error: string }; return publicPage('Not accepted', `<p>Chest did not accept that request.</p><p class="mono">${body.error}</p>`, r.status) }
 }
 async function locked(env: Bindings, request: Request, r: Resolved) { return !!r.link.payload.password && !await unlocked(env, request, r.link.id, r.link.payload.password.hash) }
 async function open(env: Bindings, request: Request, secret: string) {
  const r = await resolveLink(env, secret), base = `/l/${secret}`; if ('refused' in r) return refusedLink(r.refused)
  const actor=await guestEmail(env,request,r);if(!actor)return verifyPage(`/l/${secret}`)
  if (await locked(env, request, r)) return passwordPage(base)
- const files = (await reachable(env, r)).flatMap(({ row, path }) => { const v = publicVersion(row,r.link.payload); return v ? [{ id: row.id, path, name: row.payload.name, size: v.size, mediaType: v.mediaType, canPreview: v.size <= 8_000_000 && (isOffice(v.filename) || v.preview === 'text' || !!env.COLLABORA_URL && ['pdf','image'].includes(v.preview)) }] : [] })
+ const files = (await reachable(env, r)).flatMap(({ row, path, canDownload }) => { const v = publicVersion(row,r.link.payload); return v ? [{ id: row.id, path, name: row.payload.name, size: v.size, mediaType: v.mediaType, canDownload, canPreview: v.size <= 8_000_000 && (isOffice(v.filename) || v.preview === 'text' || !!env.COLLABORA_URL && ['pdf','image'].includes(v.preview)) }] : [] })
  await commit(env, null, [], { by: actor, audits: [{ action: 'link.view', object: r.root.id, detail: { link: r.link.id } }] })
  return linkPage(base, r.link.payload, r.root.payload, files, !r.state.noDownload,await externalComments(env,r,base)+await guestTools(env,request,r,base)+`<form method="post" action="${esc(base)}/sign-out"><button class="secondary">Sign out of link</button></form>`,(await list<Person>(env,'person')).find(p=>p.id===r.link.payload.createdBy)?.payload.name)
 }

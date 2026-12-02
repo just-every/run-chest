@@ -23,7 +23,8 @@ signs in whoever opens it, so do not paste it into a chat or a ticket.
 
 The first time you open Chest it shows **Finish setup**. Check the owner's name
 and email, tick **I confirm this owner account is ready to use.** and press
-**Finish setup**. **Files** opens.
+**Finish setup**. If you installed the bundled Office editor, Chest asks you to
+confirm it before opening **Files**.
 
 From then on, the Chest address shows a small front page with one button,
 **Sign in**. Sign-in works by an emailed link: enter your email, press
@@ -44,6 +45,27 @@ While Chest runs on your computer it sends no email. To use Chest as someone
 you invited, start it with `rer dev --as their@email`; to try a staff role
 without inviting anyone, use `rer dev --as member`. To put Chest on the web for
 your team, see [Host Chest on Cloudflare](/docs/hosting).
+
+## Add browser co-editing
+
+On Linux with Docker Compose and host networking, choose **Install bundled
+Collabora CODE** in the browser installer. From a checkout, you can use a
+setup answers file instead. Choose a free port for Chest.
+
+```sh
+rer install
+mkdir -p .seed
+printf '%s\n' '{"OWNER_EMAIL":"you@example.com","CHEST_LOCAL_EDITOR":"collabora"}' > .seed/editor-setup.json
+chmod 600 .seed/editor-setup.json
+rer setup --answers .seed/editor-setup.json --non-interactive --host 127.0.0.1 --port 8787
+rer dev
+```
+
+Open the private app link and finish owner setup. Review CODE's terms and
+Chest's local limits, then choose **Use Collabora as the default**. CODE is
+free and Collabora positions it for development and home use. Open an Office
+file from a folder or create one with **New**. Use **Back to file** for downloads
+and version history.
 
 ## Stop and start again
 

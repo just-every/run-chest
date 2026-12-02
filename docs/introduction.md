@@ -49,12 +49,11 @@ replacements wait for review. See [File and find documents](/docs/filing) and
 One export holds all of it, and restores into a fresh Chest. See
 [Backup and restore](/docs/backup-and-restore).
 
-## What it does not do yet
+## Open files
 
 Chest previews PDFs and images in the browser and shows text files as plain
-text; other formats download. It does not yet edit Office files in the
-browser, and there is no desktop or phone sync app: on a phone, use Chest in
-the browser.
+text. Other formats download. The [Windows 11 Explorer companion](/docs/windows-explorer)
+opens one read-only folder on demand. On a phone, use Chest in the browser.
 
 ## Next
 

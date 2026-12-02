@@ -4,12 +4,19 @@ import { folderFiles, versionOf } from './tree.mjs';
 import { measure, newRecord, readState, reportFiles, status } from './state.mjs';
 import { download, verifyRemote } from './transfer.mjs';
 import { enumerateTree } from './enumeration.mjs';
+import { backUp, restoreBackup } from './backup.mjs';
 
 export { CLIENT_VERSION } from './api.mjs';
 
 // No background process is installed. Each run inspects actual files and current
 // authorization, records the queue, performs permitted work and reports receipts.
 export async function runCompanion(options) {
+  if (options?.backup || options?.restore) {
+    if (!options.root || options.folder || options.pause || options.resume ||
+        options.backup && options.restore || options.restore && options.name !== undefined) throw new SyncError('invalid_backup_options');
+    return options.backup ? backUp(options) : restoreBackup(options);
+  }
+  if (options?.name !== undefined) throw new SyncError('invalid_backup_options');
   if (!options || typeof options.folder !== 'string' || !options.folder || options.pause && options.resume) throw new SyncError('invalid_sync_options');
   const api = client(options), disk = await openDisk(options.root), unlock = await disk.lock();
   let state;
@@ -26,7 +33,7 @@ export async function runCompanion(options) {
     const report = async () => {
       await save();
       const result = await api.report({ folder: state.folder, clientVersion: CLIENT_VERSION,
-        cache: { freeBytes: await disk.freeBytes() }, files: reportFiles(state) });
+        paused: state.paused, cache: { freeBytes: await disk.freeBytes() }, files: reportFiles(state) });
       if (result?.accepted !== true) throw new SyncError('report_not_accepted');
     };
     if (options.pause) { state.paused = true; await save(); }
@@ -75,16 +82,19 @@ export async function runCompanion(options) {
     if (state.paused) return { paused: true, files: reportFiles(state) };
 
     for (const record of state.files) {
-      if (record.state !== 'queued') continue;
+      const resolving = record.state === 'conflicted' && record.conflictItem;
+      if (record.state !== 'queued' && !resolving) continue;
       try {
         // Refresh current access/version immediately before each transfer. Earlier
         // tree snapshots and cached authorization never grant a later operation.
         const current = (await remoteFiles()).find(item => item.id === record.item);
         if (!current || !current.download) throw new SyncError('access_or_scope_changed', 403);
         if (current.problem || current.path !== record.path) throw new SyncError(current.problem ?? 'remote_path_changed');
-        await synchronize(disk, api, record, current, save, remoteFiles);
+        if (resolving) await resolveConflict(disk, api, record, state.folder, save, remoteFiles);
+        else await synchronize(disk, api, record, current, save, remoteFiles);
       } catch (error) {
         if (record.inflight) status(record, 'conflicted', 'upload_outcome_uncertain');
+        else if (resolving) status(record, 'conflicted', reasonFor(error));
         else status(record, 'failed', reasonFor(error));
       }
       await save();
@@ -149,12 +159,44 @@ async function synchronize(disk, api, record, remote, save, remoteFiles) {
     local = await measure(disk, record);
     if (!local || local.checksum !== version.checksum) { status(record, 'queued', 'local_changed_after_upload'); return; }
   }
-  if (!local || local.checksum !== version.checksum || local.size !== version.size) {
+  await verifyAndInstall(disk, api, record, version, local, save);
+}
+
+async function resolveConflict(disk, api, record, folder, save, remoteFiles) {
+  const local = await measure(disk, record);
+  const result = await api.applyConflict({ folder, item: record.item, copy: record.conflictItem,
+    localChecksum: local?.checksum ?? null, localSize: local?.size ?? 0 });
+  if (result?.resolution === null) return;
+  const current = (await remoteFiles()).find(item => item.id === record.item);
+  if (!current?.download) throw new SyncError('access_or_scope_changed', 403);
+  if (current.problem || current.path !== record.path) throw new SyncError(current.problem ?? 'remote_path_changed');
+  const chosen = versionOf({version: result?.resolution}), expected = result?.local;
+  if (!expected || !/^[a-f0-9]{64}$/.test(expected.checksum) || !Number.isSafeInteger(expected.size) || expected.size < 0) {
+    throw new SyncError('invalid_conflict_receipt');
+  }
+  if (local && !sameBytes(local, chosen) && !sameBytes(local, expected)) {
+    // A committed choice never overwrites edits made after the bytes it covered.
+    // Keep the old base so the next run reconciles the newer edit as a conflict.
+    delete record.conflictItem;
+    status(record, 'queued', 'local_changed_after_resolution');
+    return;
+  }
+  await verifyAndInstall(disk, api, record, chosen, local, save);
+  delete record.conflictItem;
+}
+
+const sameBytes = (local, version) => local?.checksum === version.checksum && local?.size === version.size;
+
+async function verifyAndInstall(disk, api, record, version, local, save) {
+  if (!sameBytes(local, version)) {
     const staging = await download(disk, api, record, version, save);
     local = await disk.install(record.path, staging, local);
     delete record.transfer;
-  } else await verifyRemote(api, record.item, version);
-  if (!local || local.checksum !== version.checksum || local.size !== version.size) throw new SyncError('local_checksum_mismatch');
+  } else {
+    await verifyRemote(api, record.item, version);
+    local = await measure(disk, record);
+  }
+  if (!sameBytes(local, version)) throw new SyncError('local_checksum_mismatch');
   record.baseVersion = version.id; record.baseChecksum = version.checksum;
   record.localChecksum = local.checksum; record.localSize = local.size;
   record.receipt = { version: version.id, localChecksum: local.checksum, remoteChecksum: version.checksum, size: local.size, verifiedAt: new Date().toISOString() };
