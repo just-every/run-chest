@@ -1829,7 +1829,7 @@
       "executable": false
     },
     "scripts/installer/local.mjs": {
-      "sha256": "741e1ad45a9f2a646e7f9a92f088587760d13a4c06e1eebb4b69120a5ca51313",
+      "sha256": "02bf7a35b2c95c807e109b07cd9fde0db3d6bf7474665c3f97dcdd6701f4f710",
       "executable": false
     },
     "scripts/installer/seed.mjs": {
