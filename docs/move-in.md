@@ -28,6 +28,68 @@ Google Docs, Sheets and Slides arrive as Word, Excel and PowerPoint files.
 Takeout includes what is in My Drive, not shared drives or files other people own.
 In Chest the files arrive in a folder named **Google Drive**.
 
+### Google Drive API snapshot for agents
+
+Use the Drive API snapshot when the company has a directory and needs to
+reconcile individual files, people and permissions. Use one selected Drive
+root per ZIP. Chest consumes saved Google responses and file bytes from a
+read-only capture. It makes no connection to Google during import.
+
+| ZIP entry | Google response or bytes |
+| --- | --- |
+| `files.json` | [Drive v3 files.list](https://developers.google.com/workspace/drive/api/reference/rest/v3/files/list). Merge all pages into one `files` array and include trashed items. Keep IDs, names, MIME types, parent IDs, descriptions, owners, creation and modification times, trash flags and times, download restrictions, and available IDs, sizes and checksums. |
+| `users.json` | [Admin SDK users.list](https://developers.google.com/workspace/admin/directory/reference/rest/v1/users/list), with all pages merged into `users`. Include primary email, full name, suspended and archived status. Optional when a directory is unavailable. |
+| `content/<file ID>` | Original [files.get with alt=media](https://developers.google.com/workspace/drive/api/guides/manage-downloads) bytes, or [files.export](https://developers.google.com/workspace/drive/api/reference/rest/v3/files/export) bytes in DOCX, XLSX or PPTX for Docs, Sheets or Slides. |
+| `permissions/<file ID>.json` | [permissions.list](https://developers.google.com/workspace/drive/api/reference/rest/v3/permissions/list), with all pages merged into `permissions`. Include effective named permissions on each item, including inherited rights. An inline `permissions` array in the Drive file record is also accepted. |
+| `revisions/<file ID>.json` | Optional [revisions.list](https://developers.google.com/workspace/drive/api/reference/rest/v3/revisions/list) response, for reconciliation. |
+| `comments/<file ID>.json` | Optional [comments.list](https://developers.google.com/workspace/drive/api/reference/rest/v3/comments/list) response with replies and deleted records, for reconciliation. |
+
+Keep the exact Google IDs and omit consumed page tokens. The importer refuses
+an incomplete response. The ZIP layout groups the API responses and downloaded
+bytes by ID, so there is no path-based guessing for duplicates. Pass the actual
+parent ID of items at the export root as `--root`; omit the root itself from
+`files.json`.
+
+Create a new Chest team space with the installation owner as its only member.
+Make a private restore point if the installation already holds data. Point the
+script at that space and an existing owner session. The session file has mode
+`0600` and contains the HTTP Cookie header value. Keep it out of source control
+and receipts.
+
+```sh
+timeout 10m node scripts/move-in-drive.mjs --export drive.zip --root DRIVE_ROOT_ID \
+  --space CHEST_SPACE_ID --origin http://127.0.0.1:8787 --session-file /private/chest-session \
+  > drive-preview.json
+```
+
+Review the receipt, then repeat the command with
+`--apply PREVIEW_FINGERPRINT` and save its output as the apply receipt. The
+fingerprint binds the ZIP bytes, root and destination. Re-running with the same
+inputs skips completed work, resumes outstanding original uploads, and flags
+detected conflicts with native edits. The command exits 0 on a complete apply,
+2 after writing an apply receipt with gaps, or 1 on a fatal error.
+
+Files retain their original bytes or the supplied Office export, source
+timestamps and description. Where Chest requires a different name, the
+destination name changes and the original is visible on the file page. Trash
+remains restorable. Each file starts private. Named viewer and commenter grants
+carry from the file's effective permissions when Chest policy allows them.
+Writer permissions require review because Chest's item editor role also
+confers move, trash and share rights. People from the directory are active
+members or inactive according to their source status.
+Provisioning creates no invitation, session, notice or email. People use their
+normal Chest sign-in. Existing accounts with conflicting names or status
+require review. When the active source owner matches the installation owner by
+email, Chest keeps the existing owner display name and records any difference.
+
+The receipt accounts for supplied records by Google ID and reason. Historical
+revisions, comments and replies, shortcuts, old Google URLs, unsupported
+native types, expiring permissions and group, domain, public, ownership and
+shared-drive manager mappings require follow-up. Old URLs inside document
+bytes stay in the original content. Capture a separate inventory for Vault
+holds, labels, Shared Drive policies and any objects outside the selected
+root. Keep Google available until the company resolves these cutover gaps.
+
 ### Dropbox
 
 1. Go to [dropbox.com](https://www.dropbox.com) and open **All files**.

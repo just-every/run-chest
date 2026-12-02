@@ -2,7 +2,7 @@ import type { Bindings } from '../../auth.server'
 import type { Session } from '../../modules/operator-auth/index.mjs'
 import { get, list } from '../store'
 import { validPerson } from '../access'
-import { insist, now, type Group, type Row } from '../model'
+import { insist, now, type Group, type Person, type Row } from '../model'
 import { commit, fresh, maybe, next, type Op } from './repo'
 import { allowed, context, demand, descend, everything, isAdmin, level, start, type Who } from './access'
 import { deliver, notice } from './notify'
@@ -33,16 +33,25 @@ async function expiryOps(env: Bindings, item: string, principal: string, grant?:
  const payload: Expiry = { item, principal, expires: grant.expires, by: grant.by }
  return [old ? { row: next(old, payload), previous: old } : { row: fresh('expiry', payload, expiryKey(item, principal)) }]
 }
-export async function share(env: Bindings, s: Session, w: Who, key: string, input: any) {
+export async function share(env: Bindings, s: Session, w: Who, key: string, input: any, silentImport = false) {
  const ctx = await context(env, w, key), item = ctx.chain.at(-1)!; demand(ctx, 'share')
  const r = role(input.role, shareRoles); insist(rank[r] <= rank[ctx.state.role!], 'role_above_own', 403)
  const { principal, emails } = await recipients(env, input.principal); insist(principal !== s.operator.email, 'cannot_share_with_self')
  const memberFences=await memberRecipients(env,ctx,emails),policy=await sharePolicy(env,w,ctx,emails,input)
+ const importedPerson = silentImport ? await get<Person>(env, 'person', principal) : null
+ if (silentImport) {
+  insist(item.payload.driveSource && importedPerson?.payload.status === 'active', 'drive_recipient_not_active', 409)
+  const existing = item.payload.grants.find(g => g.principal === principal)
+  if (existing) {
+   insist(existing.role === r && !existing.expires, 'drive_grant_conflict', 409)
+   return item
+  }
+ }
  const message = optional(input.message, 'message'), expires = await expiry(env, input.expires, input.zone)
  const grant: Grant = { principal, role: r, by: s.operator.email, at: now(), ...(expires ? { expires } : {}), ...(message ? { message } : {}) }
- const notices = emails.filter(e => e !== s.operator.email).map(e => notice(e, 'share', key, s.operator.email, `${personLine(s.operator.displayName, s.operator.email)} shared "${item.payload.name}" with you as ${r}.${message ? `\n\n${message}` : ''}${expires ? `\n\nAccess expires ${expires.slice(0, 10)}.` : ''}`))
- await commit(env, s, [{ row: next(item, { ...item.payload, grants: [...item.payload.grants.filter(g => g.principal !== principal), grant] }), previous: item }, ...await expiryOps(env, key, principal, grant), ...notices.map(row => ({ row }))], { fences: [...ctx.fences,...memberFences,...policy.fences], changes: [{ item: key, space: ctx.space.id, kind: 'access' }], audits: [{ action: 'share.grant', object: key, detail: { ...policy.audit, principal, role: r, expires: expires ?? null } }] })
- await deliver(env, s, notices)
+ const notices = silentImport ? [] : emails.filter(e => e !== s.operator.email).map(e => notice(e, 'share', key, s.operator.email, `${personLine(s.operator.displayName, s.operator.email)} shared "${item.payload.name}" with you as ${r}.${message ? `\n\n${message}` : ''}${expires ? `\n\nAccess expires ${expires.slice(0, 10)}.` : ''}`))
+ await commit(env, s, [{ row: next(item, { ...item.payload, grants: [...item.payload.grants.filter(g => g.principal !== principal), grant] }), previous: item }, ...await expiryOps(env, key, principal, grant), ...notices.map(row => ({ row }))], { fences: [...ctx.fences,...memberFences,...policy.fences,...(importedPerson ? [importedPerson] : [])], changes: [{ item: key, space: ctx.space.id, kind: 'access' }], audits: [{ action: 'share.grant', object: key, detail: { ...policy.audit, principal, role: r, expires: expires ?? null, ...(silentImport ? { source: 'google-drive' } : {}) } }] })
+ if (!silentImport) await deliver(env, s, notices)
  return get<Item>(env, 'item', key)
 }
 export async function unshare(env: Bindings, s: Session, w: Who, key: string, input: any) {

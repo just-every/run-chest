@@ -10,6 +10,7 @@
         "node tests/chest/flows.mjs",
         "node tests/chest/mail-off.mjs",
         "node tests/chest/files.mjs",
+        "node tests/chest/drive-move-in.mjs",
         "node tests/chest/bulk.mjs",
         "node tests/chest/ownership.mjs",
         "node tests/chest/space-policy.mjs",

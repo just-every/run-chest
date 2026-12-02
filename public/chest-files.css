@@ -227,3 +227,5 @@
   .browse-side { padding: 16px; }
   .ptabs a { padding-inline: 4px; font-size: 13px; }
 }
+
+.drive-source-description { white-space: pre-wrap; overflow-wrap: anywhere; }

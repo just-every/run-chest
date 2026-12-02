@@ -73,7 +73,9 @@ Google Takeout (Drive), Dropbox and Box, into any space or folder with their
 folder tree, through the same checked, resumable upload as any file; running it
 again skips what arrived. Sharing, shared links, comments and earlier versions
 from those services are not carried over yet. Steps for each service:
-[docs/move-in.md](docs/move-in.md).
+[docs/move-in.md](docs/move-in.md). An owner-backed agent can also import
+a saved Drive API snapshot with a reviewed inventory, Workspace users, named
+permissions and a reconciliation receipt.
 
 For the Library, [ARCHIVE.md](ARCHIVE.md) describes the supported owner-created archive. Preview
 shows exact bytes, hashes, duplicate paths/bytes, mapping and unresolved people

@@ -25,6 +25,7 @@ import { review } from './reviews'
 import { serve } from './blobs'
 import { previewArchive,applyArchive,archiveAction } from './archive'
 import { filesExecute } from './files/api'
+import { driveMoveIn } from './files/drive-move-in'
 import { syncRoute } from './files/sync-api'
 import { offboard } from './files/people'
 import { sweep } from './files/shares'
@@ -61,6 +62,7 @@ async function dispatch(env:Bindings,request:Request,s:Session,method:string,pat
  const integration=await integrationsExecute(env,request,s,method,parts,input,url);if(integration!==undefined)return integration
  const erasure=await erasureExecute(env,s,method,parts,input);if(erasure!==undefined)return erasure
  const administration=await administrationExecute(env,request,s,method,parts,input,url);if(administration!==undefined)return administration
+ if(parts[0]==='drive-move-in')return driveMoveIn(env,s,method,parts,input)
  if(parts[0]==='collection')return collectionExecute(env,request,s,method,parts,input,url)
  if(path==='/organisation/offboarding') {owner(s);return method==='POST'?saveOffboarding(env,s,input):offboardingView(env)}
  if(path==='/organisation/domains') {await requireAdmin(env,s,'service-settings');return method==='POST'?saveDomainPolicy(env,s,input):domainView(env)}

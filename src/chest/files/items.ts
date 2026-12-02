@@ -10,7 +10,7 @@ import { fromBase64, inspect, retain, serve } from '../blobs'
 import { ChestError, id, insist, now, type Row, type Version } from '../model'
 import { commit, fresh, next, spaceItems, folderItems, type Op, type Audit } from './repo'
 import { allowed, context, demand, descend, start, type Ctx, type Who } from './access'
-import { name, type Arrival, type FileVersion, type Item, type Space } from './model'
+import { name, type Arrival, type DriveSource, type FileVersion, type Item, type Space } from './model'
 import { effectiveGovernance } from './folder-metadata'
 import { versionPublication } from './governance'
 // Ordinary files need no type, reviewer or approval. Every replacement, restore and copy is a new immutable version
@@ -30,11 +30,17 @@ export async function admit(env: Bindings, bytes: Uint8Array, filename: string, 
  return { id: v.id, filename: v.filename, checksum: v.checksum, size: v.size, mediaType: v.mediaType, preview: v.preview, text: v.text, parser: v.parser, at: v.at, actor, arrival, name: '', ...extra }
 }
 // A resumable upload passes the version it already admitted, and the operations that close its session in the same batch.
-export type Admitted = { sender?: string; version?: FileVersion; ops?: (row: Row<Item>) => Op[]; fences?: Row[]; audits?: Audit[] }
+export type Admitted = { drive?: { key: string; marker: string; source: DriveSource }; sender?: string; version?: FileVersion; ops?: (row: Row<Item>) => Op[]; fences?: Row[]; audits?: Audit[] }
 export async function createItem(env: Bindings, s: Session, w: Who, input: any, arrival: Arrival = 'upload', bytes?: Uint8Array, more: Admitted = {}) {
  const p = await place(env, w, input.space, input.parent), parent = folderOf(p), value = name(input.name), at = now()
  unique(await siblings(env, p.space.id, parent), value)
- const type = input.type === 'folder' ? 'folder' : 'file', versions: FileVersion[] = []
+ const type = input.type === 'folder' ? 'folder' : 'file', versions: FileVersion[] = [], drive = more.drive?.source
+ if (drive) {
+  insist(p.space.payload.kind === 'team' && p.space.payload.members.length === 1 &&
+   p.space.payload.members[0].principal === s.operator.email && p.space.payload.members[0].role === 'manager',
+   'drive_destination_must_be_private', 409)
+  insist(!parent || p.chain.at(-1)?.payload.driveSource, 'drive_parent_required', 409)
+ }
  // An upload must not silently trigger a second, differently scoped standing agent effect.
  // Paid work has no spend reservation, and the native arrival queue has no company-door adapter.
  if(type==='file'&&w.agent){
@@ -43,11 +49,16 @@ export async function createItem(env: Bindings, s: Session, w: Who, input: any, 
   insist(!automatic&&!rules,'agent_arrival_continuation_unavailable',409)
  }
  if (type === 'file') await protect(env,s,{space:p.space.id,parent,name:value},bytes ?? (more.version ? null : fromBase64(input.base64)),more.version)
- if (type === 'file') versions.push(more.version ?? await admit(env, bytes ?? fromBase64(input.base64), value, s.operator.email, arrival, input, input.device ? { device: input.device } : {}))
- const payload: Item = { space: p.space.id, parent, type, name: value, createdBy: s.operator.email, createdAt: at, updatedAt: at, restricted: false, noDownload: false, grants: [], trash: null, versions: [], current: null }
- const row = fresh<Item>('item', versions[0] ? await versionPublication(env, p, payload, versions[0], input) : payload)
- await commit(env, s, [{ row }, ...more.ops?.(row) ?? []], { fences: [...p.fences,...more.fences ?? []], changes: [{ item: row.id, space: p.space.id, kind: 'create' }], audits: [{ action: type === 'folder' ? 'folder.create' : arrival === 'created' ? 'file.create' : 'file.upload', object: row.id, detail: { space: p.space.id, parent, version: row.payload.current, arrival } },...more.audits ?? []] })
- if(type === 'file'){const {runArrival}=await import('../filing/rules');return (await runArrival(env,s,w,row,more.sender)).item}
+ if (type === 'file') {
+  const version = more.version ?? await admit(env, bytes ?? fromBase64(input.base64), value, s.operator.email, arrival, input,
+   input.device ? { device: input.device } : {})
+  versions.push(drive ? { ...version, at: new Date(drive.modifiedTime).toISOString() } : version)
+ }
+ const payload: Item = { space: p.space.id, parent, type, name: value, createdBy: s.operator.email, createdAt: drive ? new Date(drive.createdTime).toISOString() : at, updatedAt: drive ? new Date(drive.modifiedTime).toISOString() : at, restricted: !!drive, noDownload: drive?.noDownload ?? false, grants: [], trash: null, versions: [], current: null, ...(drive ? { driveSource: drive } : {}) }
+ const row = fresh<Item>('item', versions[0] ? await versionPublication(env, p, payload, versions[0], input) : payload, more.drive?.key)
+ const driveReceipt = more.drive ? [{ row: fresh('drive-move-receipt', { item: row.id }, more.drive.marker) }] : []
+ await commit(env, s, [{ row }, ...more.ops?.(row) ?? [], ...driveReceipt], { fences: [...p.fences,...more.fences ?? []], changes: [{ item: row.id, space: p.space.id, kind: 'create' }], audits: [{ action: type === 'folder' ? 'folder.create' : arrival === 'created' ? 'file.create' : 'file.upload', object: row.id, detail: { space: p.space.id, parent, version: row.payload.current, arrival, ...(drive ? { driveId: drive.id } : {}) } },...more.audits ?? []] })
+ if(type === 'file' && !drive){const {runArrival}=await import('../filing/rules');return (await runArrival(env,s,w,row,more.sender)).item}
  return row
 }
 export async function addVersion(env: Bindings, s: Session, w: Who, key: string, bytes: Uint8Array | null, input: any, arrival: Arrival = 'upload', more: Admitted = {}) {

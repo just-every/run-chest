@@ -53,5 +53,5 @@
     const stream = new ReadableStream({ async pull(c) { try { const { done, value } = await reader.read(); done ? c.close() : c.enqueue(value) } catch { c.error(new ZipProblem('crc')) } }, cancel: why => reader.cancel(why) })
     return { stream, check: () => { if (crc !== entry.crc) throw new ZipProblem('crc') } }
   }
-  window.ChestZip = { entries, open, ZipProblem }
+  globalThis.ChestZip = { entries, open, ZipProblem }
 })()

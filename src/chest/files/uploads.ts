@@ -6,14 +6,15 @@ import { ChestError, id, insist, now, type Row } from '../model'
 import { commit, fresh, maybe, next, where, type Op } from './repo'
 import { context, demand, type Who } from './access'
 import { addVersion, createItem, folderOf, place, siblings, unique } from './items'
-import { day, name, type FileVersion, type Item } from './model'
+import { day, name, type DriveSource, type FileVersion, type Item } from './model'
 // Resumable uploads (TRANSFER-001). A browser or client opens an upload session for a new file in a folder or a new
 // version of a file, sends the bytes as numbered parts to an R2 multipart upload, and completes it. Parts already
 // received survive a lost connection, a reload or a restart: choosing the same file again in the same place resumes
 // the open session and sends only the missing parts. Completion verifies every byte before the file appears.
 export const PART = 8 * 1024 * 1024, MAX = 4 * 1024 ** 3
 type Target = { space: string; parent: string | null; item: string | null }
-export type Upload = Target & { filing?: Item['filing']; owner: string; name: string; size: number; lastModified: number; checksum: string | null; partSize: number; key: string; multipart: string; state: 'open' | 'complete'; result?: { item: string; version: string }; createdAt: string; expiresAt: string }
+type DriveUpload = { key: string; marker: string; source: DriveSource }
+export type Upload = Target & { drive?: DriveUpload; filing?: Item['filing']; owner: string; name: string; size: number; lastModified: number; checksum: string | null; partSize: number; key: string; multipart: string; state: 'open' | 'complete'; result?: { item: string; version: string }; createdAt: string; expiresAt: string }
 type Part = { upload: string; n: number; etag: string; size: number }
 const count = (u: Upload) => Math.ceil(u.size / u.partSize)
 const expected = (u: Upload, n: number) => n < count(u) ? u.partSize : u.size - (count(u) - 1) * u.partSize
@@ -31,22 +32,23 @@ async function view(env: Bindings, row: Row<Upload>) {
  const u = row.payload, done = (await parts(env, row.id)).map(p => p.payload)
  return { id: row.id, name: u.name, size: u.size, partSize: u.partSize, parts: done.map(p => p.n).sort((a, b) => a - b), received: done.reduce((n, p) => n + p.size, 0), state: u.state, result: u.result ?? null, target: { space: u.space, parent: u.parent, item: u.item }, createdAt: u.createdAt, expiresAt: u.expiresAt }
 }
-export async function begin(env: Bindings, s: Session, w: Who, input: any) {
+export async function begin(env: Bindings, s: Session, w: Who, input: any, drive?: DriveUpload) {
  const target = await allowedTarget(env, w, input), value = name(input.name), size = input.size, lastModified = Number.isSafeInteger(input.lastModified) ? input.lastModified : 0
  insist(Number.isSafeInteger(size) && size > 0, 'invalid_size'); insist(size <= MAX, 'file_too_large', 413)
  insist(input.checksum === undefined || (typeof input.checksum === 'string' && /^[0-9a-f]{64}$/.test(input.checksum)), 'invalid_checksum')
  if (!target.item) unique(await siblings(env, target.space, target.parent), value)
- const open = (await where<Upload>(env, 'upload', '$.owner', w.email)).find(r => { const u = r.payload; return u.state === 'open' && Date.parse(u.expiresAt) > Date.now() && u.space === target.space && u.parent === target.parent && u.item === target.item && u.name === value && u.size === size && u.lastModified === lastModified })
+ const open = (await where<Upload>(env, 'upload', '$.owner', w.email)).find(r => { const u = r.payload; return u.state === 'open' && Date.parse(u.expiresAt) > Date.now() && u.space === target.space && u.parent === target.parent && u.item === target.item && u.name === value && u.size === size && u.lastModified === lastModified && u.drive?.key === drive?.key && u.drive?.source.fingerprint === drive?.source.fingerprint && (!drive || u.checksum === input.checksum) })
  const ctx = target.item ? await context(env,w,target.item) : await place(env,w,target.space,target.parent)
  const existingItem = target.item ? ctx.chain.at(-1)!.payload : {type:'file',createdBy:w.email} as Item
  // Reservations have no trusted media type yet. A scan-intake reservation may defer missing values;
  // completion inspects actual bytes and applies the folder rule before publishing any file.
  const filing = (await prepareFiling(env,ctx,existingItem,input,w.email,!!effectiveGovernance(ctx,existingItem)?.scanIntake)).filing
+ if (open && drive) return view(env, open)
  if (open) {
   const updated=next(open,{...open.payload,filing});await commit(env,s,[{row:updated,previous:open}],{fences:ctx.fences});return view(env,updated)
  }
  const key = id(), staging = `uploads/${key}`, multipart = await env.BLOBS.createMultipartUpload(staging), at = now()
- const row = fresh<Upload>('upload', { ...target, filing, owner: w.email, name: value, size, lastModified, checksum: input.checksum ?? null, partSize: PART, key: staging, multipart: multipart.uploadId, state: 'open', createdAt: at, expiresAt: new Date(Date.now() + 6 * day).toISOString() }, key)
+ const row = fresh<Upload>('upload', { ...target, filing, ...(drive ? { drive } : {}), owner: w.email, name: value, size, lastModified, checksum: input.checksum ?? null, partSize: PART, key: staging, multipart: multipart.uploadId, state: 'open', createdAt: at, expiresAt: new Date(Date.now() + 6 * day).toISOString() }, key)
  await commit(env, s, [{ row }], { fences:ctx.fences, audits: [{ action: 'upload.begin', object: key, detail: { ...target, size } }] })
  return view(env, row)
 }
@@ -82,7 +84,7 @@ export async function complete(env: Bindings, s: Session, w: Who, key: string) {
  }
  const input = { ...(u.filing ? { schema:u.filing.schema, fields:u.filing.fields, owner:u.filing.owner } : {}), checksum: u.checksum ?? undefined, size: u.size }
  if (u.item) await addVersion(env, s, w, u.item, small ?? null, { ...input, filename: u.name }, 'upload', { version, ops: closing })
- else await createItem(env, s, w, { ...input, space: target.space, parent: target.parent, name: u.name, type: 'file' }, 'upload', small, { version, ops: closing })
+ else await createItem(env, s, w, { ...input, space: target.space, parent: target.parent, name: u.name, type: 'file' }, 'upload', small, { version, ops: closing, drive: u.drive })
  await env.BLOBS.delete(u.key)
  return view(env, (await maybe<Upload>(env, 'upload', key))!)
 }
