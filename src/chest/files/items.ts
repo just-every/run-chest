@@ -1,3 +1,5 @@
+import { owner } from '../access'
+import { ownerPredicate } from '../store'
 import { meterOriginal } from '../administration/egress'
 import { policy as contentPolicy } from '../content-security/policy'
 import { memberProjection } from './member-link-controls'
@@ -36,6 +38,8 @@ export async function createItem(env: Bindings, s: Session, w: Who, input: any, 
  unique(await siblings(env, p.space.id, parent), value)
  const type = input.type === 'folder' ? 'folder' : 'file', versions: FileVersion[] = [], drive = more.drive?.source
  if (drive) {
+  owner(s)
+  insist(p.space.id === input.space, 'drive_target_changed', 409)
   insist(p.space.payload.kind === 'team' && p.space.payload.members.length === 1 &&
    p.space.payload.members[0].principal === s.operator.email && p.space.payload.members[0].role === 'manager',
    'drive_destination_must_be_private', 409)
@@ -57,7 +61,8 @@ export async function createItem(env: Bindings, s: Session, w: Who, input: any, 
  const payload: Item = { space: p.space.id, parent, type, name: value, createdBy: s.operator.email, createdAt: drive ? new Date(drive.createdTime).toISOString() : at, updatedAt: drive ? new Date(drive.modifiedTime).toISOString() : at, restricted: !!drive, noDownload: drive?.noDownload ?? false, grants: [], trash: null, versions: [], current: null, ...(drive ? { driveSource: drive } : {}) }
  const row = fresh<Item>('item', versions[0] ? await versionPublication(env, p, payload, versions[0], input) : payload, more.drive?.key)
  const driveReceipt = more.drive ? [{ row: fresh('drive-move-receipt', { item: row.id }, more.drive.marker) }] : []
- await commit(env, s, [{ row }, ...more.ops?.(row) ?? [], ...driveReceipt], { fences: [...p.fences,...more.fences ?? []], changes: [{ item: row.id, space: p.space.id, kind: 'create' }], audits: [{ action: type === 'folder' ? 'folder.create' : arrival === 'created' ? 'file.create' : 'file.upload', object: row.id, detail: { space: p.space.id, parent, version: row.payload.current, arrival, ...(drive ? { driveId: drive.id } : {}) } },...more.audits ?? []] })
+ const publisher = drive ? { ...s, predicate: ownerPredicate(s) } : s
+ await commit(env, publisher, [{ row }, ...more.ops?.(row) ?? [], ...driveReceipt], { fences: [...p.fences,...more.fences ?? []], changes: [{ item: row.id, space: p.space.id, kind: 'create' }], audits: [{ action: type === 'folder' ? 'folder.create' : arrival === 'created' ? 'file.create' : 'file.upload', object: row.id, detail: { space: p.space.id, parent, version: row.payload.current, arrival, ...(drive ? { driveId: drive.id } : {}) } },...more.audits ?? []] })
  if(type === 'file' && !drive){const {runArrival}=await import('../filing/rules');return (await runArrival(env,s,w,row,more.sender)).item}
  return row
 }

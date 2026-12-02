@@ -1349,7 +1349,7 @@ Core · target · **partial** · Cites BASE-OPS-003 · Register R-2
 5. Over-long names are renamed, retried and reported.
 
 **Evidence.** `tests/chest/flows.mjs`; `tests/chest/browser-files.mjs`; `tests/chest/drive-move-in.mjs`
-**Gap.** A reviewed bounded archive import and zip move-in exist. Google API snapshots have an exact agent preview and receipt; vendor discovery, complete histories and broader mapping previews remain.
+**Gap.** A reviewed bounded archive import and zip move-in exist. The agent previews supplied API snapshot bytes and proposed mappings. Apply checks the live destination. Direct agent intake of Takeout ZIPs, vendor discovery and complete histories remain.
 
 #### MIGRATE-008 — Delta catch-up, cutover and rollback
 
@@ -1377,7 +1377,7 @@ Core · target · **partial** · Register R-12
 3. A rerun skips what already arrived.
 
 **Evidence.** `tests/chest/browser-files.mjs`; `tests/chest/drive-move-in.mjs`
-**Gap.** Takeout ZIPs carry files and folders. An owner-backed agent can load Drive API snapshots with current bytes, source metadata, directory users, supported named permissions, trash and per-ID gaps. Direct connection, complete Shared Drive roles, historical revisions, links and delta remain. A live Workspace run is R-12.
+**Gap.** The browser carries Takeout files and folders. An owner-session script requires a separately assembled API snapshot to carry current bytes, source metadata, directory users, supported named permissions and trash, with per-ID gaps. Direct connection, complete Shared Drive roles, historical revisions, links and delta remain. A live Workspace run is R-12.
 
 #### MIGRATE-009 — Drive labels and shared-drive roles
 

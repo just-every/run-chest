@@ -8,6 +8,8 @@ import '../public/chest-zip.js';
 const zip = globalThis.ChestZip;
 const drive = 'application/vnd.google-apps.';
 const nativeExtensions = new Map([[drive + 'document', '.docx'], [drive + 'spreadsheet', '.xlsx'], [drive + 'presentation', '.pptx']]);
+const listKinds = { files: 'drive#fileList', users: 'admin#directory#users', permissions: 'drive#permissionList',
+ revisions: 'drive#revisionList', comments: 'drive#commentList', replies: 'drive#replyList' };
 const roles = new Map([['reader', 'viewer'], ['commenter', 'commenter']]);
 const kinds = ['people', 'folders', 'files', 'shortcuts', 'trash', 'permissions', 'revisions', 'comments', 'replies', 'links', 'archiveEntries'];
 const maxBytes = 4 * 1024 ** 3;
@@ -74,7 +76,8 @@ async function readArchive(file) {
 function records(resource, key, optional = false) {
  if (resource === undefined && optional) return [];
  required(resource && typeof resource === 'object' && !Array.isArray(resource) && !resource.nextPageToken && !resource.incompleteSearch, 'incomplete_google_response');
- const rows = resource[key] ?? (key === 'files' ? undefined : []);
+ required(resource.kind === undefined || resource.kind === listKinds[key], 'invalid_google_response');
+ const rows = resource[key] === undefined && resource.kind === listKinds[key] ? [] : resource[key];
  required(Array.isArray(rows), 'invalid_google_response');
  const seen = new Set();
  for (const row of rows) {
@@ -82,6 +85,22 @@ function records(resource, key, optional = false) {
   seen.add(row.id);
  }
  return rows;
+}
+
+function permissionsFor(file, listed) {
+ const inline = file.permissions === undefined ? [] : records({ permissions: file.permissions }, 'permissions');
+ if (listed === undefined) return inline;
+ const permissions = records(listed, 'permissions');
+ const byId = new Map(permissions.map(p => [p.id, p]));
+ for (const p of inline) {
+  const full = byId.get(p.id);
+  required(full, 'conflicting_permission_inventory');
+  for (const field of ['type', 'role', 'emailAddress', 'view', 'expirationTime', 'pendingOwner', 'deleted']) {
+   required(full[field] === undefined || p[field] === undefined || full[field] === p[field], 'conflicting_permission_inventory');
+  }
+  byId.set(p.id, { ...p, ...full });
+ }
+ return [...byId.values()];
 }
 
 function filename(file, part, used) {
@@ -110,20 +129,22 @@ function filename(file, part, used) {
 
 async function checksum(file, entry, source) {
  const { stream, check } = await zip.open(file, entry);
- const digest = createHash('sha256'), md5 = source.md5Checksum ? createHash('md5') : null;
+ const digest = createHash('sha256');
+ const checks = ['md5', 'sha1'].filter(algorithm => source[algorithm + 'Checksum'] !== undefined)
+  .map(algorithm => [createHash(algorithm), source[algorithm + 'Checksum']]);
  let size = 0;
  for await (const bytes of stream) {
   size += bytes.length;
   required(size <= entry.size, 'incorrect_zip_size');
   digest.update(bytes);
-  md5?.update(bytes);
+  for (const [check] of checks) check.update(bytes);
  }
  check();
  const value = digest.digest('hex');
  required(size === entry.size, 'incorrect_zip_size');
- required(!source.sha256Checksum || source.sha256Checksum === value, 'drive_checksum_mismatch');
- required(!md5 || md5.digest('hex') === source.md5Checksum, 'drive_checksum_mismatch');
- required(source.size === undefined || Number(source.size) === size, 'drive_size_mismatch');
+ required(source.sha256Checksum === undefined || source.sha256Checksum === value, 'drive_checksum_mismatch');
+ required(checks.every(([check, expected]) => check.digest('hex') === expected), 'drive_checksum_mismatch');
+ required(nativeExtensions.has(source.mimeType) || source.size === undefined || Number(source.size) === size, 'drive_size_mismatch');
  return value;
 }
 
@@ -160,6 +181,7 @@ function permissionGap(p, node, file) {
  if (downloads?.itemDownloadRestriction?.restrictedForWriters || downloads?.effectiveDownloadRestrictionWithContext?.restrictedForWriters) {
   return 'writer_download_restriction_cannot_be_matched';
  }
+ if (p.view !== undefined) return 'view_scoped_permission_requires_review';
  if (p.deleted) return 'deleted_principal';
  if (node.trashed) return 'trashed_item_access_withheld';
  if (p.type !== 'user') return `unsupported_${['group', 'domain', 'anyone'].includes(p.type) ? p.type : 'unknown'}_permission`;
@@ -187,12 +209,12 @@ export async function moveDrive({ file, root, space, request, apply, progress = 
  for (const f of entries) {
   const listedPermissions = await archive.json(`permissions/${f.id}.json`);
   const hasPermissions = listedPermissions !== undefined || Array.isArray(f.permissions);
-  const permissions = records(listedPermissions ?? (hasPermissions ? { permissions: f.permissions } : undefined), 'permissions', true);
+  const permissions = permissionsFor(f, listedPermissions);
   const revisions = await archive.json(`revisions/${f.id}.json`);
   const comments = await archive.json(`comments/${f.id}.json`);
   metadata.set(f.id, {
    hasPermissions, permissions, hasRevisions: revisions !== undefined, revisions: records(revisions, 'revisions', true),
-   hasComments: comments !== undefined, comments: records(comments, 'comments', true).map(c => ({ ...c, replies: records({ replies: c.replies }, 'replies') }))
+   hasComments: comments !== undefined, comments: records(comments, 'comments', true).map(c => ({ ...c, replies: c.replies === undefined ? [] : records({ replies: c.replies }, 'replies') }))
   });
  }
  const receipt = { fingerprint, mode: apply ? 'apply' : 'preview', entities: {}, outcomes: [], changes: [], issues: [], elapsedMs: 0 };
@@ -210,15 +232,15 @@ export async function moveDrive({ file, root, space, request, apply, progress = 
  }
  const missed = (kind, id, reason, item) => record(kind, id, 'not_carried', { reason, ...(item ? { item } : {}) });
  const post = (action, body) => api(request, 'POST', target + '/' + action, body);
- async function perform(kind, id, action, item) {
+ async function perform(kind, id, action, item, details = {}) {
   if (!apply) {
-   record(kind, id, 'ready', item ? { item } : {});
+   record(kind, id, 'ready', { ...details, ...(item ? { item } : {}) });
    return true;
   }
   try {
    const result = await action();
    if (result.change) receipt.changes.push({ kind, id, reason: result.change });
-   record(kind, id, result.status, { ...(item ? { item } : {}), ...(result.id ? { destination: result.id } : {}), ...(result.version ? { version: result.version } : {}) });
+   record(kind, id, result.status, { ...details, ...(item ? { item } : {}), ...(result.id ? { destination: result.id } : {}), ...(result.version ? { version: result.version } : {}) });
    return true;
   } catch (error) {
    if (!(error instanceof DriveRequestError) || error.status === 401) throw error;
@@ -234,7 +256,9 @@ export async function moveDrive({ file, root, space, request, apply, progress = 
   if (trail.has(file.id) || trail.size >= 199) return { gap: 'invalid_drive_tree' };
   const parent = file.parents?.length === 1 && file.parents[0];
   if (file.id === root || !validId(parent)) return { gap: 'missing_or_ambiguous_parent' };
+  const inheritsTrash = file.trashed === true && file.explicitlyTrashed === false;
   if (parent === root) {
+   if (inheritsTrash) return { gap: 'trashed_ancestor_missing' };
    const result = { parent, depth: 0, trashed: file.trashed === true, explicitlyTrashed: file.explicitlyTrashed ?? file.trashed === true };
    tree.set(file.id, result);
    return result;
@@ -242,6 +266,7 @@ export async function moveDrive({ file, root, space, request, apply, progress = 
   const previous = byId.get(parent);
   if (previous?.mimeType !== drive + 'folder') return { gap: 'parent_folder_not_in_export' };
   const above = trace(previous, new Set([...trail, file.id]));
+  if (inheritsTrash && !above.gap && !above.trashed) return { gap: 'trashed_ancestor_missing' };
   const result = above.gap ? { gap: above.gap } : {
    parent, depth: above.depth + 1, trashed: above.trashed || file.trashed === true,
    explicitlyTrashed: file.explicitlyTrashed ?? (file.trashed === true && !above.trashed)
@@ -251,17 +276,22 @@ export async function moveDrive({ file, root, space, request, apply, progress = 
  }
 
  progress('Inventorying people and files');
- const personEmails = new Set(), unavailableEmails = new Set();
+ const primaryEmail = user => typeof user.primaryEmail === 'string' ? user.primaryEmail.toLowerCase() : '';
+ const emailCounts = new Map(), unavailableEmails = new Set();
+ for (const u of users) {
+  const email = primaryEmail(u);
+  emailCounts.set(email, (emailCounts.get(email) ?? 0) + 1);
+ }
  if (directory === undefined) receipt.issues.push({ kind: 'people', reason: 'directory_users_not_in_export' });
  for (const user of users) {
-  const email = typeof user.primaryEmail === 'string' ? user.primaryEmail.toLowerCase() : '';
-  if (!email || personEmails.has(email)) {
-   missed('people', user.id, 'missing_or_duplicate_primary_email');
+  const email = primaryEmail(user);
+  if (!email || emailCounts.get(email) !== 1 || user.deletionTime) {
+   missed('people', user.id, user.deletionTime ? 'deleted_workspace_user' : 'missing_or_duplicate_primary_email');
    unavailableEmails.add(email);
    continue;
   }
-  personEmails.add(email);
-  if (!await perform('people', user.id, () => post('person', user)) || user.suspended || user.archived) unavailableEmails.add(email);
+  if (!await perform('people', user.id, () => post('person', user), undefined,
+   { principal: email, active: !user.suspended && !user.archived }) || user.suspended || user.archived) unavailableEmails.add(email);
   if (user.aliases?.length || user.nonEditableAliases?.length) receipt.issues.push({ kind: 'people', id: user.id, reason: 'workspace_aliases_not_activated' });
  }
 
@@ -269,6 +299,7 @@ export async function moveDrive({ file, root, space, request, apply, progress = 
  const names = new Set(), imported = new Set(), permissionJobs = [], trashJobs = [], inheritedTrash = [];
  for (const { f, node } of inOrder) {
   const kind = f.mimeType === drive + 'folder' ? 'folders' : f.mimeType === drive + 'shortcut' ? 'shortcuts' : 'files';
+  const itemMetadata = metadata.get(f.id);
   const entry = kind !== 'folders' ? archive.content(f.id) : undefined;
   const destinationName = filename(f, node.parent, names);
   let gap = node.gap;
@@ -302,8 +333,17 @@ export async function moveDrive({ file, root, space, request, apply, progress = 
    if (destinationName !== f.name) receipt.changes.push({ kind, id: f.id, reason: nativeExtensions.has(f.mimeType) ? 'office_export_or_name_adjustment' : 'destination_name_adjusted' });
    const complete = await perform(kind, f.id, async () => {
     const result = await post('item', { root, id: f.id, parent: node.parent, source, name: destinationName, ...(digest ? { size: entry.size, checksum: digest } : {}) });
+    if (result.grants?.length) {
+     const expected = itemMetadata.permissions.filter(p => !permissionGap(p, node, f) &&
+      !unavailableEmails.has(p.emailAddress.toLowerCase()));
+     for (const grant of result.grants) {
+      if (!expected.some(p => p.emailAddress.toLowerCase() === grant.principal && roles.get(p.role) === grant.role)) {
+       receipt.issues.push({ kind: 'permissions', item: f.id, principal: grant.principal, reason: 'destination_grant_requires_review' });
+      }
+     }
+    }
     return result.status === 'upload' ? uploadContent(request, file, entry, result.upload) : result;
-   });
+   }, undefined, { name: destinationName, parent: node.parent, ...(digest ? { size: entry.size, checksum: digest } : {}) });
    if (complete) imported.add(f.id);
   } else missed(kind, f.id, gap);
   if (node.trashed || f.trashed === true) {
@@ -317,7 +357,6 @@ export async function moveDrive({ file, root, space, request, apply, progress = 
   if (f.webViewLink) missed('links', f.id, 'google_url_requires_cutover');
   if (f.webContentLink) missed('links', f.id, 'google_download_url_requires_cutover');
 
-  const itemMetadata = metadata.get(f.id);
   if (!itemMetadata.hasPermissions && kind !== 'shortcuts') {
    receipt.issues.push({ kind: 'permissions', id: f.id, reason: 'permission_inventory_missing_item_remains_private' });
   }
@@ -355,7 +394,8 @@ export async function moveDrive({ file, root, space, request, apply, progress = 
    receipt.changes.push({ kind: 'permissions', id: p.id, item: fileId, reason: 'source_owner_is_destination_manager' });
    record('permissions', p.id, apply ? 'already_present' : 'ready', { item: fileId });
   } else if (reason) missed('permissions', p.id, reason, fileId);
-  else await perform('permissions', p.id, () => post('permission', { root, id: fileId, permission: p.id, email, role: roles.get(p.role) }), fileId);
+  else await perform('permissions', p.id, () => post('permission', { root, id: fileId, permission: p.id, email, role: roles.get(p.role) }), fileId,
+   { principal: email, role: roles.get(p.role) });
  }
  for (const entry of archive.unused()) {
   // Unrecognized paths may contain customer data. Keep the ZIP entry position as its receipt identifier.

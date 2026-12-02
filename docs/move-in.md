@@ -33,7 +33,8 @@ In Chest the files arrive in a folder named **Google Drive**.
 Use the Drive API snapshot when the company has a directory and needs to
 reconcile individual files, people and permissions. Use one selected Drive
 root per ZIP. Chest consumes saved Google responses and file bytes from a
-read-only capture. It makes no connection to Google during import.
+read-only capture. This command requires the ZIP layout below. A ZIP downloaded
+from Google Takeout currently works only in the browser workflow above.
 
 | ZIP entry | Google response or bytes |
 | --- | --- |
@@ -62,7 +63,9 @@ timeout 10m node scripts/move-in-drive.mjs --export drive.zip --root DRIVE_ROOT_
   > drive-preview.json
 ```
 
-Review the receipt, then repeat the command with
+The preview lists proposed destination names and parents, byte sizes and SHA-256
+digests, and the people and roles for named grants. Chest checks live identity,
+space and sharing policy on apply. Review the receipt, then repeat the command with
 `--apply PREVIEW_FINGERPRINT` and save its output as the apply receipt. The
 fingerprint binds the ZIP bytes, root and destination. Re-running with the same
 inputs skips completed work, resumes outstanding original uploads, and flags
@@ -77,7 +80,9 @@ carry from the file's effective permissions when Chest policy allows them.
 Writer permissions require review because Chest's item editor role also
 confers move, trash and share rights. People from the directory are active
 members or inactive according to their source status.
-Provisioning creates no invitation, session, notice or email. People use their
+Provisioning creates no invitation, session, notice or email. Native operational
+alerts still apply to file changes. For example, crossing 90% of a space's
+storage limit emails its managers when mail is configured. People use their
 normal Chest sign-in. Existing accounts with conflicting names or status
 require review. When the active source owner matches the installation owner by
 email, Chest keeps the existing owner display name and records any difference.

@@ -4,7 +4,7 @@ import { owner } from '../access'
 import { digest } from '../blobs'
 import { insist, type Row } from '../model'
 import { saveResource } from '../organisation/scim-resources'
-import { sessionPredicate } from '../store'
+import { ownerPredicate, sessionPredicate, snapshot } from '../store'
 import { who } from './access'
 import { createItem, place } from './items'
 import { name, type DriveSource, type Item, type Space } from './model'
@@ -40,6 +40,7 @@ async function person(env: Bindings, s: Session, input: any) {
  insist(sourceId(input.id) && emailAddress(email) && typeof displayName === 'string' && displayName.trim() &&
   displayName.length <= 200 && !/[\x00-\x1f\x7f]/.test(displayName) &&
   typeof input.suspended === 'boolean' && (input.archived === undefined || typeof input.archived === 'boolean'), 'invalid_workspace_user')
+ insist(!input.deletionTime, 'deleted_workspace_user', 409)
  const active = !input.suspended && !input.archived
  // The owner is bootstrapped separately. An export cannot rename, deactivate or replace an existing account.
  const external = 'google-workspace:' + input.id
@@ -73,7 +74,10 @@ export async function driveMoveIn(env: Bindings, s: Session, method: string, par
   'drive_destination_must_be_private', 409)
  if (method === 'GET' && !action) return { space: space.id, owner: s.operator.email }
  insist(method === 'POST', 'not_found', 404)
- if (action === 'person') return person(env, s, input)
+ // Bind writes to the same private destination and live owner checked above.
+ const auth = ownerPredicate(s), destination = snapshot(space)
+ const scopedSession = { ...s, predicate: { sql: `(${auth.sql}) AND (${destination.sql})`, params: [...auth.params, ...destination.params] } }
+ if (action === 'person') return person(env, scopedSession, input)
 
  insist(sourceId(input.root) && sourceId(input.id) && input.id !== input.root, 'invalid_drive_id')
  const key = await keyFor(spaceId, input.root, input.id)
@@ -90,22 +94,26 @@ export async function driveMoveIn(env: Bindings, s: Session, method: string, par
    insist(existing.payload.driveSource?.fingerprint === source.fingerprint, 'drive_source_changed', 409)
    const current = existing.payload.versions.find(v => v.id === existing.payload.current)
    insist(existing.payload.space === spaceId && existing.payload.parent === parent && existing.payload.name === filename &&
-    existing.payload.restricted && existing.payload.noDownload === source.noDownload &&
-    (folder ? existing.payload.type === 'folder' : current?.checksum === input.checksum),
+    (!existing.payload.trash || source.explicitlyTrashed) && existing.payload.restricted && existing.payload.noDownload === source.noDownload &&
+    (folder ? existing.payload.type === 'folder' : current?.id === existing.payload.versions[0]?.id && current?.checksum === input.checksum),
     'drive_target_changed', 409)
-   return result(existing, 'already_present')
+   return { ...result(existing, 'already_present'), grants: existing.payload.grants.map(({ principal, role }) => ({ principal, role })) }
   }
   const marker = await keyFor(key, 'item')
   insist(!await maybe(env, 'drive-move-receipt', marker), 'drive_item_removed_in_chest', 409)
   const location = { space: spaceId, parent, name: filename }
-  if (folder) return result(await createItem(env, s, w, { ...location, type: 'folder' }, 'upload', undefined,
+  if (folder) return result(await createItem(env, scopedSession, w, { ...location, type: 'folder' }, 'upload', undefined,
    { drive: { key, marker, source } }), 'added')
-  return { status: 'upload', upload: await begin(env, s, w, {
+  return { status: 'upload', upload: await begin(env, scopedSession, w, {
    ...location, size: input.size, checksum: input.checksum, lastModified: Date.parse(source.modifiedTime)
   }, { key, marker, source }) }
  }
 
  insist(existing?.payload.driveSource && existing.payload.space === spaceId, 'drive_item_missing', 404)
+ // A move, edit or revocation between inspection and commit invalidates this operation.
+ const itemState = snapshot(existing)
+ const predicate = scopedSession.predicate
+ const itemSession = { ...scopedSession, predicate: { sql: `(${predicate.sql}) AND (${itemState.sql})`, params: [...predicate.params, ...itemState.params] } }
  const source = existing.payload.driveSource
  if (action === 'trash') {
   insist(source.explicitlyTrashed, 'drive_item_not_trashed', 409)
@@ -116,7 +124,7 @@ export async function driveMoveIn(env: Bindings, s: Session, method: string, par
    return { status: 'already_present' }
   }
   insist(!existing.payload.trash, 'drive_target_changed', 409)
-  const scoped = withCommitAttachment(s, {
+  const scoped = withCommitAttachment(itemSession, {
    ops: () => [{ row: fresh('drive-move-receipt', { item: key }, marker) }]
   })
   await trash(env, scoped, w, key, source.trashedTime ? new Date(source.trashedTime).toISOString() : undefined)
@@ -136,11 +144,11 @@ export async function driveMoveIn(env: Bindings, s: Session, method: string, par
    insist(existing.payload.grants.some(g => g.principal === email && g.role === input.role && !g.expires), 'drive_grant_conflict', 409)
    // Run current sharing policy even when this permission was already applied.
   }
-  const scoped = withCommitAttachment(s, {
+  const scoped = withCommitAttachment(itemSession, {
    fences: [target.space],
    ops: () => [{ row: fresh('drive-move-receipt', { item: key, fingerprint: grantFingerprint }, marker) }]
   })
-  const shared = await share(env, scoped, w, key, { principal: email, role: input.role }, true)
+  const shared = await share(env, scoped, w, key, { principal: email, role: input.role }, { recorded: !!previous })
   return { status: shared.revision === existing.revision ? 'already_present' : 'added' }
  }
  insist(false, 'not_found', 404)

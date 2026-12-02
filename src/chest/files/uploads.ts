@@ -34,6 +34,7 @@ async function view(env: Bindings, row: Row<Upload>) {
 }
 export async function begin(env: Bindings, s: Session, w: Who, input: any, drive?: DriveUpload) {
  const target = await allowedTarget(env, w, input), value = name(input.name), size = input.size, lastModified = Number.isSafeInteger(input.lastModified) ? input.lastModified : 0
+ if (drive) insist(target.space === input.space, 'drive_target_changed', 409)
  insist(Number.isSafeInteger(size) && size > 0, 'invalid_size'); insist(size <= MAX, 'file_too_large', 413)
  insist(input.checksum === undefined || (typeof input.checksum === 'string' && /^[0-9a-f]{64}$/.test(input.checksum)), 'invalid_checksum')
  if (!target.item) unique(await siblings(env, target.space, target.parent), value)
@@ -69,6 +70,7 @@ export async function complete(env: Bindings, s: Session, w: Who, key: string) {
  const row = await mine(env, w, key), u = row.payload
  if (u.state === 'complete') return view(env, row)
  const target = await allowedTarget(env, w, u), received = (await parts(env, key)).sort((a, b) => a.payload.n - b.payload.n)
+ if (u.drive) insist(target.space === u.space, 'drive_target_changed', 409)
  insist(received.length === count(u) && received.every((p, i) => p.payload.n === i + 1 && p.payload.size === expected(u, i + 1)), 'upload_incomplete', 409)
  if (!await env.BLOBS.head(u.key)) await env.BLOBS.resumeMultipartUpload(u.key, u.multipart).complete(received.map(p => ({ partNumber: p.payload.n, etag: p.payload.etag })))
  const closing = (made: Row<Item>): Op[] => [{ row: next(row, { ...u, state: 'complete', result: { item: made.id, version: made.payload.current! } }), previous: row }, ...received.map(p => ({ row: p, previous: p, remove: true }))]
@@ -84,7 +86,7 @@ export async function complete(env: Bindings, s: Session, w: Who, key: string) {
  }
  const input = { ...(u.filing ? { schema:u.filing.schema, fields:u.filing.fields, owner:u.filing.owner } : {}), checksum: u.checksum ?? undefined, size: u.size }
  if (u.item) await addVersion(env, s, w, u.item, small ?? null, { ...input, filename: u.name }, 'upload', { version, ops: closing })
- else await createItem(env, s, w, { ...input, space: target.space, parent: target.parent, name: u.name, type: 'file' }, 'upload', small, { version, ops: closing, drive: u.drive })
+ else await createItem(env, s, w, { ...input, space: u.drive ? u.space : target.space, parent: target.parent, name: u.name, type: 'file' }, 'upload', small, { version, ops: closing, drive: u.drive })
  await env.BLOBS.delete(u.key)
  return view(env, (await maybe<Upload>(env, 'upload', key))!)
 }

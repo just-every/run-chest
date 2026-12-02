@@ -26,7 +26,8 @@
         "node tests/chest/duplicate-reconciliation.mjs",
         "node tests/chest/backup-archive.mjs",
         "node tests/chest/erasure.mjs",
-        "node tests/chest/erasure-archive.mjs"
+        "node tests/chest/erasure-archive.mjs",
+        "node --test tests/chest/drive-reconciliation.mjs"
       ]
     },
     {
@@ -167,6 +168,7 @@
     "tests/chest/browser-upload-protection.mjs": [],
     "tests/chest/bulk.mjs": [],
     "tests/chest/collection.mjs": [],
+    "tests/chest/drive-reconciliation.mjs": [],
     "tests/chest/duplicate-reconciliation.mjs": [],
     "tests/chest/erasure-archive.mjs": [],
     "tests/chest/erasure.mjs": [],

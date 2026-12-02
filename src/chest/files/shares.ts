@@ -33,7 +33,7 @@ async function expiryOps(env: Bindings, item: string, principal: string, grant?:
  const payload: Expiry = { item, principal, expires: grant.expires, by: grant.by }
  return [old ? { row: next(old, payload), previous: old } : { row: fresh('expiry', payload, expiryKey(item, principal)) }]
 }
-export async function share(env: Bindings, s: Session, w: Who, key: string, input: any, silentImport = false) {
+export async function share(env: Bindings, s: Session, w: Who, key: string, input: any, silentImport?: { recorded: boolean }) {
  const ctx = await context(env, w, key), item = ctx.chain.at(-1)!; demand(ctx, 'share')
  const r = role(input.role, shareRoles); insist(rank[r] <= rank[ctx.state.role!], 'role_above_own', 403)
  const { principal, emails } = await recipients(env, input.principal); insist(principal !== s.operator.email, 'cannot_share_with_self')
@@ -44,6 +44,10 @@ export async function share(env: Bindings, s: Session, w: Who, key: string, inpu
   const existing = item.payload.grants.find(g => g.principal === principal)
   if (existing) {
    insist(existing.role === r && !existing.expires, 'drive_grant_conflict', 409)
+   if (!silentImport.recorded) {
+    // Reconciliation also consumes the source permission when the native grant already matches.
+    await commit(env, s, [], { fences: [...ctx.fences, ...memberFences, ...policy.fences, importedPerson!] })
+   }
    return item
   }
  }
