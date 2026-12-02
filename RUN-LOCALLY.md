@@ -73,7 +73,11 @@ with exit 3 and a message naming the field.
 ## Run on Cloudflare with mail off
 
 Use `MAIL_PROVIDER=none rer deploy --dry-run` to plan an installation with no
-mail sender or key. Use the same setting for the deployment. From the checkout
+mail sender or key. A deploy with no mail setting at all (no `MAIL_PROVIDER`,
+`MAIL_FROM`, `MAIL_RELAY_URL`, `MAIL_API_KEY`, `SENDGRID_API_KEY`,
+`RESEND_API_KEY` or `MAIL_ACCOUNT_ID`) is the same, unless the computer is
+connected to a Run Edit Run Business: then `rer deploy` asks the Business for its
+relay sender and sign-in mail goes through the relay to the Business owner. Use the same setting for the deployment. From the checkout
 that deployed it, run `rer signin` with that deployment’s Cloudflare access to
 get a one-time owner link. Email sign-in, staff invitations and other outbound
 email stay unavailable until an email provider is configured.

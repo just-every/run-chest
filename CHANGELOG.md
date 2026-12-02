@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **A first deploy with no mail settings.** `rer deploy` with no mail provider, sender or key no longer stops at "Hosted Chest signs people in by email". From a computer connected to a Run Edit Run Business it asks the Business for its relay sender, and sign-in mail goes through the relay to the Business owner; from any other computer it deploys with mail off (`MAIL_PROVIDER=none`) and prints the `rer signin` command. A chosen provider is checked and deployed as before.
+
 - Local setup can install the pinned Collabora CODE service. After owner confirmation, opening or creating an Office file uses Collabora. Chest reports editor outages on the file and in Administration while keeping retained originals available.
 
 - Verified guests can resume large uploads from their shared folder after a lost connection or reload. Chest checks the same invitation and verified email at each step, attributes the published original to the guest, and blocks completion if the invitation is revoked.

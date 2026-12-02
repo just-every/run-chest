@@ -301,7 +301,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "3a193dd5cb66501d4ff123d449a9ababd794a29770b5bce94cef5d91edcc1df8",
+      "sha256": "db5de44f50d25f98c85afcb8b11288e17d588d20e8216a6db3e4e61596fa5477",
       "executable": false
     },
     "CLAUDE.md": {
@@ -1121,7 +1121,7 @@
       "executable": false
     },
     "RUN-LOCALLY.md": {
-      "sha256": "8e684fa4f3b54425418908ce9abaf83f7c0f60d1f94f7aaae5a565a7a6124f35",
+      "sha256": "079b958c663f32b609031ee677bad3e19d34db25cd3014a70318a498b9e4c003",
       "executable": false
     },
     "scripts/backup/accounting-journal.mjs": {
@@ -1961,7 +1961,7 @@
       "executable": false
     },
     "scripts/installer/deploy.mjs": {
-      "sha256": "baebce0680eee7d693541f40e7d4f8cb4dd588634e58016bd952ac8b5d2fdb14",
+      "sha256": "53d67ead83ebec077ffb276ea5fb17a5c5d095a0032137b424441cbbfdebbfe1",
       "executable": false
     },
     "scripts/installer/local.mjs": {

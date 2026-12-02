@@ -47,6 +47,12 @@ export function mailSettings(env) {
   return settings;
 }
 
+// The mail inputs a person gives. With none of them, mail is rer's to decide: from a computer connected to a Run Edit Run
+// Business it asks for the relay sender; otherwise it deploys with mail off (MAIL_PROVIDER=none, sign in with rer signin).
+// The declaration then lists the relay's four settings as Base's template does, so rer can bind either.
+const mailInputs = ['MAIL_PROVIDER', 'MAIL_FROM', 'MAIL_RELAY_URL', 'MAIL_API_KEY', 'SENDGRID_API_KEY', 'RESEND_API_KEY', 'MAIL_ACCOUNT_ID'];
+const relaySettings = ['MAIL_PROVIDER', 'MAIL_FROM', 'MAIL_RELAY_URL', 'MAIL_API_KEY'];
+
 export const deploy = lifecycle => {
   const base = ownerDeploy('deploy.json', lifecycle);
   return Object.assign(async context => {
@@ -54,7 +60,8 @@ export const deploy = lifecycle => {
     // Removing a deployment or changing one secret keeps the mail the Worker already has.
     if (options.remove || options.setSecret || options.unsetSecret || options.rotateSecret || options.reopenInstallationKey) return base(context);
     let mail;
-    try { mail = process.env.MAIL_PROVIDER?.trim() === 'none' ? { provider: 'none' } : mailSettings(process.env); }
+    const chosen = mailInputs.some(name => process.env[name]?.trim());
+    try { mail = !chosen ? { provider: undefined } : process.env.MAIL_PROVIDER?.trim() === 'none' ? { provider: 'none' } : mailSettings(process.env); }
     catch (error) {
       // A dry run still builds and checks everything else, and says what a real deploy needs.
       if (!options.dryRun) throw error;
@@ -62,11 +69,16 @@ export const deploy = lifecycle => {
       return base(context);
     }
     const declaration = JSON.parse(await readFile(join(root, 'deploy.json'), 'utf8'));
-    declaration.vars.MAIL_PROVIDER = mail.provider;
     if (process.env.CHEST_OUTBOUND_HOSTS?.trim()) declaration.vars.CHEST_OUTBOUND_HOSTS = process.env.CHEST_OUTBOUND_HOSTS.trim();
-    if (mail.provider === 'none') {
+    if (mail.provider === undefined) {
+      // deploy.json's mail vars are only what rer verify serves locally: rer binds the mail it decides on instead.
+      for (const name of relaySettings) delete declaration.vars[name];
+      for (const binding of relaySettings) if (!declaration.secrets.some(item => item.binding === binding)) declaration.secrets.push({ binding, environment: binding, optional: true });
+    } else if (mail.provider === 'none') {
+      declaration.vars.MAIL_PROVIDER = mail.provider;
       delete declaration.vars.MAIL_FROM;
     } else {
+      declaration.vars.MAIL_PROVIDER = mail.provider;
       declaration.vars.MAIL_FROM = mail.from;
       if (mail.relayUrl) declaration.vars.MAIL_RELAY_URL = mail.relayUrl;
       if (mail.accountId) declaration.vars.MAIL_ACCOUNT_ID = mail.accountId;
