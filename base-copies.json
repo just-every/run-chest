@@ -65,7 +65,7 @@
       },
       "acknowledged": {
         ".github/workflows/verify.yml": {
-          "sha256": "a82a74bffa6f935091d8c7286298ef26cb9edb62d9e653c0b81148199b9f4ad7",
+          "sha256": "29ac7ea341165131a1ddc84e09302ca7ada57a18c6aaf5e05db45574d9081fbd",
           "mode": "100644"
         }
       }
@@ -1162,7 +1162,16 @@
       },
       "originFiles": [
         "foundation/template/scripts/installer/seed.mjs"
-      ]
+      ],
+      "adapted": {
+        "scripts/installer/seed.mjs": "8b925fa5ffaa577df9f2e4ebab6ede8af5155baa"
+      },
+      "acknowledged": {
+        "scripts/installer/seed.mjs": {
+          "sha256": "f03a76a8348b391328d093d6f3c47cda0867a75465f44b0235ee8f4cff2c95be",
+          "mode": "100644"
+        }
+      }
     },
     {
       "path": "scripts/installer/ui/background.svg",
@@ -2074,7 +2083,16 @@
         "modules/agent-door/transport.ts",
         "modules/agent-door/types.ts",
         "modules/agent-door/wire.ts"
-      ]
+      ],
+      "adapted": {
+        "src/modules/agent-door/credentials.ts": "8b925fa5ffaa577df9f2e4ebab6ede8af5155baa"
+      },
+      "acknowledged": {
+        "src/modules/agent-door/credentials.ts": {
+          "sha256": "3142bda81a5ff37d225970f45b17f605c7461f915fde55f24f7c94521045160f",
+          "mode": "100644"
+        }
+      }
     },
     {
       "path": "src/modules/business-settings",
