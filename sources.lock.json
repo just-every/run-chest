@@ -709,7 +709,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "fa4f23621f5a7f9452e08d08a1a90b297666b977afe48f44bcc012f11efe1ef0",
+      "sha256": "a2f21c1d0057b0cdca1b8b48a79f6e3489916deeec0ca8a46903a9f142c96f11",
       "executable": false
     },
     "packaging.json": {
@@ -717,7 +717,7 @@
       "executable": false
     },
     "pnpm-lock.yaml": {
-      "sha256": "2d093aab60d493f5995463fdfafd63ad4f7904ab7c8292ada75f09b30b503895",
+      "sha256": "34fa5d53c95ad8b9ca960cb9ef52d1851b88823c614731cb6e29751847fb62fb",
       "executable": false
     },
     "public/brand/apple-touch-icon.png": {
@@ -2485,7 +2485,7 @@
       "executable": false
     },
     "src/chest/blobs.ts": {
-      "sha256": "bb3310793c30d2808cf841e2cb51fbf7260efcb4c81dfd32ac9a8997b0ff4937",
+      "sha256": "00460a740ff00343504a677dc4c85d8ac2fe430665d077a184b2907887ac5217",
       "executable": false
     },
     "src/chest/bulk/api.ts": {
@@ -2609,11 +2609,11 @@
       "executable": false
     },
     "src/chest/files/api.ts": {
-      "sha256": "d957dd5bee4e1c838e7b4aedd074c5598d578852459d1b94ab57fc3443249857",
+      "sha256": "2efc94355568cf8aaf6d3275342db48791970bce86f0371469db32728430c08b",
       "executable": false
     },
     "src/chest/files/archive-preview.ts": {
-      "sha256": "ebd5b32e8eb35e52fa1654902943f2d96c623fe288c0c56b8131b859f401af79",
+      "sha256": "7764f9a0eec129e3f12fe24a5ecaee87f4997a447c41e266df77ed7ae82ac735",
       "executable": false
     },
     "src/chest/files/capability.ts": {
@@ -2642,6 +2642,10 @@
     },
     "src/chest/files/dropbox-movein.ts": {
       "sha256": "536a260d200e033059bdb45863075ab0c28ba7cff0c4f0775ca61d0efab68609",
+      "executable": false
+    },
+    "src/chest/files/email-preview.ts": {
+      "sha256": "f4262f7689ac376980d559eb5fb2e80eee00faab70bd9d3bd8ef03f5757931df",
       "executable": false
     },
     "src/chest/files/exposure.ts": {
@@ -2681,7 +2685,7 @@
       "executable": false
     },
     "src/chest/files/items.ts": {
-      "sha256": "c70c5c32f25b5d7d839af43485ea04f5d7813933cad82b5e8a6ff948ab4c4469",
+      "sha256": "92939b887f6c00d7d9717c23e11770665debf22e2e7ccb18039f4fc648ecc06e",
       "executable": false
     },
     "src/chest/files/link-archive.ts": {
@@ -2716,6 +2720,10 @@
       "sha256": "4349a500029269801e7ca032dc3bd2b1450f91c05087443bbd9b491a53fa8e85",
       "executable": false
     },
+    "src/chest/files/msg-preview.ts": {
+      "sha256": "2343da758275a428e51ad40c7b01c305a8c42bcd3123fdfbb1146c000ab715a5",
+      "executable": false
+    },
     "src/chest/files/notify.ts": {
       "sha256": "b3ab900d61d5f14b4c1cb45bfe3e804116d05eefc0c75a9db0a12830c40c86aa",
       "executable": false
@@ -2730,6 +2738,10 @@
     },
     "src/chest/files/policy-suspensions.ts": {
       "sha256": "5796c8e484f8ac109877705cf689d4914f8fbc94a0082282b7640cd4bf1e4ee3",
+      "executable": false
+    },
+    "src/chest/files/preview-source.ts": {
+      "sha256": "5eb39ecacbdd4e095ac590862ab8249a829dab5f11fa9dc6b429f395e801c1dd",
       "executable": false
     },
     "src/chest/files/public-links.ts": {
@@ -2836,6 +2848,10 @@
       "sha256": "804c6084b31a94bc7fe38dc4c202f1766b82b6b752d67739eb8e4643d6867206",
       "executable": false
     },
+    "src/chest/files/ui-email-preview.ts": {
+      "sha256": "545c6129edaff8ec2eca338527fa99335e7a373037a63768af2d3f25a31b6d1f",
+      "executable": false
+    },
     "src/chest/files/ui-folder-metadata.ts": {
       "sha256": "3ce57de84afd2f6028b2461b08a6d3951e42a3a2af5222003461d56c46d9db58",
       "executable": false
@@ -2849,7 +2865,7 @@
       "executable": false
     },
     "src/chest/files/ui-item.ts": {
-      "sha256": "649857c041cb96a2635329b832e18e4d3c2c6a59a460eada36a30aa728d91d1e",
+      "sha256": "fa9a332d60d537a6832ef8d13a30ea8916fba39ed760c1cd515732f8de5b4112",
       "executable": false
     },
     "src/chest/files/ui-link-form.ts": {
@@ -2877,7 +2893,7 @@
       "executable": false
     },
     "src/chest/files/ui-panel.ts": {
-      "sha256": "8d4d1dfdf4812ad3a8eb062b935724633f5d35d5fc66432a8a6c4987594762e3",
+      "sha256": "d3d28f9bd88a139f35ea4d09eed120b5c14de5cf1c747e4037d23f39134bb09e",
       "executable": false
     },
     "src/chest/files/ui-public.ts": {
@@ -6304,6 +6320,10 @@
       "sha256": "944ed373ae1dd570456a506a2dc704807dd3d4051e390b6ca860ba3869220a93",
       "executable": false
     },
+    "tests/chest/browser-email-preview.mjs": {
+      "sha256": "f6764f3b447af30babeaf91afee56365eb6f5a0660de3af458817e0414758a3d",
+      "executable": false
+    },
     "tests/chest/browser-erasure.mjs": {
       "sha256": "eaad6270e29d937e5c4ca1d212cef961313684d432d1d106d333174b68bd69b3",
       "executable": false
@@ -6522,6 +6542,10 @@
     },
     "tests/chest/integrations.mjs": {
       "sha256": "02eda74f9d7ee03c93d27b664d381def13a66be0c5d3e790a9542f2145af26c2",
+      "executable": false
+    },
+    "tests/chest/invoice.msg": {
+      "sha256": "ba66ef451ccea13c2443ade624baaad3143aea294c5f8dcc1533e2a0aac29e4e",
       "executable": false
     },
     "tests/chest/journey.mjs": {
@@ -6805,7 +6829,7 @@
       "executable": false
     },
     "verification.json": {
-      "sha256": "9a4df7e6ac8fa1c3ecc9e167f3a20e2d990614c0dc6bfa66b20115ffbc95a903",
+      "sha256": "57c6bdcc3075319ff8f1d7978e9957581944febd80634fc25dc0cbc9e2334550",
       "executable": false
     },
     "vite.config.ts": {
