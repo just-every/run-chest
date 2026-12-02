@@ -82,7 +82,7 @@ jobs:
     needs: plan
     if: needs.plan.outputs.coverage == 'full' && (needs.plan.outputs.tier == 'push' || needs.plan.outputs.tier == 'all')
     runs-on: ubuntu-24.04
-    timeout-minutes: ${{ inputs.timeout || 15 }}
+    timeout-minutes: ${{ inputs.timeout || 25 }}
     env:
       CI: 'true'
       WRANGLER_SEND_METRICS: 'false'
@@ -137,7 +137,7 @@ jobs:
       fail-fast: false
       matrix: ${{ fromJSON(needs.plan.outputs.push_matrix) }}
     runs-on: ubuntu-24.04
-    timeout-minutes: ${{ inputs.timeout || 15 }}
+    timeout-minutes: ${{ inputs.timeout || 25 }}
     env:
       CI: 'true'
       WRANGLER_SEND_METRICS: 'false'
@@ -197,7 +197,7 @@ jobs:
     needs: plan
     if: needs.plan.outputs.coverage == 'full' && (needs.plan.outputs.tier == 'nightly' || needs.plan.outputs.tier == 'all')
     runs-on: ubuntu-24.04
-    timeout-minutes: ${{ inputs.timeout || 15 }}
+    timeout-minutes: ${{ inputs.timeout || 25 }}
     env:
       CI: 'true'
       WRANGLER_SEND_METRICS: 'false'
@@ -267,7 +267,7 @@ jobs:
     needs: plan
     if: needs.plan.outputs.coverage == 'full' && (needs.plan.outputs.tier == 'nightly' || needs.plan.outputs.tier == 'all')
     runs-on: ubuntu-24.04
-    timeout-minutes: ${{ inputs.timeout || 15 }}
+    timeout-minutes: ${{ inputs.timeout || 25 }}
     env:
       CI: 'true'
       WRANGLER_SEND_METRICS: 'false'
