@@ -9,6 +9,7 @@ import {command,serving,key} from './local.mjs';
 import {browserFlow} from './browser-flow.mjs';
 import {restoreJourney} from './restore.mjs';
 import {firstRunJourney} from './first-run.mjs';
+import {companyFirstRunJourney} from './company-first-run.mjs';
 // Chromium 153 hosts the PDF viewer out of process (PdfOopif), with no top-level <embed>; the preview check talks to
 // the in-page viewer, so it keeps that one.
 const pdfEmbed=['--disable-features=PdfOopif'];
@@ -18,6 +19,7 @@ const socket=createServer();await new Promise(r=>socket.listen(0,'127.0.0.1',r))
 const scratch=await mkdtemp(join(tmpdir(),'chest-restore-')),target=join(scratch,'target');let server,browser,ownerPage,expected,oldCookie;
 try{
  await firstRunJourney(root,port);
+ await companyFirstRunJourney(root,port);
  await command(root,['describe']);await command(root,['check','--profile','first-party']);await command(root,['install']);
  await command(root,['setup','--owner-email','owner@example.test','--port',String(port)]);const privateBefore=await readFile('.dev.vars','utf8');await command(root,['setup','--owner-email','owner@example.test','--port',String(port)]);assert.ok(await readFile('.dev.vars','utf8')===privateBefore,'setup preserves private settings');
  server=await serving(root,'dev',port);const devKey=await key(root);browser=await chromium.launch({channel:'chromium',headless:true,args:['--use-mock-keychain','--password-store=basic',...pdfEmbed]});await mkdir('test-results',{recursive:true});let result;

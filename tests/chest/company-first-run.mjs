@@ -1,0 +1,113 @@
+import assert from 'node:assert/strict';
+import {mkdir, readFile, writeFile} from 'node:fs/promises';
+import {join} from 'node:path';
+import {chromium} from '@playwright/test';
+import {PDFDocument} from 'pdf-lib';
+import {browserSignIn, command, json, key, serving} from './local.mjs';
+
+export async function companyFirstRunJourney(root, port) {
+ const origin = `http://127.0.0.1:${port}`;
+ const answers = '.rer/local/company-proof.json';
+ const company = {
+  name: 'Alder Survey Co.', website: 'alder-survey.example', timeZone: 'America/Denver',
+  fileRequest: {title: 'Send documents to Alder Survey Co.', message: 'Upload a PDF of your site plan or signed survey brief.'},
+ };
+ const writeAnswers = input => writeFile(join(root, answers), JSON.stringify({
+  OWNER_EMAIL: 'owner@alder-survey.example', company: input,
+ }), {mode: 0o600});
+ const setup = () => command(root, ['setup', '--answers', answers, '--port', String(port)]);
+ const tracked = ['src/branding.json', 'src/first-run.json'];
+ const files = () => Promise.all(tracked.map(path => readFile(join(root, path), 'utf8')));
+ const original = await files();
+ let browser, server;
+ try {
+  await mkdir(join(root, '.rer/local'), {recursive: true, mode: 0o700});
+  await writeAnswers(company);
+  const output = await setup();
+  assert.ok(output.includes('Company applied:') && output.includes('Company assumed') && output.includes('public upload request'));
+  const first = await files();
+  const branding = JSON.parse(first[0]);
+  assert.equal(branding.name, company.name);
+  assert.equal(branding.timeZone, company.timeZone);
+  assert.equal(branding.contact.website, 'https://alder-survey.example');
+  await setup();
+  assert.deepEqual(await files(), first, 'identical answers keep source bytes');
+
+  server = await serving(root, 'dev', port);
+  browser = await chromium.launch({channel: 'chromium', headless: true});
+  const owner = await browser.newPage({viewport: {width: 1440, height: 900}});
+  try {
+   await owner.goto((await readFile(join(root, '.rer/local/open-url'), 'utf8')).trim());
+   await owner.waitForURL('**/app/files');
+  } catch { throw Error('Company owner did not open Files directly; private navigation details withheld'); }
+  const spaces = owner.getByRole('list', {name: 'Spaces'});
+  const spaceLink = spaces.getByRole('link', {name: company.name, exact: true});
+  await spaceLink.waitFor();
+  assert.equal(await spaceLink.count(), 1);
+  const spacePath = await spaceLink.getAttribute('href');
+  const spaceId = spacePath.split('/').at(-1);
+  await spaceLink.click();
+  const incoming = owner.getByRole('link', {name: 'Incoming files', exact: true}).first();
+  await incoming.waitFor();
+  const folder = await incoming.getAttribute('href');
+  const folderId = folder.split('/').at(-1);
+  const [application] = await json(owner, origin, '/audit?action=first_run.applied');
+  assert.equal(application.actor, 'chest:installer');
+
+  let requestPath;
+  for (const width of [1440, 390]) {
+   const customer = await browser.newPage({viewport: {width, height: 900}});
+   try {
+    await customer.goto(origin);
+    await customer.getByRole('heading', {name: company.name, exact: true}).waitFor();
+    const send = customer.getByRole('link', {name: 'Send files', exact: true});
+    requestPath = await send.getAttribute('href');
+    await send.click();
+    await customer.getByRole('heading', {name: company.fileRequest.title}).waitFor();
+    await customer.getByText(company.fileRequest.message, {exact: true}).waitFor();
+    assert.ok(!(await customer.locator('main').innerText()).includes('owner@alder-survey.example'));
+    assert.ok(await customer.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    assert.equal((await customer.request.get(origin + '/api/chest/items/' + folderId)).status(), 401);
+    if (width === 390) {
+     const pdf = await PDFDocument.create();
+     pdf.addPage();
+     await customer.getByLabel('Files', {exact: true}).setInputFiles({
+      name: 'site-plan.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await pdf.save()),
+     });
+     await customer.getByRole('button', {name: 'Upload', exact: true}).click();
+     await customer.getByRole('heading', {name: 'Files received', exact: true}).waitFor();
+    }
+   } catch { throw Error('The signed-out upload journey failed; private request details withheld'); }
+   finally { await customer.close(); }
+  }
+  await owner.goto(origin + folder);
+  await owner.getByText('site-plan.pdf', {exact: true}).first().waitFor();
+  const staff = await browser.newPage();
+  await browserSignIn(staff, origin, await key(root), 'member');
+  assert.equal(await staff.getByRole('list', {name: 'Spaces'}).getByRole('link', {name: company.name}).count(), 0);
+  await json(owner, origin, `/spaces/${spaceId}/member`, {action: 'add', principal: 'member@dev.localhost', role: 'viewer'});
+  await staff.goto(origin + folder);
+  await staff.getByText('site-plan.pdf', {exact: true}).first().waitFor();
+  await json(owner, origin, `/items/${folderId}/rename`, {name: 'Reviewed intake'});
+  await json(owner, origin, `/file-requests/${application.detail.request}/close`, {});
+  assert.equal((await fetch(origin + requestPath)).status, 410);
+  await server.stop();
+  server = undefined;
+
+  await writeAnswers({...company, fileRequest: {...company.fileRequest, title: 'A different published title'}});
+  await setup();
+  server = await serving(root, 'dev', port);
+  await owner.goto(origin + spacePath);
+  await owner.getByRole('link', {name: 'Reviewed intake', exact: true}).first().waitFor();
+  assert.equal((await json(owner, origin, '/audit?action=first_run.applied')).length, 1);
+  assert.ok(!(await (await fetch(origin)).text()).includes('>Send files<'));
+  assert.equal((await fetch(origin + requestPath)).status, 410);
+  console.log('Company Files opened directly; signed-out file request passed at 1440 and 390, and the owner and granted staff saw the submission.');
+  console.log('Identical setup kept source bytes. Revised setup kept the renamed folder, closed request and single installer audit event.');
+ } finally {
+  await browser?.close();
+  await server?.stop();
+  await Promise.all(tracked.map((path, index) => writeFile(join(root, path), original[index])));
+ }
+ await command(root, ['reset', '--yes']);
+}

@@ -6,6 +6,9 @@ import { sweepIntegrations } from './chest/integrations/webhooks'
 import { sweepBackups } from './chest/backups/service'
 import { collectionSweep } from './chest/collection'
 import { withDemo } from './modules/demo/index.mjs'
+import { withFirstRun, type FirstRunContent } from '@runeditrun/rer/modules/first-run'
+import firstRun from './first-run.json'
+import { applyFirstRun, completeFirstRunClaim, firstRunHome } from './chest/first-run'
 import start from '@tanstack/react-start/server-entry'
 import { Hono } from 'hono'
 import { apiResponse } from './chest/api'
@@ -29,6 +32,7 @@ import { seedDemo } from './demo'
 
 const api = new Hono<{ Bindings: Bindings }>()
 api.get('/health', (context) => context.json({ status: 'ok', ...deploymentHealth(context.env) }))
+const firstContent = (firstRun as { content?: FirstRunContent }).content
 
 function documentResponse(response: Response): Response {
   if (!(response.headers.get('content-type') ?? '').includes('text/html')) return response
@@ -38,7 +42,7 @@ function documentResponse(response: Response): Response {
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers })
 }
 
-export default withDemo(withOutboundPolicy({
+export default withDemo(withFirstRun(withOutboundPolicy({
   async scheduled(_controller, original) { await Promise.all([sweepIntegrations(runtimeBindings(original)),sweepBackups(runtimeBindings(original)),collectionSweep(runtimeBindings(original)),sweepLinkRepairs(runtimeBindings(original)),sweepAgents(runtimeBindings(original)),sweepSignatures(runtimeBindings(original))]) },
   async email(message, env) { await receiveIntake(runtimeBindings(env), message) },
   async fetch(request, original, execution) {
@@ -54,7 +58,9 @@ export default withDemo(withOutboundPolicy({
       if (agent) return documentResponse(agent)
     }
     if(new URL(request.url).pathname.startsWith('/app') || new URL(request.url).pathname.startsWith('/api/chest'))execution.waitUntil(Promise.all([sweepBackups(env),collectionSweep(env),sweepLinkRepairs(env),sweepAgents(env),sweepSignatures(env)]))
-    const publicPage = await setupStateResponse(request, env) ?? await lobbyResponse(request, env, identity)
+    const publicPage = await setupStateResponse(request, env)
+      ?? (firstContent && await firstRunHome(request, env))
+      ?? await lobbyResponse(request, env, identity)
     if (publicPage) return documentResponse(publicPage)
     const wopi = await wopiResponse(request,env);if(wopi)return documentResponse(wopi)
     const signing = await signResponse(request, env)
@@ -64,9 +70,12 @@ export default withDemo(withOutboundPolicy({
     const provisioning = await scimResponse(request, env)
     if (provisioning) return provisioning
     const auth = await authResponse(request, env)
-    if (auth) return documentResponse(auth)
+    if (auth) {
+      if (firstContent) await completeFirstRunClaim(env, request, auth)
+      return documentResponse(auth)
+    }
     const product = await integrationsResponse(request, env) ?? await apiResponse(request, env) ?? await uiResponse(request, env)
     if (product) { execution.waitUntil(sweepIntegrations(env)); return documentResponse(product) }
     return documentResponse(await dispatch(request, () => api.fetch(request, env, execution), () => start.fetch(request)))
   },
-} satisfies ExportedHandler<Bindings>), { seed: seedDemo })
+} satisfies ExportedHandler<Bindings>), { content: firstContent, apply: applyFirstRun }), { seed: seedDemo })

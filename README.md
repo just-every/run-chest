@@ -32,6 +32,35 @@ someone you invited, and `rer dev --as member` as a separately gated development
 persona. Space members, groups, Library access and document types are all set
 with ordinary forms.
 
+### Set up the company’s first file space
+
+Run `rer setup --answers answers.json` with a private answers file inside the
+checkout. With `company.name`, a fresh Chest opens Files as the owner with a
+private company team space and an **Incoming files** folder. Add staff through
+**People & settings** and give them a role on the space when they need access.
+
+```json
+{
+  "OWNER_EMAIL": "owner@alder-survey.example",
+  "company": {
+    "name": "Alder Survey Co.",
+    "fileRequest": {
+      "title": "Send documents to Alder Survey Co.",
+      "message": "Upload a PDF of your site plan or signed survey brief.",
+      "types": ["pdf"],
+      "maxMegabytes": 25
+    }
+  }
+}
+```
+
+Supply `company.fileRequest` to publish an upload-only form from **Send files**
+on the signed-out home page. Anyone who can reach the installation can submit
+and get a receipt. Submissions land in **Incoming files**. Review and close the
+request from **Links**. The request needs a title and defaults to PDF files up to
+25 MB each. Omitting the request keeps the home page staff-only. Repeating setup
+preserves the space, request and later changes. Keep the answers file out of Git.
+
 **Files.** Team spaces with viewer, commenter, contributor, content manager and
 manager roles, each person's **My files**, and nested folders. Uploads are
 dropped, picked or photographed on a phone, show progress and resume after a
