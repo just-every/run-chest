@@ -6029,7 +6029,7 @@
       "executable": false
     },
     "tests/chest/backup-archive.mjs": {
-      "sha256": "7398721312f1733bc00d6b754e88c8279ecb45b7392337584800049332761887",
+      "sha256": "81e953323ecc202adce135ce9017252fad1b613f1675f4d7e8e4764b617e915d",
       "executable": false
     },
     "tests/chest/backup-sandbox.mjs": {
