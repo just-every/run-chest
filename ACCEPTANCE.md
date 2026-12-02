@@ -1376,8 +1376,8 @@ Core · target · **partial** · Register R-12
 2. An external collaborator uses the replacement without reaching forbidden folders.
 3. A rerun skips what already arrived.
 
-**Evidence.** `tests/chest/browser-files.mjs`
-**Gap.** Multi-part Takeout zip import with the folder tree and rerun skipping exists; a direct Drive connection, shared drives, permissions, links, versions and delta do not. A live Workspace run is R-12.
+**Evidence.** `tests/chest/browser-files.mjs`, `tests/chest/drive-import.mjs`
+**Gap.** Multi-part Takeout handles the folder tree. An owner-approved offline Drive API export carries current originals, My Drive and shared-drive trees, active Workspace people and supported named grants. The receipt accounts for every uncarried source record. Live API connections, earlier revisions, replacement links and delta reconciliation remain open. A live Workspace run is R-12.
 
 #### MIGRATE-009 — Drive labels and shared-drive roles
 

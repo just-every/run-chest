@@ -54,6 +54,12 @@ export function detailsPanel(d: any, name: Named, o: { close?: string; returnTo:
  const v = d.versions.find((v: any) => v.id === d.item.current), kind = kindOf(d.item.name, d.item.type)
  const where = [d.space.name, ...d.path.map((p: any) => p.name)].join(' / ')
  const facts = [['Type', kind], ...(v ? [['Size', size(v.size)]] : [['Contents', `${o.children ?? 0} item${o.children === 1 ? '' : 's'}`]]), ['Location', esc(where)], ...(v ? [['Modified', when(d.item.updatedAt)], ['Modified by', esc(v.preparedBy?.label??name(v.actor))]] : []), ['Created', when(d.item.createdAt)], ['Created by', esc(name(d.item.createdBy))]]
+ const source = d.item.driveSource
+ if (source) {
+  facts.push(['From Google Drive', esc(source.name)])
+  if (source.ownerNames.length) facts.push(['Drive owners', esc(source.ownerNames.join(', '))])
+  if (source.description) facts.push(['Drive description', esc(source.description)])
+ }
  const tabs = `<nav class="ptabs" aria-label="Details sections"><a href="#panel-details" class="is-on">Details</a>${d.item.type === 'file' ? '<a href="#panel-versions">Versions</a>' : ''}<a href="#panel-sharing">Sharing</a>${o.head === false ? '' : '<a href="#panel-activity">Activity</a>'}</nav>`
  const head = o.head === false ? '' : `<div class="panel-head">${fileTile(fileKind(d.item.name, d.item.type))}<div><h2>${esc(d.item.name)}</h2><p class="quiet">${v ? `${esc(size(v.size))} <span aria-hidden="true">·</span> ` : ''}${esc(kind)}</p></div>${o.close ? `<a class="icon-button panel-close" href="${esc(o.close)}" aria-label="Close details" data-tooltip="Close details">${icon('close')}</a>` : ''}</div>`
  return `<aside class="panel" aria-label="Details of ${esc(d.item.name)}">${head}

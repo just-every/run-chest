@@ -32,7 +32,7 @@ export async function folderItems(env: Bindings, space: string, parent: string |
  return result.results.map(decode<Item>)
 }
 // Without a session (a public link or file request) `by` names the audit actor.
-export async function commit(env: Bindings, actor: Session | null, ops: Op[], { fences = [], changes = [], audits = [], preconditions = [], statements = [], by = 'chest:system' }: { fences?: Row[]; changes?: Change[]; audits?: Audit[]; preconditions?: { sql: string; params: unknown[] }[]; statements?: { sql: string; params: unknown[] }[]; by?: string } = {}) {
+export async function commit(env: Bindings, actor: Session | null, ops: Op[], { fences = [], changes = [], audits = [], preconditions = [], statements = [], by = 'chest:system', silent = false }: { fences?: Row[]; changes?: Change[]; audits?: Audit[]; preconditions?: { sql: string; params: unknown[] }[]; statements?: { sql: string; params: unknown[] }[]; by?: string; silent?: boolean } = {}) {
  await activityAudits(env,actor,audits)
  const attachment = actor && attachments.get(actor)
  if (attachment && (!attachment.accept || attachment.accept(ops))) {
@@ -54,7 +54,7 @@ export async function commit(env: Bindings, actor: Session | null, ops: Op[], { 
  const agent = actor ? sessionAgent(actor) : undefined
  const at = now(), who = await redact(agent ? `agent:${agent.id}` : actor?.operator.email ?? by)
  const auditRows=await Promise.all(audits.map(async a=>({...a,detail:await redact(JSON.stringify(facts({version:ops.find(o=>o.row.id===a.object)?.row.payload?.current??null,...a.detail,...(agent ? agentAttribution(agent) : {})},actor?`${actor.kind}:${actor.operator.role}`:by)))})))
- const quotas = storageGuards(ops), warnings = await warningPublication(env,ops)
+ const quotas = storageGuards(ops), warnings = await warningPublication(env,ops,{silent})
  try { await env.DB.batch([
   ...predicates.map(p => statement(`INSERT INTO chest_assert(ok) SELECT CASE WHEN (${p.sql}) THEN 1 ELSE 0 END`, p.params)),
   ...ops.filter(o=>!o.remove).flatMap(o=>erasurePublication(o.row,o.previous)).map(p=>statement(p.sql,p.params)),

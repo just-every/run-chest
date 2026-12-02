@@ -24,6 +24,7 @@ import { upload,lifecycle,restoreVersion,nameVersion } from './documents'
 import { review } from './reviews'
 import { serve } from './blobs'
 import { previewArchive,applyArchive,archiveAction } from './archive'
+import { driveImport } from './drive-import/api'
 import { filesExecute } from './files/api'
 import { syncRoute } from './files/sync-api'
 import { offboard } from './files/people'
@@ -118,6 +119,7 @@ export function failure(error:unknown){
 export async function apiResponse(request:Request,original:Bindings){const pathname=new URL(request.url).pathname;if(!pathname.startsWith('/api/chest/'))return null;const env=runtimeBindings(original)
  // Sync clients authenticate with their device credential, never a browser cookie.
  if(pathname.startsWith('/api/chest/sync/'))try{insist(Number(request.headers.get('content-length')||0)<20_000_000,'request_too_large',413);const result=await syncRoute(env,request,pathname.slice('/api/chest'.length));return result instanceof Response?result:Response.json(result,{headers})}catch(e){return failure(e)}
- try{const s=await authenticated(env,request);await syncPeople(env,request,s);await sweep(env);insist(Number(request.headers.get('content-length')||0)<20_000_000,'request_too_large',413);let input={};if(request.method==='POST'){insist(request.headers.get('content-type')?.includes('application/json'),'json_required');try{input=await request.json()}catch{throw new ChestError('invalid_json')}insist(input&&typeof input==='object'&&!Array.isArray(input),'invalid_input')}
- const result=await execute(env,request,s,request.method,new URL(request.url).pathname.slice('/api/chest'.length),input);kick(env,request);return result instanceof Response?result:Response.json(result,{headers})}catch(e){return failure(e)}
+ try{const s=await authenticated(env,request);const drive=pathname.startsWith('/api/chest/drive-import/');if(!drive){await syncPeople(env,request,s);await sweep(env)}insist(Number(request.headers.get('content-length')||0)<20_000_000,'request_too_large',413);let input={};if(request.method==='POST'){insist(request.headers.get('content-type')?.includes('application/json'),'json_required');try{input=await request.json()}catch{throw new ChestError('invalid_json')}insist(input&&typeof input==='object'&&!Array.isArray(input),'invalid_input')}
+ if(drive){insist(request.method==='POST','not_found',404);return Response.json(await driveImport(env,s,pathname.slice('/api/chest'.length),input),{headers})}
+ const result=await execute(env,request,s,request.method,pathname.slice('/api/chest'.length),input);kick(env,request);return result instanceof Response?result:Response.json(result,{headers})}catch(e){return failure(e)}
 }

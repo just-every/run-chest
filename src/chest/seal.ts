@@ -7,7 +7,7 @@ async function key(secret: string, purpose: string) {
   return crypto.subtle.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: encoder.encode('chest-seal-v1'), info: encoder.encode(purpose) }, material, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt'])
 }
 
-const b64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes))
+const b64 = (bytes: Uint8Array) => Buffer.from(bytes).toString('base64')
 const unb64 = (text: string) => Uint8Array.from(atob(text), c => c.charCodeAt(0))
 
 export async function seal(secret: string, purpose: string, value: string) {

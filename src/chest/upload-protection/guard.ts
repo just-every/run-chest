@@ -19,7 +19,7 @@ export async function guardDownload(env: Bindings, s: Session, item: Row<Item>) 
  const incident = await maybe<Incident>(env, 'upload-protection', await protectionKey(s))
  if (incident?.payload.paused && incident.payload.changes.some(c => c.space === item.payload.space && (c.parent === item.payload.parent || c.item === item.id))) throw new ChestError('incident_downloads_paused', 423)
 }
-export async function protect(env: Bindings, s: Session, target: { item?: Row<Item>; space: string; parent: string | null; name: string }, bytes: Uint8Array | null, retained?: { checksum: string; size: number }) {
+export async function protect(env: Bindings, s: Session, target: { item?: Row<Item>; space: string; parent: string | null; name: string }, bytes: Uint8Array | null, retained?: { checksum: string; size: number }, { silent = false } = {}) {
  const key = await protectionKey(s), previous = await maybe<Incident>(env, 'upload-protection', key), source = target.item?.payload.versions.find(v => v.id === target.item!.payload.current)
  const sample = bytes?.subarray(0,65536) ?? (retained ? new Uint8Array(await (await env.BLOBS.get(`sha256/${retained.checksum}`, { range: { offset: 0, length: Math.min(65536,retained.size) } }))!.arrayBuffer()) : new Uint8Array())
  const priorObject = source ? await env.BLOBS.get(`sha256/${source.checksum}`, { range: { offset: 0, length: Math.min(65536,source.size) } }) : null
@@ -30,7 +30,7 @@ export async function protect(env: Bindings, s: Session, target: { item?: Row<It
  if (previous && !previous.payload.paused) {
   const archived = fresh('upload-incident', previous.payload)
   await commit(env,s,[{row:archived},{row:previous,previous,remove:true}])
-  return protect(env,s,target,bytes,retained)
+  return protect(env,s,target,bytes,retained,{silent})
  }
  if(previous && payloadLimit(previous.payload)) throw new ChestError('incident_review_required',423)
  const checksum = retained?.checksum ?? await digest(bytes!), size = retained?.size ?? bytes!.length
@@ -41,7 +41,7 @@ export async function protect(env: Bindings, s: Session, target: { item?: Row<It
  const change: HeldChange = { id:id(), item:target.item?.id ?? null, space:target.space, parent:target.parent, name:target.name, source:source?.id ?? null, checksum,size,at:now(),reasons:reasons.length ? reasons : ['Upload source paused after a suspect change'],state:'held' }
  const row = previous ? next(previous,{...payload,changes:duplicate?payload.changes:[...payload.changes,change]}) : fresh('upload-protection',{...payload,changes:[change]},key)
  const alerts = []
- if (!previous) {
+ if (!previous && !silent) {
   const operators = (await env.DB.prepare("SELECT email FROM oa_operators WHERE status='active'").all<{email:string}>()).results
   for (const p of operators) if (p.email === s.operator.email || await principalCanAdmin(env,p.email,'sharing-security',s.operator.email)) alerts.push(notice(p.email,'security.incident',null,s.operator.email,`Uploads paused for ${s.operator.email}${payload.device?' on device '+payload.device:''} at ${payload.detectedAt}. Suspect originals were held before publication. Review Upload protection in Files.`))
  }

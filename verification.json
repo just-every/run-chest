@@ -25,7 +25,8 @@
         "node tests/chest/duplicate-reconciliation.mjs",
         "node tests/chest/backup-archive.mjs",
         "node tests/chest/erasure.mjs",
-        "node tests/chest/erasure-archive.mjs"
+        "node tests/chest/erasure-archive.mjs",
+        "node tests/chest/drive-import.mjs"
       ]
     },
     {
@@ -167,6 +168,7 @@
     "tests/chest/bulk.mjs": [],
     "tests/chest/collection.mjs": [],
     "tests/chest/duplicate-reconciliation.mjs": [],
+    "tests/chest/drive-import.mjs": [],
     "tests/chest/erasure-archive.mjs": [],
     "tests/chest/erasure.mjs": [],
     "tests/chest/file-requests.mjs": [],

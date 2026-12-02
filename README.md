@@ -71,8 +71,9 @@ active content.
 **Move in** brings a folder from your computer, or the `.zip` downloads from
 Google Takeout (Drive), Dropbox and Box, into any space or folder with their
 folder tree, through the same checked, resumable upload as any file; running it
-again skips what arrived. Sharing, shared links, comments and earlier versions
-from those services are not carried over yet. Steps for each service:
+again skips what arrived. Downloaded archives use the destination’s existing sharing. The separate offline
+Google Workspace API import carries people and supported named permissions with
+a preview and a reconciled receipt. Steps for each service are in
 [docs/move-in.md](docs/move-in.md).
 
 For the Library, [ARCHIVE.md](ARCHIVE.md) describes the supported owner-created archive. Preview
