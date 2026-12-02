@@ -58,7 +58,7 @@ and receipts.
 
 ```sh
 timeout 10m node scripts/move-in-drive.mjs --export drive.zip --root DRIVE_ROOT_ID \
-  --space CHEST_SPACE_ID --origin http://127.0.0.1:8787 --session-file /private/chest-session \
+  --space CHEST_SPACE_ID --origin http://127.0.0.1:8787 --session-file "$HOME/.chest-session" \
   > drive-preview.json
 ```
 
