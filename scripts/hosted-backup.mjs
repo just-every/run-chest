@@ -21,9 +21,12 @@ const sha = file => new Promise((resolve, reject) => { const h = createHash('sha
 
 const id = await databaseId(creds, n.database);
 const accounting=await accountingJournal(sql=>query(creds,id,sql),creds.account+':'+id,'legacy hosted backup');
-const migrations = (await query(creds,id,'SELECT name FROM d1_migrations ORDER BY id',accounting.transport('Cloudflare D1'))).map(r => r.name);
+const measuredQuery=sql=>query(creds,id,sql,accounting.transport('Cloudflare D1'));
+const migrations = (await measuredQuery('SELECT name FROM d1_migrations ORDER BY id')).map(r => r.name);
+const tables = (await measuredQuery(`SELECT name FROM sqlite_master WHERE type='table'
+  AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%' AND name <> 'rer_first_run' ORDER BY name`)).map(r => r.name);
 console.log(`Backing up ${n.worker}: database ${n.database}, files in ${n.bucket}, into ${out}`);
-await exportDatabase(creds,id,join(out,'database.sql'),await accounting.databaseTransfer(),true);
+await exportDatabase(creds,id,join(out,'database.sql'),await accounting.databaseTransfer(),{noSchema:true,tables});
 await accounting.flush();
 chmodSync(join(out, 'database.sql'), 0o600);
 

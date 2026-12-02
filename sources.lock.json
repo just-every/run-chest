@@ -1017,7 +1017,7 @@
       "executable": false
     },
     "scripts/backup/database-export.mjs": {
-      "sha256": "101e0f9d941311d9390c898918f77f4fe89c4b95a70842159954030cb2aa16a2",
+      "sha256": "664ddeb97db1771ef8700e6c41853c13c4815760a72968d8121e8ffc43c21bf4",
       "executable": false
     },
     "scripts/backup/database-import.mjs": {
@@ -1793,7 +1793,7 @@
       "executable": false
     },
     "scripts/hosted-backup.mjs": {
-      "sha256": "216729c0af909b767c6a7f59fc2f2fc1ccf1cafbdb9a011b438c0431d55e3684",
+      "sha256": "cab9b5a8b918991aae5c99a583807af8c2bd9983248dd35814b84f02b26cce00",
       "executable": false
     },
     "scripts/hosted-restore.mjs": {
@@ -6037,7 +6037,7 @@
       "executable": false
     },
     "tests/chest/backup-storage-edge.mjs": {
-      "sha256": "130d3e8840dbe85e72ecbb8e50f3b5298c25812290ff91f4a52201436c34c962",
+      "sha256": "102ed384fb483758b318e487af6d56dd4d78d9dd1d4d3215949227e26a8974de",
       "executable": false
     },
     "tests/chest/browser-accessibility.mjs": {
