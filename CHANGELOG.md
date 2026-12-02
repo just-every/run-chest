@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.6 — 2026-12-02
 
 - **A first deploy with no mail settings.** `rer deploy` with no mail provider, sender or key no longer stops at "Hosted Chest signs people in by email". From a computer connected to a Run Edit Run Business it asks the Business for its relay sender, and sign-in mail goes through the relay to the Business owner; from any other computer it deploys with mail off (`MAIL_PROVIDER=none`) and prints the `rer signin` command. A chosen provider is checked and deployed as before.
 
@@ -12,6 +12,8 @@
   demand and release their downloaded bytes with **Free up space**.
 
 - Also merged: Dropbox move-in, Android offline and photo uploads, device backups, OCR, background bulk moves, comment follow and mute, and Library reminders. Migrations 0036_android_offline_wipe and 0037_bulk_move_authority add a column and a table.
+
+Adds migrations 0036_android_offline_wipe (a column) and 0037_bulk_move_authority (a table); back up with `rer export` first and update in place through the normal rer upgrade.
 
 ## 0.2.5 — 2026-12-01
 
