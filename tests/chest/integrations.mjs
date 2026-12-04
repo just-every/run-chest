@@ -223,8 +223,14 @@ try{
  await h.api(`/items/${byteFile.id}/shares`,staff,{principal:h.vars.OWNER_EMAIL,role:'viewer'});
  await h.api('/content-security/policy',owner,{enabled:true,sensitiveGroups:[],confirm:true});await h.api('/content-security/scan',owner,{item:byteFile.id},423);
  for(const version of [retainedVersion,byteReplacement.payload.current])for(const range of [undefined,'bytes=8-23']){
-  const browser=await h.fetch(`/api/chest/items/${byteFile.id}/bytes/${version}?download=true`,{headers:{cookie:staff,...(range?{range}:{})}}),agent=await byteRead(token,byteFile.id,version,range);
-  assert.equal(agent.status,browser.status);assert.equal(agent.status,403);assert.match(agent.headers.get('content-type'),/application\/json/);assert.equal((await agent.json()).error,'resource_unavailable','quarantined originals refuse with the browser status, the agent door code and no original bytes');assert.equal((await browser.json()).error,'access_required');
+  const browser=await h.fetch(`/api/chest/items/${byteFile.id}/bytes/${version}?download=true`,{headers:{cookie:staff,...(range?{range}:{})}});
+  assert.equal(browser.status,403);
+  assert.equal((await browser.json()).error,'access_required');
+  const agent=await byteRead(token,byteFile.id,version,range);
+  assert.equal(agent.status,browser.status);
+  assert.equal(agent.status,403);
+  assert.match(agent.headers.get('content-type'),/application\/json/);
+  assert.equal((await agent.json()).error,'resource_unavailable','quarantined originals refuse with the browser status, the agent door code and no original bytes');
  }
  await h.stop();await h.start();const stillHeld=await byteRead(token,byteFile.id,retainedVersion);assert.equal(stillHeld.status,403);assert.equal((await stillHeld.json()).error,'resource_unavailable','quarantine survives Worker restart');
  await h.api('/content-security/release',owner,{checksum:sha(originalBytes),confirm:true,reason:'Reviewed the synthetic scanner false positive'});await h.api('/content-security/policy',owner,{enabled:false,sensitiveGroups:[],confirm:true});

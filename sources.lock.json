@@ -6621,7 +6621,7 @@
       "executable": false
     },
     "tests/chest/integrations.mjs": {
-      "sha256": "02eda74f9d7ee03c93d27b664d381def13a66be0c5d3e790a9542f2145af26c2",
+      "sha256": "56e863a43d5560929272d9bb5a0d8f85c21b514ec6a3ad1999551d20734259e9",
       "executable": false
     },
     "tests/chest/invoice.msg": {
