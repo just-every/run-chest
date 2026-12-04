@@ -6481,7 +6481,7 @@
       "executable": false
     },
     "tests/chest/company-first-run.mjs": {
-      "sha256": "cbe1ac623ce6c5a2bac770993b9af64ca0934317782ee99768ff33f28290b75b",
+      "sha256": "bf1ccb3d52aa8ac8a9fff0a4c08fe7385f931c3330c529cbf3f43fb0fc391702",
       "executable": false
     },
     "tests/chest/content-security-flow.mjs": {
@@ -6589,7 +6589,7 @@
       "executable": false
     },
     "tests/chest/journey.mjs": {
-      "sha256": "44b2635ff4c3f3a7766852b098693e5bbddc17e5704057aa430599f99b6b1e19",
+      "sha256": "63aa4f2e17a64632011982b60d9a8100d1d0623e5d21cccacf872013822865fa",
       "executable": false
     },
     "tests/chest/link-discussions.mjs": {

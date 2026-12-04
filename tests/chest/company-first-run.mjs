@@ -171,6 +171,12 @@ export async function companyFirstRunJourney(root, port) {
   assert.equal((await fetch(origin + requestPath)).status, 410);
   console.log('Company Files opened directly; signed-out file request passed at 1440 and 390, and the owner and granted staff saw the submission.');
   console.log('Identical setup kept source bytes. Revised setup kept the renamed folder, closed request and single installer audit event.');
+  await server.stop();
+  server = undefined;
+  const plan = await command(root, ['deploy', '--dry-run']);
+  assert.match(plan, /Worker: chest-production .*environment production/);
+  assert.match(plan, /local dry run complete.*no Cloudflare requests were made/);
+  console.log('Alder Survey Co. deployment dry run built chest-production and made no Cloudflare requests.');
  } finally {
   await browser?.close();
   await server?.stop();
