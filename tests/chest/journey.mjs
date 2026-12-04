@@ -10,6 +10,7 @@ import {browserFlow} from './browser-flow.mjs';
 import {restoreJourney} from './restore.mjs';
 import {firstRunJourney} from './first-run.mjs';
 import {adoptionAnswers,adoptionFlow} from './adoption-flow.mjs';
+import {companyFirstRunJourney} from './company-first-run.mjs';
 // Chromium 153 hosts the PDF viewer out of process (PdfOopif), with no top-level <embed>; the preview check talks to
 // the in-page viewer, so it keeps that one.
 const pdfEmbed=['--disable-features=PdfOopif'];
@@ -19,6 +20,7 @@ const socket=createServer();await new Promise(r=>socket.listen(0,'127.0.0.1',r))
 const scratch=await mkdtemp(join(tmpdir(),'chest-restore-')),target=join(scratch,'target');let server,browser,ownerPage,expected,oldCookie;
 try{
  await firstRunJourney(root,port);
+ await companyFirstRunJourney(root,port);
  await command(root,['describe']);await command(root,['check','--profile','first-party']);await command(root,['install']);
  const exampleFile=process.argv.includes('--saltmarsh')?'examples/saltmarsh-outdoor/setup.answers.json':'examples/kettle-and-crumb/setup.json';
  const {answers,brand}=await adoptionAnswers(root,exampleFile);

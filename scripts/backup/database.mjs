@@ -2,12 +2,14 @@ import { DatabaseSync } from 'node:sqlite';
 import { readFile, chmod, open } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
+import { firstRunTables } from '../portability/policy.mjs';
 
 export const ident = name => '"' + name.replaceAll('"', '""') + '"';
 export const literal = value => value === null ? 'NULL' : typeof value === 'bigint' || typeof value === 'number' ? String(value) : ArrayBuffer.isView(value) ? `X'${Buffer.from(value.buffer, value.byteOffset, value.byteLength).toString('hex')}'` : "'" + String(value).replaceAll("'", "''") + "'";
 const portableAuth = new Set(['oa_operators', 'oa_invitation_cancellations', 'oa_auth_audit']);
+const portableSchemaTable = name => !name.startsWith('sqlite_') && !name.startsWith('_cf_') && !firstRunTables.includes(name);
 export const excludedTable = name =>
-  /^(agent_door_|bs_)/.test(name) ||
+  (/^(agent_door_|bs_)/.test(name) && !['agent_door_retired_refs', 'bs_retired'].includes(name)) ||
   name.startsWith('oa_') && !portableAuth.has(name) || name.startsWith('oc_') ||
   name === 'chest_bulk_move_authority' ||
   name.startsWith('rer_dependency_') || name.startsWith('rer_portability_') && !['rer_portability_state', 'rer_portability_journal', 'rer_portability_epochs'].includes(name) ||
@@ -53,13 +55,14 @@ export function sanitizeRecord(kind, payload) {
 export function tables(db) {
   const rows = db.prepare("SELECT name,sql FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%' ORDER BY name").all();
   if (rows.some(t => /CREATE\s+VIRTUAL/i.test(t.sql))) throw new Error('Virtual database tables need an explicit backup policy.');
-  return rows;
+  return rows.filter(t => portableSchemaTable(t.name));
 }
 function rows(db, name) { const statement = db.prepare(`SELECT rowid AS __backup_rowid__,* FROM ${ident(name)}`); statement.setReadBigInts(true); return statement.iterate(); }
 function sanitizeDatabase(db) {
   db.exec('PRAGMA foreign_keys=OFF; PRAGMA secure_delete=ON;');
   const triggers = db.prepare("SELECT name,sql FROM sqlite_master WHERE type='trigger'").all();
   for (const t of triggers) db.exec(`DROP TRIGGER ${ident(t.name)}`);
+  for (const table of firstRunTables) db.exec(`DROP TABLE IF EXISTS ${ident(table)}`);
   for (const {name} of tables(db)) {
     if (excludedTable(name)) { db.exec(`DELETE FROM ${ident(name)}`); continue; }
     if (name === 'rer_portability_state') db.exec('UPDATE rer_portability_state SET import_job=NULL,applying=0');
@@ -131,7 +134,7 @@ export function reconcileOriginals(database, entries) {
 
 const normalize = sql => sql.replace(/\bIF\s+NOT\s+EXISTS\b/gi,'').replace(/["`\s]/g,'').replace(/;$/,'').toLowerCase();
 export function sameSchema(source, target) {
-  const clean = rows => rows.filter(t => !t.name.startsWith('sqlite_') && !t.name.startsWith('_cf_')).map(t => [t.name,normalize(t.sql)]).sort((a,b) => a[0].localeCompare(b[0]));
+  const clean = rows => rows.filter(t => portableSchemaTable(t.name)).map(t => [t.name,normalize(t.sql)]).sort((a,b) => a[0].localeCompare(b[0]));
   return JSON.stringify(clean(source)) === JSON.stringify(clean(target));
 }
 export async function restorePlan({ database, output, targetSchema, triggers }) {

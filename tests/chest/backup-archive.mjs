@@ -26,6 +26,14 @@ try {
     db.close();
   }
   const db=new DatabaseSync(source), at='2026-10-19T00:00:00.000Z';
+  db.exec(`
+    CREATE TABLE rer_first_run (hash TEXT PRIMARY KEY NOT NULL, applied_at TEXT NOT NULL);
+    INSERT INTO rer_first_run VALUES('first-content-fingerprint','2026-10-19T00:00:00.000Z');
+    CREATE TABLE rer_first_run_rows (hash TEXT, table_name TEXT, fingerprints TEXT);
+    INSERT INTO rer_first_run_rows VALUES('first-content-fingerprint','chest_records','["first-row-fingerprint"]');
+    INSERT INTO agent_door_retired_refs VALUES('policy-reference-digest','erasure-marker');
+    INSERT INTO bs_retired VALUES('business-roster-digest',1,'erasure-marker');
+  `);
   db.prepare('INSERT INTO rer_portability_state(id,source_identity,epoch,import_job,applying) VALUES(1,?,0,?,1)').run('independent-source','active-transfer-does-not-travel');
   db.prepare('INSERT INTO oa_operators(id,email,display_name,role,status,version,created_at) VALUES(?,?,?,?,?,?,?)').run('owner','owner@example.test','Owner','owner','active',1,1);
   db.prepare('INSERT INTO oa_bootstrap VALUES(1,?,1)').run('old-bootstrap-authority');
@@ -130,8 +138,12 @@ else process.exit(1);
   const encrypted=await readFile(stored); assert.ok(!encrypted.includes(Buffer.from('Keep the complete graph')));
   const extracted=join(temp,'inspection');await mkdir(extracted,{mode:0o700});
   const manifest=await openArchive({input:stored,directory:extracted,key:archiveKey(key)});
-  inspectDatabase(join(extracted,'database.sqlite'));
+  const database=inspectDatabase(join(extracted,'database.sqlite'));
+  assert.ok(database.schema.every(table=>!table.name.startsWith('rer_first_run')),'the first-run ledgers do not change the portable schema');
   const sanitized=await readFile(join(extracted,'database.sqlite'));
+  for (const fingerprint of ['first-content-fingerprint','first-row-fingerprint']) {
+    assert.ok(!sanitized.includes(Buffer.from(fingerprint)),'first-run ledger fingerprints are omitted from backup bytes');
+  }
   for(const secret of ['OLD_MAGIC_HASH','OLD_SESSION_HASH','OLD_DEVICE_HASH','OLD_OAUTH_AUTHORITY','OLD_READER_SECRET','OLD_SSO_SECRET','OLD_PRIVATE_KEY','OLD_LINK_HASH','OLD_PASSWORD_HASH','OLD_REQUEST_HASH','OLD_TICKET_HASH','OLD_JOB_TOKEN','OLD_MULTIPART_AUTHORITY'])assert.ok(!sanitized.includes(Buffer.from(secret)),'Authority bytes are absent, including free pages');
   assert.equal((await cli(['list','--environment','production'])).length,1);
   assert.equal((await cli(['verify','--environment','production','--key',receipt.key])).verified,true);
@@ -155,6 +167,8 @@ else process.exit(1);
   }
   const recovered=await cli(['restore','--environment','recovery','--input',stored,'--acknowledge-offline-erasures'],{account:'recovery-account'});assert.equal(recovered.restored,true);assert.equal(recovered.providersNeedAuthorization,true);
   const restored=new DatabaseSync(target);
+  assert.equal(restored.prepare('SELECT marker FROM agent_door_retired_refs WHERE digest=?').get('policy-reference-digest')?.marker,'erasure-marker');
+  assert.equal(restored.prepare('SELECT invite FROM bs_retired WHERE digest=?').get('business-roster-digest')?.invite,1);
   const restoreAccounting=restored.prepare("SELECT detail FROM chest_audit WHERE action='provider.usage'").all().map(r=>JSON.parse(r.detail));
   assert.ok(restoreAccounting.some(r=>r.operation==='database-import'&&r.outcome==='succeeded'));
   assert.ok(restoreAccounting.some(r=>r.operation==='database-upload'&&r.requestBytes>0));
@@ -218,7 +232,7 @@ else process.exit(1);
     assert.ok((await cli(['list','--environment','production'],{extra})).some(b=>b.key===oldS3),'paginated destination lists all archives');
     assert.ok((await cli(['prune','--environment','production','--retention-days','1'],{extra})).includes(oldS3));
     // Recover the S3 copy into an empty real SQLite/original target after corrupting its live source.
-    const reset=new DatabaseSync(target);for(const table of reset.prepare("SELECT name FROM sqlite_master WHERE type='table' AND (name LIKE 'chest_%' OR name LIKE 'ik_%')").all())reset.exec('DELETE FROM "'+table.name+'"');reset.close();await rm(originalTarget,{recursive:true});await mkdir(originalTarget);
+    const reset=new DatabaseSync(target);for(const table of reset.prepare("SELECT name FROM sqlite_master WHERE type='table' AND (name LIKE 'chest_%' OR name LIKE 'ik_%' OR name IN ('agent_door_retired_refs','bs_retired'))").all())reset.exec('DELETE FROM "'+table.name+'"');reset.close();await rm(originalTarget,{recursive:true});await mkdir(originalTarget);
     await writeFile(join(liveBucket,'sha256',hash),'corrupt live original');
     assert.equal((await cli(['restore','--environment','recovery','--input',s3Stored,'--acknowledge-offline-erasures'],{account:'recovery-account',extra})).restored,true);
     assert.deepEqual(await readFile(join(originalTarget,'sha256',hash)),bytes);await writeFile(join(liveBucket,'sha256',hash),bytes);
@@ -239,6 +253,8 @@ else process.exit(1);
   await legacy('hosted-restore',['--environment','recovery','--input',legacyOutput,'--acknowledge-offline-erasures'],'recovery-account');
   assert.deepEqual(await readFile(join(originalTarget,'sha256',hash)),bytes);
   const legacyDb=new DatabaseSync(target),legacyReceipts=legacyDb.prepare("SELECT detail FROM chest_audit WHERE action='provider.usage'").all().map(r=>JSON.parse(r.detail));
+  assert.equal(legacyDb.prepare('SELECT marker FROM agent_door_retired_refs WHERE digest=?').get('policy-reference-digest')?.marker,'erasure-marker');
+  assert.equal(legacyDb.prepare('SELECT invite FROM bs_retired WHERE digest=?').get('business-roster-digest')?.invite,1);
   assert.equal(legacyDb.prepare('SELECT COUNT(*) AS n FROM chest_bulk_move_authority').get().n,0,'legacy restore drops background authorization');
   assert.equal(legacyDb.prepare("SELECT COUNT(*) AS n FROM chest_records WHERE kind IN ('bulk-job','bulk-result')").get().n,2,'legacy restore retains the job and its receipt');
   legacyDb.close();

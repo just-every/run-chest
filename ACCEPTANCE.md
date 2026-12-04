@@ -1331,6 +1331,7 @@ Core · target · **done** · From OWN-001, CHEST-23 · Cites BASE-INSTALL-001, 
 3. A hosted backup holds data made only there; after removal, redeploy and restore, both people sign in again by email and find folders, trashed versions, the link's download count, the file request and a 150 MB original byte for byte.
 4. The server install exported with `rer export` and imported into the cloud install with `rer import` reconciles every original and record.
 5. With outbound access to every Run Edit Run host blocked, each install keeps serving staff.
+6. Company setup opens Files with a private team space and an Incoming files folder. The optional upload-only request lets customers submit to that folder without seeing its contents. Repeating setup preserves changes made by the owner.
 
 **Evidence.** `tests/chest/owner-computer.mjs`; `tests/chest/owner-server.mjs`; `tests/chest/owner-migration.mjs`; `tests/chest/owner-cloud.mjs`; `tests/chest/owner-egress.mjs`; `tests/chest/hosted-lifecycle.mjs`; `tests/chest/hosted-mail.mjs`; `tests/chest/hosted-data.mjs`; `tests/chest/hosted-screens.mjs`
 **Gap.** None.

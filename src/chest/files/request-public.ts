@@ -46,7 +46,7 @@ export async function requestResponse(env:Bindings,request:Request,secret:string
    const text=(k:string)=>typeof form.get(k)==='string'?String(form.get(k)):''
    return withCookie(receiptPage(base,await submit(env,secret,{name:text('name'),email:text('email'),checklist:text('checklist'),replace:text('replace'),files,filing:Object.fromEntries([...form.entries()].filter(([k,v])=>(k==='schema'||k.startsWith('typed:'))&&typeof v==='string'))},visitor)))
   }
-  const metadata=await metadataView(env,found.ctx),asker=personName((await maybe<Person>(env,'person',r.payload.createdBy))?.payload.name,r.payload.createdBy)
+  const metadata=await metadataView(env,found.ctx),asker=r.payload.publicName ?? personName((await maybe<Person>(env,'person',r.payload.createdBy))?.payload.name,r.payload.createdBy)
   return withCookie(requestPage(base,{...r.payload,asker,verifiedEmail:visitor.payload.email??'',submissions:await ownSubmissions(env,r,visitor),unfinished:await unfinishedRequests(env,r,visitor)},'',200,metadata.schema?fixedTypeFields(metadata.schema):''))
  } catch(e) {
   const response=failure(e),body=await response.json() as {error:string},message=body.error==='type_not_allowed'&&limits?`That type of file is not accepted here. Accepted: ${limits.types.join(', ')}.`:body.error==='file_too_large'&&limits?`A file is larger than this request accepts (${+(limits.maxBytes/1_000_000).toFixed(1)} MB each).`:messages[body.error]??body.error.replaceAll('_',' ')

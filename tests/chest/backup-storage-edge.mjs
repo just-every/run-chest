@@ -5,7 +5,7 @@ import {spawnSync} from 'node:child_process';
 import {DatabaseSync} from 'node:sqlite';
 import {readFile,writeFile,mkdir,readdir,stat,rm} from 'node:fs/promises';
 import {join,dirname,relative} from 'node:path';
-const home=process.env.CHEST_BACKUP_TEST_HOME;let exportStarted=false,exportNoSchema=false,importBytes,importAccount,databaseLocked=false;
+const home=process.env.CHEST_BACKUP_TEST_HOME;let exportStarted=false,exportNoSchema=false,exportTables=[],importBytes,importAccount,databaseLocked=false;
 async function files(dir){const out=[];for(const entry of await readdir(dir,{withFileTypes:true}).catch(()=>[])){const p=join(dir,entry.name);if(entry.isDirectory())out.push(...await files(p));else out.push(p);}return out;}
 globalThis.fetch=async(input,init={})=>{
  const url=new URL(input),method=init.method??'GET';
@@ -14,7 +14,13 @@ globalThis.fetch=async(input,init={})=>{
   importBytes=Buffer.from(init.body);return new Response('',{headers:{etag:'"'+createHash('md5').update(importBytes).digest('hex')+'"'}});
  }
  if(url.hostname==='synthetic-chest-database.test'){
-  const result=spawnSync('sqlite3',[join(home,'source.sqlite'),'.dump'],{maxBuffer:64*1024*1024});assert.equal(result.status,0);return new Response(exportNoSchema?result.stdout.toString('utf8').split('\n').filter(line=>line.startsWith('INSERT INTO')).join('\n'):result.stdout);
+  const result=spawnSync('sqlite3',[join(home,'source.sqlite'),'.dump'],{maxBuffer:64*1024*1024});assert.equal(result.status,0);
+  if(!exportNoSchema)return new Response(result.stdout);
+  const inserts=result.stdout.toString('utf8').split('\n').filter(line=>{
+   const table=/^INSERT INTO "?([a-z_0-9]+)"? /i.exec(line)?.[1];
+   return table && (!exportTables.length || exportTables.includes(table));
+  });
+  return new Response(inserts.join('\n'));
  }
  if(url.hostname==='api.cloudflare.com'){
   if(url.pathname.endsWith('/tokens/verify'))return json({id:'test-access-key'});
@@ -28,7 +34,27 @@ globalThis.fetch=async(input,init={})=>{
    assert.equal(body.action,'ingest');assert.equal(importAccount,account);assert.equal(body.etag,createHash('md5').update(importBytes).digest('hex'));
    const db=new DatabaseSync(file);try{db.exec('BEGIN;');db.exec(importBytes.toString('utf8'));db.exec('COMMIT;');}finally{db.close();}databaseLocked=true;return json({success:true,status:'active',at_bookmark:'synthetic-chest-import-bookmark'});
   }
-  if(url.pathname.endsWith('/export')){if(process.env.CHEST_BACKUP_TEST_DELAY_EXPORT==='yes'&&!exportStarted){await writeFile(join(home,'export-started'),'ready');await new Promise(resolve=>setTimeout(resolve,1500));}const body=JSON.parse(init.body);exportNoSchema=body.dump_options.no_schema;assert.deepEqual(body,{output_format:'polling',dump_options:{no_schema:exportNoSchema,no_data:false,tables:[]},...(exportStarted?{current_bookmark:'synthetic-chest-bookmark'}:{})});if(!exportStarted){exportStarted=true;databaseLocked=true;return json({success:true,status:'active',at_bookmark:'synthetic-chest-bookmark'});}databaseLocked=false;return json({success:true,status:'complete',result:{signed_url:process.env.CHEST_BACKUP_TEST_UNSAFE_EXPORT==='yes'?'http://synthetic-chest-database.test/download':'https://synthetic-chest-database.test/download'}});}
+  if(url.pathname.endsWith('/export')){
+   if(process.env.CHEST_BACKUP_TEST_DELAY_EXPORT==='yes'&&!exportStarted){
+    await writeFile(join(home,'export-started'),'ready');
+    await new Promise(resolve=>setTimeout(resolve,1500));
+   }
+   const body=JSON.parse(init.body);
+   ({no_schema:exportNoSchema,tables:exportTables}=body.dump_options);
+   assert.deepEqual(body,{output_format:'polling',dump_options:{no_schema:exportNoSchema,no_data:false,tables:exportNoSchema?exportTables:[]},...(exportStarted?{current_bookmark:'synthetic-chest-bookmark'}:{})});
+   if(exportNoSchema){
+    assert.ok(exportTables.includes('chest_records'));
+    assert.ok(!exportTables.includes('rer_first_run'));
+    assert.ok(!exportTables.includes('rer_first_run_rows'));
+   }
+   if(!exportStarted){
+    exportStarted=true;
+    databaseLocked=true;
+    return json({success:true,status:'active',at_bookmark:'synthetic-chest-bookmark'});
+   }
+   databaseLocked=false;
+   return json({success:true,status:'complete',result:{signed_url:process.env.CHEST_BACKUP_TEST_UNSAFE_EXPORT==='yes'?'http://synthetic-chest-database.test/download':'https://synthetic-chest-database.test/download'}});
+  }
   if(url.pathname.endsWith('/query')){assert.equal(databaseLocked,false,'D1 refuses queries while a database transfer is active');const db=new DatabaseSync(file);try{return json([{results:db.prepare(JSON.parse(init.body).sql).all()}]);}finally{db.close();}}
  }
  if(url.hostname.endsWith('.r2.cloudflarestorage.com')||url.hostname==='backup.example.test'||url.hostname==='s3.us-east-1.amazonaws.com'){

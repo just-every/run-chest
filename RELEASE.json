@@ -1,13 +1,13 @@
 {
-  "version": "0.2.6",
-  "date": "2026-12-02",
-  "publicReleaseNotes": "A first deploy with no mail settings. `rer deploy` with no mail provider, sender or key no longer stops at \"Hosted Chest signs people in by email\". From a computer connected to a Run Edit Run Business it asks the Business for its relay sender, and sign-in mail goes through the relay to the Business owner; from any other computer it deploys with mail off (`MAIL_PROVIDER=none`) and prints the `rer signin` command. A chosen provider is checked and deployed as before. Local setup can install the pinned Collabora CODE service. After owner confirmation, opening or creating an Office file uses Collabora. Chest reports editor outages on the file and in Administration while keeping retained originals available. Verified guests can resume large uploads from their shared folder after a lost connection or reload. Chest checks the same invitation and verified email at each step, attributes the published original to the guest, and blocks completion if the invitation is revoked. Windows Explorer. Mount one Chest folder read-only, open originals on demand and release their downloaded bytes with Free up space. Also merged: Dropbox move-in, Android offline and photo uploads, device backups, OCR, background bulk moves, comment follow and mute, and Library reminders. Migrations 0036_android_offline_wipe and 0037_bulk_move_authority add a column and a table.",
+  "version": "0.2.7",
+  "date": "2026-12-04",
+  "publicReleaseNotes": "Company answers can open a private Chest team space with an Incoming files folder and an optional public upload-only request. Chest pins rer 0.2.190, refreshes its existing MCP door and Business settings, and inherits current Base agent instructions. The additive migrations preserve retirement markers and scope approval executions to the Business that owns their decision.",
   "extensionPointChanges": [],
   "migrations": [
-    "migrations/core/0036_android_offline_wipe.sql",
-    "migrations/core/0037_bulk_move_authority.sql"
+    "migrations/core/0038_agent_door_privacy.sql",
+    "migrations/core/0039_business_retired.sql"
   ],
   "breaking": false,
-  "agentUpdateInstructions": "Back up with rer export, then adopt v0.2.6 through the normal rer upgrade, retaining existing configuration, customizations and the migration ledger; it applies migrations 0036_android_offline_wipe and 0037_bulk_move_authority. A Worker already deployed keeps the mail it holds.",
-  "previousVersion": "0.2.5"
+  "agentUpdateInstructions": "Back up with rer export and take v0.2.7 through the normal rer upgrade. Preserve company branding, first-run content, customizations and the migration ledger. Apply the two listed migrations and rehearse restore on an empty instance.",
+  "previousVersion": "0.2.6"
 }

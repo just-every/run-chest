@@ -18,7 +18,7 @@ import { ownerSubmissions, publishSubmission } from './request-submissions'
 // uploader sees only the request's title and message, never the folder's contents or name; each file lands as a new
 // item in that folder, attributed to the submitter, and the person who asked gets a notice and an email.
 export const requestPrefix = 'chest_req_'
-function typesOf(value: unknown) {
+export function requestTypes(value: unknown) {
  const list = Array.isArray(value) ? value : typeof value === 'string' ? value.split(/[\s,]+/) : []
  const types = [...new Set(list.map(t => String(t).trim().toLowerCase().replace(/^\./, '')).filter(Boolean))]
  insist(types.length <= 20 && types.every(t => /^[a-z0-9]{1,10}$/.test(t)), 'invalid_types'); return types
@@ -26,7 +26,7 @@ function typesOf(value: unknown) {
 export async function createFileRequest(env: Bindings, s: Session, w: Who, key: string, input: any) {
  const ctx = await context(env, w, key), folder = ctx.chain.at(-1)!; demand(ctx, 'share'); insist(folder.payload.type === 'folder', 'not_a_folder')
  const sharing=await sharePolicy(env,w,ctx,[],input,'request')
- const secret = randomToken(requestPrefix), row = fresh<FileRequest>('file-request', { folder: key, title: optional(input.title, 'title', 200) || `Files for ${folder.payload.name}`, message: optional(input.message, 'message', 2000), types: typesOf(input.types), maxBytes: requestSize(input.maxMegabytes), ...policy(input), deadline: linkDate(input.deadline, input.zone), tokenHash: await tokenHash(secret), createdBy: s.operator.email, at: now(), uploads: 0 })
+ const secret = randomToken(requestPrefix), row = fresh<FileRequest>('file-request', { folder: key, title: optional(input.title, 'title', 200) || `Files for ${folder.payload.name}`, message: optional(input.message, 'message', 2000), types: requestTypes(input.types), maxBytes: requestSize(input.maxMegabytes), ...policy(input), deadline: linkDate(input.deadline, input.zone), tokenHash: await tokenHash(secret), createdBy: s.operator.email, at: now(), uploads: 0 })
  insist(row.payload.verification!=='email'||!!(operatorMail(env)&&env.MAIL_FROM),'mail_not_configured',503)
  await commit(env, s, [{ row }], { fences: [...ctx.fences,...sharing.fences], audits: [{ action: 'file-request.create', object: key, detail: { ...sharing.audit, request: row.id, types: row.payload.types, maxBytes: row.payload.maxBytes, deadline: row.payload.deadline } }] })
  return { request: describeRequest(row), url: `${env.AUTH_ORIGIN}/r/${secret}`, email: operatorMail(env) && env.MAIL_FROM ? 'available' : 'not_available' }

@@ -94,7 +94,9 @@ rer run backup-archive verify --environment production --env-file /private/chest
 For a recovery drill, stop writes, save the encrypted archive privately, and
 deploy the **same Chest revision** into a separate empty environment. Use its
 Cloudflare credential in a new private configuration file, preserving the
-backup account and encryption key. Download the archive from the independent
+backup account and encryption key. Keep the target out of staff and customer
+traffic until the restore completes, since visiting its home page or workspace
+can create company first-run content. Download the archive from the independent
 bucket to a private path and run:
 
 ```sh

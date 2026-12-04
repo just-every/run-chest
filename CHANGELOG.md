@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.7 — 2026-12-04
+
+- `rer setup --answers` can name a company, open a private team space with an **Incoming files** folder, and publish an optional upload-only request. Later setup preserves changes made in Chest.
+- Chest pins `@runeditrun/rer` 0.2.190 and refreshes its existing MCP door and Business settings. Approval executions follow their decision’s Business across re-pairing, and erasure markers travel with restored data.
+- Agent instructions now come from Base and cover company setup, adaptation, deployment and updates. Chest’s agent catalogue remains generated from its declared tools.
+
+Back up before updating. Migrations `0038_agent_door_privacy.sql` and `0039_business_retired.sql` add retirement markers and correct the decision relay.
+
 ## 0.2.6 — 2026-12-02
 
 - **A first deploy with no mail settings.** `rer deploy` with no mail provider, sender or key no longer stops at "Hosted Chest signs people in by email". From a computer connected to a Run Edit Run Business it asks the Business for its relay sender, and sign-in mail goes through the relay to the Business owner; from any other computer it deploys with mail off (`MAIL_PROVIDER=none`) and prints the `rer signin` command. A chosen provider is checked and deployed as before.
@@ -217,7 +225,7 @@ Moved out of CONTRACT.md in the 28 October 2026 contract cleanup. Old clause ids
 ### 28 Oct 2026 — contract cleanup
 
 - CONTRACT.md now follows the RER contract standard: one template per clause (a Requirement and at most eight acceptance points), Core, Agent surface and Later tiers, a Field proof register, door rules, Base duty citations and a Retired clauses table. ACCEPTANCE.md and docs/CLAIMS.md are generated from it by `src/base/contract-docs.mjs`.
-- The 0.2.0 release clauses CHEST-14 to CHEST-24 were folded into the clauses they restated (see Retired clauses). Large clauses were split into one-capability parts with new ids; the Agent surface (SURFACE-001 to SURFACE-013) was added. Rulings moved to RULINGS.md, accounting and import mechanism to `docs/`, and history here.
+- The 0.2.0 release clauses CHEST-14 to CHEST-24 were folded into the clauses they restated (see Retired clauses). Large clauses were split into one-capability parts with new ids; the Agent surface (SURFACE-001 to SURFACE-013) was added. The contract retained the resulting acceptance decisions. Accounting and import guides moved to `docs/`, and history moved here.
 - Statuses were carried part by part from the 21 October 2026 judgement, with no part promoted; `docs/contract/COVERAGE.json` gives every earlier sentence its place.
 - After the fresh judge's first reading: the mobile feature doors are PREVIEW-003 (numbered in their first source's prefix) and mobile co-authoring is MOBILE-005; perpetual Office versions (SYNC-014) stay Core as part of a day-one gap; ADMIN-001, AUDIT-001, OWN-001, RECOVER-002, SHARE-003, ADMIN-003 and ROLE-001 keep only Chest's delta on their Base duties; SEARCH-002, AGENT-001, AGENT-004 and AGENT-005 leave each agent decision to the company's policy (RL-23). Statuses are unchanged.
 - After the fresh judge's second reading: AUDIT-001's first point states what its evidence asserts for Chest's delta (a failed or interrupted share-notice mail leaves an uncertain provider attempt against the item); the export reconciliation it named is BASE-AUDIT-001's. SURFACE-001, -002, -003, -004, -008, -010, -011 and -012 keep only Chest's delta on the Base agent duties they cite, dropping the sentences and points that restated BASE-AGENT-002, -003, -005, -008, -011 and -012. Statuses are unchanged.

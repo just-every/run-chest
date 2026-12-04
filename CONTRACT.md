@@ -19,7 +19,7 @@ The primary journey: create a team space, move originals and rights in, install 
 - **Tiers.** Core is what a buyer switching from the named incumbents uses in the first week, plus push-further work. The Agent surface offers the same jobs to agents over MCP, each agent acting for a named person in that person's role; the company's own policy, not this contract, decides what agents do alone, what a person reviews or approves, and what is off. Later holds premium, enterprise, rare or non-US items, which keep their ids, text and status.
 - **Done.** Each clause states an observable outcome and its acceptance journey through a public browser, HTTP, client, command or provider door. Done means every acceptance point passes through those doors: public-door tests with fakes only at the paid or network edge, browser journeys at 1440 and 390, provider sandboxes or official-schema fakes, and seeded scale runs. Partial names the delivered part and its gap; missing has no delivered workflow; acceptance journeys for future work are requirements, not tests claimed to have run.
 - **Field proof.** Proof Chest cannot produce in its own repository (a reference install at full size, a store approval, a live vendor tenant, a licensed app, a certification, a human pass, elapsed months) is a Field proof register row: visible, dated when run, never blocking done. Vendor adapters and connectors are proven against official-schema fakes built from each vendor's published API and export formats, or the vendor's free developer sandbox; source fixtures do not establish proprietary export fidelity or reduced costs, and hosted acceptance uses the owner's own infrastructure and accounts. No unmeasured price, storage capacity, throughput, vendor fidelity, legal sufficiency, accessibility certification or compliance outcome is claimed, and an unreachable device, missing source revision, unconfirmed provider outcome or incomplete erasure stays visibly unresolved.
-- **One source.** This file holds the only acceptance text and status. ACCEPTANCE.md and docs/CLAIMS.md are generated from it; rulings live in RULINGS.md, history in CHANGELOG.md and mechanism in `docs/`.
+- **One source.** This file holds the only acceptance text and status. ACCEPTANCE.md and docs/CLAIMS.md are generated from it. History lives in CHANGELOG.md and implementation guides live in `docs/`.
 
 ## Door rules
 
@@ -1239,6 +1239,7 @@ The CHEST-10 reviewer duty combines with any role from commenter up and adds no 
 3. A hosted backup holds data made only there; after removal, redeploy and restore, both people sign in again by email and find folders, trashed versions, the link's download count, the file request and a 150 MB original byte for byte.
 4. The server install exported with `rer export` and imported into the cloud install with `rer import` reconciles every original and record.
 5. With outbound access to every Run Edit Run host blocked, each install keeps serving staff.
+6. Company setup opens Files with a private team space and an Incoming files folder. The optional upload-only request lets customers submit to that folder without seeing its contents. Repeating setup preserves changes made by the owner.
 
 ### Move-in from incumbents
 

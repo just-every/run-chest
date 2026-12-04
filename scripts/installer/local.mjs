@@ -18,11 +18,20 @@ const lifecycle = operatorInstaller({
  async prepare({ root, input, store }) {
   // export and import run prepare without answers; the saved branding stays.
   if (input.APP_NAME === undefined && input.PRIMARY_COLOR === undefined && input.APP_PURPOSE === undefined) return;
-  const defaults = await brandingDefaults(root);
-  const purpose = (input.APP_PURPOSE ?? defaults.APP_PURPOSE).trim();
-  const branding = { name: input.APP_NAME ?? defaults.APP_NAME, primaryColor: input.PRIMARY_COLOR ?? defaults.PRIMARY_COLOR, ...(purpose ? { purpose } : {}) };
+  const path = join(root, 'src/branding.json');
+  const previous = await readFile(path, 'utf8');
+  const branding = JSON.parse(previous);
+  branding.name = input.APP_NAME ?? branding.name;
+  branding.primaryColor = input.PRIMARY_COLOR ?? branding.primaryColor;
+  if (input.APP_PURPOSE !== undefined) {
+   const purpose = input.APP_PURPOSE.trim();
+   if (purpose) branding.purpose = purpose;
+   else delete branding.purpose;
+  }
+  const next = JSON.stringify(branding, null, 2) + '\n';
+  if (next === previous) return;
   await store.step('Saving application branding');
-  await writeFile(join(root, 'src/branding.json'), JSON.stringify(branding, null, 2) + '\n');
+  await writeFile(path, next);
  },
 });
 const saveSettings = lifecycle.hooks.secrets.afterWrite;

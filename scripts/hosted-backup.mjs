@@ -10,6 +10,7 @@ import { args, credentials, names, databaseId, query, fail } from './hosted/acco
 import { accountingJournal } from './backup/accounting-journal.mjs';
 import { exportDatabase } from './backup/database-export.mjs';
 import { r2 } from './hosted/r2.mjs';
+import { firstRunTables } from './portability/policy.mjs';
 
 const usage = 'Usage: rer run hosted-backup --environment NAME [--output DIR] [--env-file FILE]\nNeeds CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN (the ones that deployed it), in the environment or --env-file.';
 const opts = args(process.argv.slice(2), usage), creds = credentials(opts.envFile), n = names(opts.environment);
@@ -21,9 +22,13 @@ const sha = file => new Promise((resolve, reject) => { const h = createHash('sha
 
 const id = await databaseId(creds, n.database);
 const accounting=await accountingJournal(sql=>query(creds,id,sql),creds.account+':'+id,'legacy hosted backup');
-const migrations = (await query(creds,id,'SELECT name FROM d1_migrations ORDER BY id',accounting.transport('Cloudflare D1'))).map(r => r.name);
+const measuredQuery=sql=>query(creds,id,sql,accounting.transport('Cloudflare D1'));
+const migrations = (await measuredQuery('SELECT name FROM d1_migrations ORDER BY id')).map(r => r.name);
+const tables = (await measuredQuery(`SELECT name FROM sqlite_master WHERE type='table'
+  AND name NOT GLOB 'sqlite_*' AND name NOT GLOB '_cf_*' ORDER BY name`))
+  .map(r => r.name).filter(name => !firstRunTables.includes(name));
 console.log(`Backing up ${n.worker}: database ${n.database}, files in ${n.bucket}, into ${out}`);
-await exportDatabase(creds,id,join(out,'database.sql'),await accounting.databaseTransfer(),true);
+await exportDatabase(creds,id,join(out,'database.sql'),await accounting.databaseTransfer(),{noSchema:true,tables});
 await accounting.flush();
 chmodSync(join(out, 'database.sql'), 0o600);
 

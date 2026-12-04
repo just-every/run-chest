@@ -95,8 +95,9 @@ second copy somewhere safe.
 
 ## Restore a hosted backup
 
-Restore into a freshly deployed environment of the same Chest version, before
-anyone adds files to it:
+Restore into a freshly deployed environment of the same Chest version. Keep it
+out of staff and customer traffic until restore completes. Opening the home page
+or workspace can populate it with company first-run content.
 
 ```sh
 rer deploy --environment production --env-file chest.env

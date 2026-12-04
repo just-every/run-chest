@@ -1,67 +1,88 @@
-# Run it locally
+# Chest: agent instructions
+
+Chest is a Run Edit Run seed at just-every/run-chest with the run site run-chest.com.
+Run commands from the seed root. Use the exact `@runeditrun/rer` version in
+`package.json` for package-mode seeds. For example, run
+`npx -y --cache .rer-home/npm @runeditrun/rer@PIN dev` with the recorded pin.
+
+## Launch for review
+
+Run `rer dev` for a local look. It sets up a fresh checkout on its own.
+Share the ready address and keep `RER_OPEN`, a sign-in credential, private to
+the owner. Stop with `rer dev --stop` before building or verifying.
+
+## Set up for a company
+
+Run `rer install`, then `rer setup --answers PATH --non-interactive` with
+a private mode-0600 JSON file keyed by `rer-setup.json`. Use the company's
+approved details and owner mailbox. Keep answers, credentials and sign-in
+links out of Git and logs. Use `rer dev` to check setup and sign-in locally.
+Follow [bring-it-up](https://github.com/runeditrun/agent-harness/blob/main/skills/bring-it-up/SKILL.md)
+for handover and owner approvals.
+
+## Change, deploy and prove
+
+Read `CONTRACT.md` and the seed notes below. Change the UI, rules, schema or
+infrastructure to meet the company’s requirements. Run typecheck, the affected
+journeys and `rer build`. Use the owner-approved account and settings for
+`rer deploy`. After an authorized deployment, run `rer smoke` against that
+environment and check the declared job and its cleanup. Use synthetic records
+and local mail sinks during development. The owner handles provider sign-in
+and payments.
+
+## Take an update
+
+Follow [take-update](https://github.com/runeditrun/agent-harness/blob/main/skills/take-update/SKILL.md)
+to merge the release tag and rehearse schema changes on restored data.
+For a rer pin move, run `node /path/to/base/foundation/pin-move.mjs --to VERSION`
+from the seed root. Review the reported migrations and run the door tests.
+Regenerate the edition source lock after the last source or documentation change.
+
+## Agent door and data
+
+Keep the shared [agent door](https://github.com/runeditrun/base/blob/main/modules/agent-door/ADOPTING.md)
+and its declared conformance journey current with the rer pin. Enforce live
+authority, scoped grants and consent at the server. Require native human
+approval when the door declares it. Preserve audit and erasure guarantees.
+
+Keep applied migrations byte-for-byte and put schema changes in new numbered
+files. Back up before destructive work and rehearse restore in an empty
+destination. Use the product’s signed-in move-in flow to review and reconcile
+incoming records. Keep exports private and follow
+[backup-and-restore](https://github.com/runeditrun/agent-harness/blob/main/skills/backup-and-restore/SKILL.md).
+List new Markdown in `docs/site.json` as a page or GitHub-only file.
+
+<!-- The sections above are Base's, regenerated from Base's foundation/template/AGENTS.md. Everything below is this seed's own and is kept as it is. -->
+
+## Work on Chest
 
 Lander-Regenerate: node src/base/contract-docs.mjs write
-Lander-Regenerate: node scripts/edition-authoring/cli.mjs lock
 
-CONTRACT.md is the only acceptance text and status, in the RER contract
-standard's shape (at most eight acceptance points per clause). After any
-CONTRACT.md change, run `node src/base/contract-docs.mjs write`, then
-`node src/base/contract-docs.mjs check`; ACCEPTANCE.md and docs/CLAIMS.md are
-generated, so never edit them by hand. Rulings live in RULINGS.md and history
-in CHANGELOG.md. Regenerate the edition lock last with
-`node scripts/edition-authoring/cli.mjs lock`, then run its `check` command.
-After editing `rer-setup.json`, update `setup.sha256` in `rer-project.json`
-to the file's SHA-256 and run `rer check --profile first-party`.
+Use the [adoption guide](docs/adapt-chest.md) and [company setup](README.md#set-up-the-companys-first-file-space).
+Use `OWNER_EMAIL` for the owner and optional `company.name` for the first team
+space. Add `company.fileRequest` only when the owner wants a public upload-only
+form. Its title is required when supplied and its default is PDF up to 25 MB.
 
-```sh
-curl -fsSL https://runeditrun.com/install.sh | sh
-export PATH="$HOME/.local/bin:$PATH"
-rer install
-rer setup --owner-email you@example.com --non-interactive
-rer dev
-```
+Chest's edition and package are `documents/chest` and `@documents/chest`.
+Keep the `foundation` D1 binding and the `chest-originals` object store
+aligned with the deployment descriptor and archive policy.
 
-See [local runtime troubleshooting](RUN-LOCALLY.md#when-tool-downloads-fail)
-if `rer install` cannot fetch the pinned Node or pnpm. For company adaptations,
-start with the [adoption guide](docs/adapt-chest.md).
+Use CONTRACT.md as the acceptance source. Regenerate ACCEPTANCE.md and
+docs/CLAIMS.md with the contract generator, and generate docs/agents.md with
+`node scripts/generate-agent-docs.mjs`. Run
+`node scripts/edition-authoring/cli.mjs lock` after staging final source edits.
 
-Read [README.md](README.md), [CONTRACT.md](CONTRACT.md), [ACCEPTANCE.md](ACCEPTANCE.md)
-and [RUN-LOCALLY.md](RUN-LOCALLY.md). Chest owns its source and product policy.
-[Source provenance](SOURCE.md) identifies the pinned foundation and adopted D1
-import runtime. Preserve migrations already applied by an owner.
-For first-run failures, see [tool downloads](RUN-LOCALLY.md#when-tool-downloads-fail)
-and [startup recovery](RUN-LOCALLY.md#resume-a-first-launch).
+Private mutations check current session and origin. Grant changes apply to
+every read, preview, download and mutation. Keep original bytes and approved
+version pointers through replacements. Review binds the exact version, and
+assignment grants no access. Keep trash reversible and owner-only.
 
-Local runs suppress mail: the email-link path is proven by `tests/chest/flows.mjs`
-against the built Worker with mail received at the provider edge. Locally, staff
-roles use the separately gated `dev --as` personas.
-Never print dev keys, sign-in URLs, cookies or private settings.
-Stop `dev`/`preview` before build, verification and transfer. No provider accounts
-are needed for local product work. Real deployment and external mail are separate
-owner-account operations.
+Native import uses current-session SQL predicates, actor binding, atomic
+publication and exact revision snapshots. Imported history grants no access
+or approval. Archive originals and the semantic graph privately, without
+credentials. Keep retirement markers with restored data.
 
-Keep identity, blob custody, metadata, ACL, review and archives separate under
-`src/chest`. Every private HTTP mutation checks its current session and origin.
-Review decisions bind exact version IDs; assignment grants no access. Immutable
-original bytes and approved pointers must survive replacements. Grant changes
-apply to list/search/count/detail/preview/download and mutations. Trash is owner
-only, reversible and never auto-destroyed. Imported history grants neither access
-nor a new Chest approval. Portable people are distinct from authentication state.
-
-The native import adapter and Base D1 journal share atomic SQL publication and
-exact payload/revision snapshots. Preserve current-session SQL predicates and
-actor binding; do not substitute cached authorization or mock targets. Full
-archives include original R2 objects and the semantic graph while excluding
-credentials. Never write private archives into public/source/build asset paths.
-
-Run touched public flow tests and typecheck while iterating, then full verify
-once on the accepted final source. Browser/recovery tests run from a genuine
-fresh clone with `CHEST_TEST_CHECKOUT=1`; never use that switch on owner data.
-No donor tests are copied. Keep tests small, public-door based and adversarial.
-Do not introduce mock application code or AI stubs. Phase two is unimplemented.
-
-Before heavy work check the 1-minute load with `sysctl -n vm.loadavg` on macOS
-or the first number in `/proc/loadavg` on Linux. Above 36 do light work and recheck.
-Use `nice -n 15`, at most two workers and one heavy job at a time across agents.
-Stop all owned servers and browsers. Do not read or print global secret files.
-No automatic public release, repository visibility change or provider deployment.
+Use fresh disposable clones for browser and recovery journeys
+(`CHEST_TEST_CHECKOUT=1`). Keep dev keys and sign-in URLs out of logs. Test
+real mail flows at a local sink or provider-edge fixture. Run touched flows
+and typecheck, then full verify on the final source.

@@ -1,6 +1,7 @@
 // Named review, original scoped OAuth consent, and conservative native custody through public doors.
 import assert from "node:assert/strict";
 import { randomBytes, createHash } from "node:crypto";
+import { readFile } from "node:fs/promises";
 export default async function ({ request, origin, cookie, email }) {
   const json = async (path, body) => {
     const r = await request(new URL(path, origin).href, {
@@ -437,7 +438,7 @@ async function discoveryReasons(h, owner, credential, snapshot, audits) {
         params: { _meta: { "io.modelcontextprotocol/protocolVersion": version } },
       }),
     });
-    return { status: response.status, body: await response.json() };
+    return { status: response.status, challenge: response.headers.get("www-authenticate"), body: await response.json() };
   };
   const door = async () => {
     const token = await credential(), tools = {};
@@ -456,6 +457,15 @@ async function discoveryReasons(h, owner, credential, snapshot, audits) {
     };
   };
   const before = await door();
+  const declaration = JSON.parse(await readFile(new URL("../../agent-surface.json", import.meta.url), "utf8"));
+  const declaredTools = declaration.tools.map(({name}) => name).sort();
+  for (const listed of Object.values(before.tools)) {
+    assert.deepEqual([...listed].sort(), declaredTools, "the signed-in tool list matches agent-surface.json");
+  }
+  const unsigned = await rpc("/mcp", "2026-07-28", "tools/list");
+  assert.equal(unsigned.status, 401);
+  assert.equal(unsigned.challenge, `Bearer resource_metadata="${h.origin}/.well-known/oauth-protected-resource/mcp"`);
+  console.log(`MCP /mcp: unsigned tools/list returned 401 with resource metadata; signed tools/list matched all ${declaredTools.length} declared tools.`);
   assert.equal((await rpc("/mcp", "2026-07-28", "server/discover")).status, 401, "discovery stays authenticated");
   assert.equal((await rpc("/mcp/chest", "2025-11-25", "server/discover")).status, 401);
   for (const [path, version] of [["/mcp", "2026-07-28"], ["/mcp/chest", "2025-11-25"]]) {
