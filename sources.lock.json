@@ -2141,7 +2141,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "49660f0fbac23b774c07f9939caf5f3f27cd8837916da83d922cd635c726df30",
+      "sha256": "1dfd32c8a716273f3e6b3409578e1e62eb9d48c3d39df06dd6e7c395e92ae09c",
       "executable": false
     },
     "services/collabora/compose.yaml": {
