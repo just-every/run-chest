@@ -3,9 +3,15 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { ownerSigninDigest } from '../../src/modules/operator-auth/owner-signin-grant.mjs';
 import { harness } from './harness.mjs';
 
-const h = await harness({ bindings: { MAIL_PROVIDER: 'none', MAIL_FROM: undefined, MAIL_API_KEY: undefined } });
+const h = await harness({ bindings: {
+ MAIL_PROVIDER: 'none', MAIL_FROM: undefined, MAIL_API_KEY: undefined,
+ RER_DEPLOY_FINGERPRINT: 'mail-off-fixture', RER_VERSION: { id: randomUUID() },
+} });
 try {
  assert.equal((await h.raw('/health')).status, 200);
+ const proof = await h.fetch('/auth/rer-mail-proof', { method: 'HEAD' });
+ assert.equal(proof.status, 200);
+ assert.equal(proof.headers.get('rer-mail-proof-availability'), 'none');
  assert.equal((await h.raw('/auth/bootstrap', null, { token: h.vars.SETUP_TOKEN, displayName: 'Alex Morgan' })).status, 303);
 
  const email = h.vars.OWNER_EMAIL;

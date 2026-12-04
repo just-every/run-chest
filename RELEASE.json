@@ -1,7 +1,7 @@
 {
   "version": "0.2.7",
   "date": "2026-12-04",
-  "publicReleaseNotes": "Company answers can open a private Chest team space with an Incoming files folder and an optional public upload-only request. Chest pins rer 0.2.190, refreshes its existing MCP door and Business settings, and inherits current Base agent instructions. The additive migrations preserve retirement markers and scope approval executions to the Business that owns their decision.",
+  "publicReleaseNotes": "Company answers can open a private Chest team space with an Incoming files folder and an optional public upload-only request. The deployment smoke check verifies the ordinary owner mail sender and reports when mail is off. Chest pins rer 0.2.191, refreshes its existing MCP door and Business settings, and inherits current Base agent instructions. The additive migrations preserve retirement markers and scope approval executions to the Business that owns their decision.",
   "extensionPointChanges": [],
   "migrations": [
     "migrations/core/0038_agent_door_privacy.sql",

@@ -1,6 +1,6 @@
 # Run it locally
 
-Start Chest with one line, `curl -fsSL https://runeditrun.com/install.sh | sh -s -- dev just-every/run-chest`. Git is required. With Node 22 or later you can also run `npx -y @runeditrun/rer dev just-every/run-chest`. Chest pins the published `@runeditrun/rer` 0.2.134 for project commands. `rer demo` runs a throwaway demo with sample data ([demo guide](DEMO.md)).
+Start Chest with one line, `curl -fsSL https://runeditrun.com/install.sh | sh -s -- dev just-every/run-chest`. Git is required. With Node 22 or later you can also run `npx -y @runeditrun/rer dev just-every/run-chest`. Chest pins the published `@runeditrun/rer` 0.2.191 for project commands. `rer demo` runs a throwaway demo with sample data ([demo guide](DEMO.md)).
 
 ## When tool downloads fail
 

@@ -1,3 +1,4 @@
+import { createOwnerMailProofHandler } from '@runeditrun/rer/modules/operator-auth'
 import { chestBusinessTeam } from './chest/erasure/legacy-roster'
 import { createBusinessSettings } from './modules/business-settings/index.ts'
 import { assertDomainSession } from './chest/organisation/domains'
@@ -26,6 +27,7 @@ export interface Bindings {
  ASSETS?: { fetch(request: Request): Promise<Response> }
  RER_DEPLOY_SOURCE?: string
  RER_DEPLOY_FINGERPRINT?: string
+ RER_DEPLOY_VERSION?: string
  RER_VERSION?: { id: string }
  COLLABORA_URL?: string
  CHEST_LOCAL_COLLABORA_URL?: string
@@ -93,6 +95,13 @@ export function operatorAuth(env:Bindings,inviter?:string){
  } : {}), async getSession(request:Request){const s=await auth.getSession(request);if(s){await assertDomainSession(env,s);await requireMfa(env,s)}return s}}
 }
 
+const ownerMail = createOwnerMailProofHandler((env: Bindings) => ({
+ db: env.DB,
+ config: authConfig(env),
+ mailSender: operatorMail(env),
+ mailProofDeployment: env,
+}))
+
 export async function authResponse(request: Request, original: Bindings): Promise<Response | null> {
  const env = runtimeBindings(original), url = new URL(request.url)
  const security=await securityResponse(request,env);if(security)return security
@@ -113,6 +122,8 @@ export async function authResponse(request: Request, original: Bindings): Promis
  }
  // The signed owner claim: deployment bindings are the authority, the request carries only the signed token.
  if (url.pathname === '/auth/owner-claim' && env.RER_OWNER_CLAIM_PUBLIC_KEYS) return await ownerClaim(request, env)
+ const proof = await ownerMail(request, env)
+ if (proof) return proof
  if (url.pathname.startsWith('/auth/')) return fontDocumentResponse(await createAuthHandler(operatorAuth(env))(request))
  if (url.pathname === '/setup' || url.pathname === '/app' || url.pathname.startsWith('/app/')) {
   const setup = await firstRunResponse(request, env, operatorAuth(env), { theme })
