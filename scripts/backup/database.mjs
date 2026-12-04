@@ -2,6 +2,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { readFile, chmod, open } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
+import { custodyProjection, erasedIdentities } from '../portability/custody.mjs';
 import { preserveBackupRoster } from '../portability/legacy-roster.mjs';
 import { firstRunTables } from '../portability/policy.mjs';
 
@@ -67,9 +68,11 @@ function sanitizeDatabase(db) {
   for (const {name} of tables(db)) {
     if (excludedTable(name)) { db.exec(`DELETE FROM ${ident(name)}`); continue; }
     if (name === 'rer_portability_state') db.exec('UPDATE rer_portability_state SET import_job=NULL,applying=0');
+    const custody = name === 'chest_records' ? custodyProjection(db.prepare(erasedIdentities).all()) : null;
     for (const row of rows(db, name)) {
       if (name === 'chest_records') {
-        const value = sanitizeRecord(row.kind, JSON.parse(row.payload));
+        const payload = JSON.parse(row.payload);
+        const value = sanitizeRecord(row.kind, custody(row.kind,payload) ?? payload);
         if (value === null) { db.prepare(`DELETE FROM chest_records WHERE id=?`).run(row.id); continue; }
         db.prepare('UPDATE chest_records SET payload=? WHERE id=?').run(JSON.stringify(value), row.id);
       } else {

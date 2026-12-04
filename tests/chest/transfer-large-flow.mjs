@@ -1,7 +1,23 @@
 // SHARE-003: the package contains a genuinely uploaded multi-GB original, not a
 // declared size or direct object-store fixture. Keep memory bounded to one part.
 import assert from 'node:assert/strict';
+import {setTimeout as delay} from 'node:timers/promises';
 import {createHash,randomBytes} from 'node:crypto';
+
+// A client's cancel resolves at its transport boundary. Read the same durable
+// receipt until the Worker has processed the disconnect, or fail on its state.
+async function interruptedReceipt(h,owner,item,startedAt){
+ const deadline=Date.now()+5_000;
+ let row;
+ do {
+  const usage=await h.api('/administration/egress',owner);
+  row=usage.rows.find(r=>r.item===item&&r.startedAt===startedAt);
+  assert.ok(row,'interrupted response must retain its egress receipt');
+  if(row.outcome!=='running')break;
+  await delay(50);
+ } while(Date.now()<deadline);
+ return row;
+}
 
 export async function largeTransferJourney(h,owner,space){
  const size=2*1024**3+8*1024**2,expected=createHash('sha256');
@@ -50,9 +66,13 @@ export async function largeTransferJourney(h,owner,space){
   // recipient retries from its last durable offset after the server restarts.
   const interrupted=await h.fetch(base+'/f/'+finished.result.item,{headers:{cookie,range:`bytes=${split}-`}});
   assert.equal(interrupted.status,206);const reader=interrupted.body.getReader();
-  assert.ok((await reader.read()).value.length>0);await reader.cancel('recipient connection interrupted');
+  assert.ok((await reader.read()).value.length>0);
+  const running=(await h.api('/administration/egress',owner)).rows.filter(r=>r.item===finished.result.item).at(-1);
+  assert.equal(running.outcome,'running');
+  await reader.cancel('recipient connection interrupted');
   assert.ok(!(await h.api(`/transfers/${pack.id}`,owner)).events.some(e=>e.kind==='bytes_completed'));
-  const interruptedUsage=(await h.api('/administration/egress',owner)).rows.filter(r=>r.item===finished.result.item).at(-1);assert.equal(interruptedUsage.outcome,'cancelled');assert.ok(interruptedUsage.bytes>0&&interruptedUsage.bytes<size-split,'cancelled streams retain emitted prefix only');
+  const interruptedUsage=await interruptedReceipt(h,owner,finished.result.item,running.startedAt);assert.equal(interruptedUsage.outcome,'cancelled');assert.ok(interruptedUsage.bytes>0&&interruptedUsage.bytes<size-split,'cancelled streams retain emitted prefix only');
+  console.log(`SHARE-003 ${invited?'invited':'public'} disconnect: ${running.outcome} -> ${interruptedUsage.outcome}, ${interruptedUsage.bytes} emitted bytes on the same receipt.`);
   await h.stop();await h.start();
   await consume(await h.fetch(base+'/f/'+finished.result.item,{headers:{cookie,range:`bytes=${split}-`,'if-range':`"${checksum}"`}}),size-split);
   assert.equal(downloaded.digest('hex'),checksum);

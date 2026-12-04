@@ -1,3 +1,4 @@
+import { waitUntil } from 'cloudflare:workers'
 import { canAdmin } from './roles'
 import type { Bindings } from '../../auth.server'
 import type { Session } from '../../modules/operator-auth/index.mjs'
@@ -25,7 +26,7 @@ export async function egressReceipt(env: Bindings, item:string, actor:string, do
 }
 // Reserve output durably before enqueueing it. Member observers use this same
 // output boundary, so ZIP assembly never counts as delivery of an original.
-export async function meterOriginal(env: Bindings, response: Response, item: string, actor: string, door: string, expectedBytes?: number, observe?: (state:EgressCheckpoint)=>Promise<void>) {
+export async function meterOriginal(env: Bindings, response: Response, item: string, actor: string, door: string, expectedBytes?: number, observe?: (state:EgressCheckpoint)=>Promise<void>, signal?:AbortSignal) {
  if (!response.ok || !response.body) return response
  const reader=response.body.getReader(),receipt=await egressReceipt(env,item,actor,door)
  // Known originals need a bounded number of durable checkpoints within D1's
@@ -40,7 +41,25 @@ export async function meterOriginal(env: Bindings, response: Response, item: str
   pending=next.catch(()=>{})
   return next
  }
- async function record(outcome:string) { if(recorded)return;recorded=true;await checkpoint(outcome) }
+ // A client disconnect can end the response invocation before the terminal
+ // D1 write resolves. Keep its serialized checkpoint alive through disconnect.
+ let finish: (() => void) | undefined
+ if(signal)waitUntil(new Promise<void>(resolve => { finish = resolve }))
+ async function record(outcome:string) {
+  if(recorded)return
+  recorded=true
+  try {await checkpoint(outcome)} finally {
+   signal?.removeEventListener('abort',disconnect)
+   finish?.()
+  }
+ }
+ async function cancel(reason:unknown) {
+  cancelled=true
+  await Promise.all([record('cancelled'),reader.cancel(reason)])
+ }
+ function disconnect() {waitUntil(cancel(signal?.reason))}
+ if(signal?.aborted)disconnect()
+ else signal?.addEventListener('abort',disconnect,{once:true})
  const body = new ReadableStream<Uint8Array>({
   async pull(controller) {
    try {
@@ -62,7 +81,7 @@ export async function meterOriginal(env: Bindings, response: Response, item: str
     if(ended||expectedBytes!==undefined&&bytes===expectedBytes){insist(expectedBytes===undefined||bytes===expectedBytes,'incomplete_original',503);if(!ended)insist((await reader.read()).done,'original_size_mismatch',503);await record('complete');controller.close()}
    } catch(error){if(cancelled)return;try{await record('failed')}finally{controller.error(error);await reader.cancel(error)}}
   },
-  async cancel(reason){cancelled=true;try{await reader.cancel(reason)}finally{await record('cancelled')}},
+  cancel,
  },{highWaterMark:0})
  return new Response(body,{status:response.status,statusText:response.statusText,headers:response.headers})
 }

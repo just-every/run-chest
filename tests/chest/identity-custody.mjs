@@ -17,7 +17,7 @@ export async function identityCustodyJourney() {
   assert.deepEqual(await rows('SELECT operator_id,state FROM bs_team WHERE email=?',departed.email), [{operator_id:null,state:'conflict'}]);
   const erase = () => h.api('/erasure', owner, {email:departed.email, confirm:departed.email});
   const mixed = departed.email.toUpperCase();
-  const hold = await h.api('/erasure/holds', owner, {scope:'identity',subject:' '+mixed+' ', reason:'Preserve survey correspondence for '+mixed});
+  const hold = await h.api('/erasure/holds', owner, {scope:'identity',subject:' '+mixed+' ', reason:"Preserve survey correspondence for '"+mixed+"'."});
   assert.equal(hold.subject,departed.email);
   const otherHold = await h.api('/erasure/holds', owner, {scope:'identity',subject:colleague.email,reason:'Keep the planner record'});
   // A stored hold created before normalized comparison must also block erasure.
@@ -35,7 +35,9 @@ export async function identityCustodyJourney() {
    assert.ok(!JSON.stringify(records).toLowerCase().includes(departed.email));
    const released = JSON.parse(records.find(r=>r.id===hold.id).payload);
    assert.equal(released.active,false);
-   assert.match(released.reason,/Preserve survey correspondence for Erased person/);
+   assert.match(released.reason,/^Preserve survey correspondence for 'Erased person [a-f0-9]{12}'\.$/);
+   const held = records.map(r=>JSON.parse(r.payload)).find(p=>p.state==='held');
+   assert.equal(held.targets.find(t=>t.store==='preservation hold').detail,released.reason);
    assert.deepEqual(JSON.parse(records.find(r=>r.id===otherHold.id).payload), {scope:'identity',subject:colleague.email,reason:otherHold.reason,active:true});
   };
   const keys = [await emailDigest(departed.email),await idDigest(departed.id)].sort();

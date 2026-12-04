@@ -283,7 +283,7 @@
     {
       "path": "migrations/core/0029_agent_door.sql",
       "originPath": "modules/agent-door/schema/agent-door.sql",
-      "revision": "9adaa7ddd1b59e660a05511798ed5ade659ce205",
+      "revision": "af59c6b4f39119b4def06eee9043335a1e4e32cf",
       "files": {
         "migrations/core/0029_agent_door.sql": "016d8a98b964385f5c4a13447361c3c783910a76aaf4606b0e0081482bc819cc"
       },
@@ -1810,7 +1810,7 @@
     {
       "path": "src/modules/agent-door",
       "originPath": "modules/agent-door",
-      "revision": "9adaa7ddd1b59e660a05511798ed5ade659ce205",
+      "revision": "af59c6b4f39119b4def06eee9043335a1e4e32cf",
       "files": {
         "src/modules/agent-door/admission.ts": "c67ee28a1ae61b963619ffc64807baaa37b618aec41d6a2d90f1852f5beebf9e",
         "src/modules/agent-door/ADOPTING.md": "80b27ced9223b7d6b6dbd259fb7d50494f3dc7376540d7eeccc25977977686d5",
@@ -2161,11 +2161,16 @@
         "modules/business-settings/verify.ts"
       ],
       "adapted": {
-        "src/modules/business-settings/retire.ts": "125433419f539aba1f49128403c7529ee4e62c25"
+        "src/modules/business-settings/retire.ts": "125433419f539aba1f49128403c7529ee4e62c25",
+        "src/modules/business-settings/apply.ts": "125433419f539aba1f49128403c7529ee4e62c25"
       },
       "acknowledged": {
         "src/modules/business-settings/retire.ts": {
           "sha256": "318b2c42fa49246c71be4789c76d176e7d47a29428cfe810978b23d3c37b4319",
+          "mode": "100644"
+        },
+        "src/modules/business-settings/apply.ts": {
+          "sha256": "74974c72ea64400d630f2654a7fe1b33f2a2fa97a1ce972f227d55c66d376670",
           "mode": "100644"
         }
       }

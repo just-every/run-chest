@@ -46,7 +46,14 @@ try {
   db.prepare("INSERT INTO chest_sso_config VALUES(1,?, 'revision',NULL,0)").run(JSON.stringify({clientSecret:'OLD_SSO_SECRET'}));
   db.prepare("INSERT INTO rer_dependency_keys VALUES('provider','OLD_PRIVATE_KEY')").run();
   const deviceFolder=`backup-device:${device}`, backupFolder=`backup:${device}:${sourceId}`, personal='personal:owner@example.test';
+  const former='case.worker@example.test', identity=createHash('sha256').update(former).digest('hex');
+  const reason="Keep evidence from '"+former.toUpperCase()+"' and o'"+former+".";
+  const cleanReason=reason.replace(former.toUpperCase(),'Erased person '+identity.slice(0,12));
   const records=[
+    ['historic-journal','erasure-journal',{id:'historic',at,identities:[identity],items:[],documents:[],checksums:[]}],
+    ['released-hold','erasure-hold',{scope:'identity',active:false,subject:' '+former.toUpperCase()+' ',reason}],
+    ['held-case','erasure',{state:'held',targets:[{store:'preservation hold',detail:reason}]}],
+    ['ongoing-hold','erasure-hold',{scope:'identity',active:true,subject:'other@example.test',reason:'Keep the other case'}],
     ['item','item',{space:'space',parent:null,type:'file',name:'Retained.txt',versions:[{id:'v1',checksum:hash,size:bytes.length,text:'{"token":"contract reference in the original"}'}],current:'v1',filing:{schema:'case-type',owner:'owner@example.test',fields:{token:'customer reference',secret:'case description'}},grants:[],trash:null}],
     ['offline-copy','item',{space:'space',parent:null,type:'file',name:'Retained (conflicted copy from Workstation).txt',versions:[{id:'offline-v1',checksum:hash,size:bytes.length,arrival:'conflict copy'}],current:'offline-v1',grants:[],trash:null}],
     ['sync-conflict:offline-copy','sync-conflict',{owner:'owner@example.test',device:'device',item:'item',offlineVersion:'offline-v1',choice:{side:'server',folder:'folder',remoteVersion:'v1',local:{checksum:hash,size:bytes.length},appliedVersion:'v1'}}],
@@ -169,6 +176,10 @@ else process.exit(1);
   const restored=new DatabaseSync(target);
   assert.equal(restored.prepare('SELECT marker FROM agent_door_retired_refs WHERE digest=?').get('policy-reference-digest')?.marker,'erasure-marker');
   assert.equal(restored.prepare('SELECT invite FROM bs_retired WHERE digest=?').get('business-roster-digest')?.invite,1);
+  const custody=id=>JSON.parse(restored.prepare('SELECT payload FROM chest_records WHERE id=?').get(id).payload);
+  assert.deepEqual(custody('released-hold'),{scope:'identity',active:false,subject:'Erased person '+identity.slice(0,12),reason:cleanReason});
+  assert.equal(custody('held-case').targets[0].detail,cleanReason);
+  assert.deepEqual(custody('ongoing-hold'),records.find(r=>r[0]==='ongoing-hold')[2]);
   const restoreAccounting=restored.prepare("SELECT detail FROM chest_audit WHERE action='provider.usage'").all().map(r=>JSON.parse(r.detail));
   assert.ok(restoreAccounting.some(r=>r.operation==='database-import'&&r.outcome==='succeeded'));
   assert.ok(restoreAccounting.some(r=>r.operation==='database-upload'&&r.requestBytes>0));

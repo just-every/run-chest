@@ -14,7 +14,8 @@ export async function businessErasureJourney() {
   await source.api('/files', staff);
   const erase = () => source.api('/erasure', owner, {email: departed.email, confirm: departed.email});
   const hold = await source.api('/erasure/holds', owner, {scope: 'identity', subject: departed.email, reason: 'Retain survey correspondence'});
-  assert.equal((await erase()).payload.state, 'held');
+  const held = await erase();
+  assert.equal(held.payload.state, 'held');
   assert.deepEqual(await storedTeam(source), [departed, colleague]);
   await source.api('/erasure/holds', owner, {...hold, active: false});
   // Historical Business edits are attributed to both native IDs and addresses.
@@ -65,18 +66,27 @@ export async function businessErasureJourney() {
 
   // A pre-retirement Chest left the roster bound to the anonymized native ID.
   // Recreate that persisted shape, then reconcile via the next signed revision.
-  await source.sql('DELETE FROM bs_retired WHERE erasure_id=?', receipt.id);
-  await source.sql("INSERT INTO bs_team(email,operator_id,invite,state,business_id,business_role) VALUES(?,?,?,'active',?,?)",
-   departed.email, binding.operator_id, departed.invite, departed.id, departed.role);
-  await source.sql("UPDATE bs_settings SET document=json_set(document,'$.team',json(?))", JSON.stringify([departed, colleague]));
-  const legacyAlias = 'erased-' + createHash('sha256').update(departed.email).digest('hex') + '@deleted.invalid';
-  await source.sql('UPDATE oa_operators SET email=? WHERE id=?', legacyAlias, binding.operator_id);
+  const legacyRoster = async () => {
+   await source.sql('DELETE FROM bs_retired WHERE erasure_id=?', receipt.id);
+   await source.sql("INSERT INTO bs_team(email,operator_id,invite,state,business_id,business_role) VALUES(?,?,?,'active',?,?)",
+    departed.email, binding.operator_id, departed.invite, departed.id, departed.role);
+   await source.sql("UPDATE bs_settings SET document=json_set(document,'$.team',json(?))", JSON.stringify([departed, colleague]));
+   const legacyAlias = 'erased-' + createHash('sha256').update(departed.email).digest('hex') + '@deleted.invalid';
+   await source.sql('UPDATE oa_operators SET email=? WHERE id=?', legacyAlias, binding.operator_id);
+  };
+  await legacyRoster();
+  const oldReason = "Hold for '" + departed.email.toUpperCase() + "'";
+  await source.sql("UPDATE chest_records SET payload=json_set(payload,'$.subject',?,'$.reason',?) WHERE id=?", ' '+departed.email.toUpperCase()+' ',oldReason,hold.id);
+  await source.sql("UPDATE chest_records SET payload=json_set(payload,'$.targets[0].detail',?) WHERE id=?",oldReason,held.id);
   const recovered = await harness({bindings});
   try {
    await archiveTo(source, recovered, 'before-roster-reconciliation.rer');
    assert.deepEqual(await roster(source), [colleague.email, departed.email]);
    assert.deepEqual(await roster(recovered), []);
    assert.equal((await recovered.sql("SELECT count(*) AS n FROM bs_retired WHERE invite=? AND erasure_id=?", departed.invite, receipt.id)).results[0].n, 3);
+   const restoredReason = (await recovered.sql("SELECT json_extract(payload,'$.reason') AS reason FROM chest_records WHERE id=?",hold.id)).results[0].reason;
+   assert.match(restoredReason,/^Hold for 'Erased person [a-f0-9]{12}'$/);
+   assert.equal((await recovered.sql("SELECT json_extract(payload,'$.targets[0].detail') AS detail FROM chest_records WHERE id=?",held.id)).results[0].detail,restoredReason);
    await recovered.raw('/auth/bootstrap', null, {token: recovered.vars.SETUP_TOKEN, displayName: 'Recovered owner'});
    const stale = await publish(recovered, 1, [departed]);
    assert.deepEqual(stale.retired, [departed.email]);
@@ -94,6 +104,18 @@ export async function businessErasureJourney() {
   assert.deepEqual(await storedTeam(source), [colleague]);
   assert.equal((await source.sql('SELECT status FROM oa_operators WHERE id=?', binding.operator_id)).results[0].status, 'inactive');
   assert.equal(source.mails.length, sent);
+  // A higher first listing on the upgraded source uses the same invitation
+  // floor, even when no export has created the retirement markers yet.
+  await source.sql('DELETE FROM bs_retired');
+  await legacyRoster();
+  const higherFirst = await publish(source, 6, [{...departed,invite:3}, colleague]);
+  assert.equal(higherFirst.team.find(m=>m.email===departed.email).state,'invited');
+  assert.deepEqual(await storedTeam(source),[{...departed,invite:3},colleague]);
+  assert.equal(source.mails.length,sent+1);
+  const returning = await source.signIn(departed.email,true);
+  assert.equal((await source.raw('/api/chest/files',returning)).status,200);
+  assert.deepEqual((await publish(source,7,[departed,colleague])).retired,[departed.email]);
+  assert.equal(source.mails.length,sent+1);
  } finally { await source.close(); }
  console.log('Business roster retirement, signed revision replay and fresh invitation after archive restore passed.');
 }

@@ -34,6 +34,7 @@ export async function identityPlan(env: Bindings, s: Session, email: string, era
  statements.push({sql:'DELETE FROM oa_tokens WHERE issuer_id=?',params:[person.id]})
  statements.push({sql:'UPDATE oa_auth_audit SET actor_id=CASE WHEN actor_id=? THEN ? ELSE actor_id END,value=replace(value,?,?)',params:[person.id,alias,email,alias]})
  statements.push({sql:"UPDATE oa_operators SET email=?,display_name=?,status='inactive',version=version+1 WHERE id=?",params:[`erased-${erasureId}@deleted.invalid`,alias,person.id]})
+ const erasedAlias = (address: string) => address === email ? alias : undefined
  const redact=(value:any):any=>{
   if(Array.isArray(value))return value.filter(x=>x!==email&&x?.principal!==email).map(redact)
   if(value&&typeof value==='object'){
@@ -45,7 +46,7 @@ export async function identityPlan(env: Bindings, s: Session, email: string, era
   return typeof value==='string'?value.replaceAll(email,alias):value
  }
  for(const r of (await env.DB.prepare('SELECT * FROM chest_records').all<any>()).results){const row={...r,payload:JSON.parse(r.payload)}
-  const custody=anonymizeHold(row,email,alias)
+  const custody=anonymizeHold(row,erasedAlias)
   if(custody){ops.push({row:next(row,custody),previous:row});continue}
   if(row.kind.startsWith('erasure')||row.kind==='audit-erased'||row.kind==='person'||row.kind==='extract')continue
   if((row.kind==='quota-warning' && row.id===`quota-warning:${personalId(email)}`) ||

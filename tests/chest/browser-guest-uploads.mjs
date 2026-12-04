@@ -1,3 +1,4 @@
+import {guestNavigation} from './guest-navigation.mjs';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {mkdir,utimes,writeFile} from 'node:fs/promises';
@@ -17,7 +18,7 @@ try{
  const folder=await h.api('/items',owner,{space,type:'folder',name:'Supplier handover'});
  const invite=async(guests,role='contributor')=>h.api(`/items/${folder.id}/links`,owner,{audience:'guests',role,guests,expires});
  const grant=await invite([email,other]),base=new URL(grant.url).pathname,uploads=base+'/uploads';
- const press=async(page,name)=>Promise.all([page.waitForNavigation(),page.getByRole('button',{name,exact:true}).click()]);
+ const press=(page,name)=>guestNavigation(page.getByRole('button',{name,exact:true}),name);
  browser=await chromium.launch({headless:true,args:['--use-mock-keychain','--password-store=basic']});
  const newPage=async()=> (await browser.newContext({viewport:{width,height:900},ignoreHTTPSErrors:true})).newPage();
  const verify=async(page,path,address)=>{

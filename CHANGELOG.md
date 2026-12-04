@@ -3,8 +3,9 @@
 ## 0.2.7 — 2026-12-04
 
 - `rer setup --answers` can name a company, open a private team space with an **Incoming files** folder, and publish an optional upload-only request. Later setup preserves changes made in Chest.
-- Chest pins `@runeditrun/rer` 0.2.191 and refreshes its existing MCP door and Business settings. Approval executions follow their decision’s Business across re-pairing, and erasure markers travel with restored data.
-- Identity erasure retires conflicting roster listings and returning account generations. Identity holds match mixed-case addresses, and backups preserve the invitation number for legacy erasures.
+- Chest pins `@runeditrun/rer` 0.2.192 and refreshes its existing MCP door and Business settings. Approval executions follow their decision’s Business across re-pairing, and erasure markers travel with restored data.
+- Identity erasure retires conflicting roster listings and returning account generations. Released holds and held receipts redact quoted addresses on the upgraded source and in both archive formats. A signed higher invitation can admit a returning teammate while the previous invitation stays retired.
+- A disconnected delivery records its emitted prefix as cancelled. Resuming the download and confirming receipt remain separate actions.
 - Deployment smoke checks the configured owner mail sender and reports a skip when mail is off.
 - Agent instructions now come from Base and cover company setup, adaptation, deployment and updates. Chest’s agent catalogue remains generated from its declared tools.
 

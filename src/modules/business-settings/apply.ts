@@ -37,7 +37,14 @@ export async function apply(options: Options, signed: SettingsDocument, supplied
   // Rows whose native identity the adapter reports gone (an erasure by an older release left them) are retired
   // here, exactly as an erasure retires them: tombstoned, purged, and dropped from the stored document.
   const gone = team?.gone?.length ? await retireGone(storedTeam, projected, team.gone, guard, db) : null;
-  const goneListed = gone ? document.team!.filter(member => gone.emails.has(member.email) || !!member.id && gone.businessIds.has(member.id)) : [];
+  // A signed higher invitation may have already produced a distinct native
+  // binding in this plan. Retire the old generation and keep the new listing.
+  const goneIds = new Set(team?.gone);
+  const floors = new Map(projected.filter(row => row.operatorId && goneIds.has(row.operatorId)).map(row => [row.email,row.invite]));
+  const replacements = new Set(team?.rows.filter(row => floors.has(row.email) && row.invite > floors.get(row.email)! &&
+    (!row.operatorId || !goneIds.has(row.operatorId))).map(row => row.email));
+  const goneListed = gone ? document.team!.filter(member => !replacements.has(member.email) &&
+    (gone.emails.has(member.email) || !!member.id && gone.businessIds.has(member.id))) : [];
   const stored: SettingsDocument = gone ? { ...document, team: document.team!.filter(member => !goneListed.includes(member)) } : document;
   const statements = [db.prepare('INSERT INTO bs_settings(singleton) VALUES(1) ON CONFLICT(singleton) DO NOTHING'),
     db.prepare(`UPDATE bs_settings SET rev=?,document=?,applied_at=?,stopped=?,token=?,owner_id=? WHERE singleton=1 AND stopped=0 AND rev=?`)
@@ -51,7 +58,6 @@ export async function apply(options: Options, signed: SettingsDocument, supplied
   if (team) {
     statements.push(...team.statements);
     statements.push(db.prepare(`DELETE FROM bs_team WHERE ${guard.sql}`).bind(...guard.args));
-    const goneIds = new Set(team.gone);
     for (const row of teamRows(team.rows.filter(row => !row.operatorId || !goneIds.has(row.operatorId)), stored.team!, projected)) statements.push(db.prepare(`INSERT INTO bs_team(email,operator_id,invite,state,business_id,business_role) SELECT ?,?,?,?,?,? WHERE ${guard.sql}`)
       .bind(row.email, row.operatorId ?? null, row.invite, row.state, row.businessId, row.businessRole, ...guard.args));
   }
