@@ -2159,7 +2159,16 @@
         "modules/business-settings/types.ts",
         "modules/business-settings/validation.ts",
         "modules/business-settings/verify.ts"
-      ]
+      ],
+      "adapted": {
+        "src/modules/business-settings/retire.ts": "125433419f539aba1f49128403c7529ee4e62c25"
+      },
+      "acknowledged": {
+        "src/modules/business-settings/retire.ts": {
+          "sha256": "318b2c42fa49246c71be4789c76d176e7d47a29428cfe810978b23d3c37b4319",
+          "mode": "100644"
+        }
+      }
     },
     {
       "path": "src/modules/d1-transport",

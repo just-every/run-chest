@@ -2,6 +2,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { readFile, chmod, open } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
+import { preserveBackupRoster } from '../portability/legacy-roster.mjs';
 import { firstRunTables } from '../portability/policy.mjs';
 
 export const ident = name => '"' + name.replaceAll('"', '""') + '"';
@@ -89,7 +90,9 @@ export async function sanitizeExport({ sql, scratch, output }) {
   const db = new DatabaseSync(scratch);
   try {
     // D1's real schema export is parsed by SQLite, never by a lossy SQL splitter.
-    db.exec(await readFile(sql, 'utf8')); sanitizeDatabase(db);
+    db.exec(await readFile(sql, 'utf8'));
+    await preserveBackupRoster(db);
+    sanitizeDatabase(db);
     db.exec(`VACUUM INTO ${literal(output)}`);
   } finally { db.close(); }
   await chmod(output, 0o600);

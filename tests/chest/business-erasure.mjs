@@ -1,33 +1,7 @@
 import assert from 'node:assert/strict';
-import {randomUUID} from 'node:crypto';
-import {join} from 'node:path';
-import {createPortability} from '@runeditrun/rer/modules/portability';
-import {exportArchive, importArchive} from '@runeditrun/rer/internal/modules/portability/files.mjs';
-import {policy, transient} from '../../scripts/portability/policy.mjs';
-import {seconds, signJws} from '../../src/modules/agent-door/conformance/crypto.mjs';
+import {createHash} from 'node:crypto';
+import {archiveTo, bindings, colleague, departed, publish, roster, storedTeam} from './business-fixture.mjs';
 import {harness} from './harness.mjs';
-
-const departed = {id: 'business-surveyor', name: 'Former surveyor', email: 'surveyor@example.test', role: 'member', invite: 2};
-const colleague = {id: 'business-planner', name: 'Planner', email: 'planner@example.test', role: 'member', invite: 1};
-
-// The signer and its trust binding exist only in these local installations.
-const pair = await crypto.subtle.generateKey({name: 'ECDSA', namedCurve: 'P-256'}, true, ['sign', 'verify']);
-const trust = {v: 1, issuer: 'https://business.example.test', audience: 'self-host', subject: 'survey-office',
- keys: {survey: await crypto.subtle.exportKey('jwk', pair.publicKey)}};
-const bindings = {RER_BUSINESS_TRUST: JSON.stringify(trust)};
-async function publish(h, rev, team, expected = 200) {
- const iat = seconds();
- const settings = await signJws(pair.privateKey, 'survey', 'rer-business-settings+jwt', {
-  v: 1, iss: trust.issuer, aud: trust.audience, sub: trust.subject, business: 'Survey office',
-  email: h.vars.OWNER_EMAIL, jti: randomUUID(), iat, exp: iat + 300, rev, values: {}, logo: null, team,
- });
- const response = await h.raw('/api/rer/business-settings', null, {settings});
- assert.equal(response.status, expected);
- return response.json();
-}
-const roster = async h => (await h.sql('SELECT email FROM bs_team ORDER BY email')).results.map(row => row.email);
-const storedTeam = async h => JSON.parse((await h.sql('SELECT document FROM bs_settings')).results[0].document).team;
-const portable = async h => createPortability({...await h.storage(), policy});
 
 export async function businessErasureJourney() {
  const source = await harness({bindings});
@@ -72,11 +46,9 @@ export async function businessErasureJourney() {
   assert.equal(source.mails.length, sent);
   assert.deepEqual(await storedTeam(source), [colleague]);
 
-  const archive = join(source.directory, 'after-erasure.rer');
-  await exportArchive(await portable(source), archive, transient);
   const restored = await harness({bindings});
   try {
-   await importArchive(await portable(restored), archive, transient);
+   await archiveTo(source, restored, 'after-erasure.rer');
    assert.deepEqual(await roster(restored), []);
    assert.deepEqual((await restored.sql('SELECT * FROM bs_retired ORDER BY digest')).results, tombstones);
    assert.equal((await restored.raw('/auth/bootstrap', null, {token: restored.vars.SETUP_TOKEN, displayName: 'Restored owner'})).status, 303);
@@ -97,6 +69,26 @@ export async function businessErasureJourney() {
   await source.sql("INSERT INTO bs_team(email,operator_id,invite,state,business_id,business_role) VALUES(?,?,?,'active',?,?)",
    departed.email, binding.operator_id, departed.invite, departed.id, departed.role);
   await source.sql("UPDATE bs_settings SET document=json_set(document,'$.team',json(?))", JSON.stringify([departed, colleague]));
+  const legacyAlias = 'erased-' + createHash('sha256').update(departed.email).digest('hex') + '@deleted.invalid';
+  await source.sql('UPDATE oa_operators SET email=? WHERE id=?', legacyAlias, binding.operator_id);
+  const recovered = await harness({bindings});
+  try {
+   await archiveTo(source, recovered, 'before-roster-reconciliation.rer');
+   assert.deepEqual(await roster(source), [colleague.email, departed.email]);
+   assert.deepEqual(await roster(recovered), []);
+   assert.equal((await recovered.sql("SELECT count(*) AS n FROM bs_retired WHERE invite=? AND erasure_id=?", departed.invite, receipt.id)).results[0].n, 3);
+   await recovered.raw('/auth/bootstrap', null, {token: recovered.vars.SETUP_TOKEN, displayName: 'Recovered owner'});
+   const stale = await publish(recovered, 1, [departed]);
+   assert.deepEqual(stale.retired, [departed.email]);
+   assert.deepEqual(await storedTeam(recovered), []);
+   assert.equal(recovered.mails.length, 0);
+   const higher = await publish(recovered, 2, [{...departed, invite: departed.invite + 1}]);
+   assert.deepEqual(higher.team, [{email: departed.email, state: 'invited'}]);
+   assert.equal(recovered.mails.length, 1);
+   const returning = await recovered.signIn(departed.email, true);
+   assert.equal((await recovered.raw('/api/chest/files', returning)).status, 200);
+   assert.equal((await source.sql("SELECT actor FROM bs_audit WHERE action='edited'")).results[0].actor, marker);
+  } finally { await recovered.close(); }
   assert.deepEqual((await publish(source, 5, [departed, colleague])).retired, [departed.email]);
   assert.deepEqual(await roster(source), [colleague.email]);
   assert.deepEqual(await storedTeam(source), [colleague]);

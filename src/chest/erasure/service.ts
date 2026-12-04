@@ -6,6 +6,7 @@ import { ChestError, id, insist, now, type Row } from '../model'
 import { decode, get, list } from '../store'
 import { commit, fresh, maybe, next, type Op } from '../files/repo'
 import { eraseReading } from '../read/jobs'
+import { holdSubject } from './holds'
 import { identityPlan } from './identity'
 import { retireBusinessRoster } from './roster'
 import { eraseImportCustody, eraseIdentityCustody } from './custody'
@@ -31,7 +32,7 @@ export async function registerBackup(env:Bindings,s:Session,input:any){
  await commit(env,s,[{row}],{audits:[{action:'erasure.backup.register',object:row.id}]});return {id:row.id,...row.payload}
 }
 export async function saveHold(env:Bindings,s:Session,input:any){
- owner(s);const scope=String(input.scope),subject=String(input.subject??''),reason=String(input.reason??'').trim()
+ owner(s);const scope=String(input.scope),subject=holdSubject(scope,String(input.subject??'')),reason=String(input.reason??'').trim()
  insist(['item','document','identity'].includes(scope)&&subject&&reason&&reason.length<=1000,'invalid_erasure_hold')
  const old=input.id?await get<Hold>(env,'erasure-hold',String(input.id)):null,payload={scope:scope as Hold['scope'],subject,reason,active:input.active!==false&&input.active!=='false'}
  const row=old?next(old,payload):fresh('erasure-hold',payload)
@@ -44,14 +45,14 @@ export async function requestErasure(env:Bindings,s:Session,input:any,authorized
  if(input.item){const row=records.find(r=>r.id===input.item&&r.kind==='item');insist(row,'not_found',404);insist(row.payload.trash,'not_in_trash',409);items.add(row.id)}
  if(input.document){const row=records.find(r=>r.id===input.document&&r.kind==='document');insist(row?.payload.trash,'not_in_trash',409);documents.add(row.id)}
  if(authorizedRows)for(const row of authorizedRows)items.add(row.id)
- const person=email?await identityPlan(env,s,email):null
+ const key=id(),person=email?await identityPlan(env,s,email,key):null
  const personal=person?records.filter(r=>r.kind==='space'&&r.payload.kind==='personal'&&r.payload.owner===email):[]
  for(const row of records)if(row.kind==='item'&&personal.some(p=>p.id===row.payload.space))items.add(row.id)
  let changed=true;while(changed){changed=false;for(const row of records)if(row.kind==='item'&&items.has(row.payload.parent)&&!items.has(row.id)){items.add(row.id);changed=true}}
  insist(items.size||documents.size||person,'erasure_selection_required')
- const selected=records.filter(r=>items.has(r.id)||documents.has(r.id)),checksums=[...new Set([...selected.flatMap(r=>(r.payload.versions??[]).map((v:any)=>v.checksum as string)),...records.filter(r=>r.kind==='signature'&&items.has(r.payload.item)&&r.payload.rendition).map(r=>r.payload.rendition.checksum as string)])],at=now(),key=id()
+ const selected=records.filter(r=>items.has(r.id)||documents.has(r.id)),checksums=[...new Set([...selected.flatMap(r=>(r.payload.versions??[]).map((v:any)=>v.checksum as string)),...records.filter(r=>r.kind==='signature'&&items.has(r.payload.item)&&r.payload.rendition).map(r=>r.payload.rendition.checksum as string)])],at=now()
  const entry:JournalEntry={id:key,at,items:[...items],documents:[...documents],identities:person?[person.hash]:[],checksums}
- const holds=(await list<Hold>(env,'erasure-hold')).filter(h=>h.payload.active&&((h.payload.scope==='item'&&items.has(h.payload.subject))||(h.payload.scope==='document'&&documents.has(h.payload.subject))||(h.payload.scope==='identity'&&h.payload.subject===email)))
+ const holds=(await list<Hold>(env,'erasure-hold')).filter(h=>h.payload.active&&((h.payload.scope==='item'&&items.has(h.payload.subject))||(h.payload.scope==='document'&&documents.has(h.payload.subject))||(h.payload.scope==='identity'&&holdSubject(h.payload.scope,h.payload.subject)===email)))
  const custody=!(await env.DB.prepare(`SELECT (${agentCustodySql}) AS clear`).first<{clear:number}>())?.clear
  const targets:ErasureTarget[]=holds.map(h=>({store:'preservation hold',status:'held',detail:h.payload.reason}))
  if(custody)targets.push({store:'agent decision custody',status:'held',detail:'Shared agent records retain client data and named decision evidence. Client-scoped redaction and a concurrent-capture fence require the next Base custody adapter. No selected originals or identities were erased.'})

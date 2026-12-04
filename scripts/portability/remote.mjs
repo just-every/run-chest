@@ -9,6 +9,7 @@ import {ensurePortabilitySchema,portabilityPlan} from '@runeditrun/rer/internal/
 import {RerError,refuse,missing} from '@runeditrun/rer/errors';
 import {remoteBindings} from './remote-bindings.mjs';
 import {withStateLock} from '@runeditrun/rer/internal/modules/deploy-kit/owner.mjs';
+import {preserveLegacyRoster} from './legacy-roster.mjs';
 import {policy,transient} from './policy.mjs';
 
 // The provider token authorizes this offline restore. No new web endpoint or
@@ -34,6 +35,7 @@ export async function transferRemote({root,path,origin,store,signal},direction) 
   const {unstable_splitSqlQuery:split}=createRequire(join(root,'package.json'))('wrangler');
   await ensurePortabilitySchema(bindings.db,await portabilityPlan(split));
   const migrations=async()=>migrationReplay(await appliedMigrations(root,bindings.db,'DB',{},split),policy);
+  if(direction==='export')await preserveLegacyRoster(bindings.db);
   const service=await createPortability({db:bindings.db,buckets:{originals:bindings.bucket},policy,migrations});
   store.report(direction==='import'?'Checking and restoring the archive into the recorded empty hosted installation.':'Exporting all portable records and original bytes from the recorded hosted installation.');
   const receipt=await (direction==='import'?importArchive:exportArchive)(service,path,transient);

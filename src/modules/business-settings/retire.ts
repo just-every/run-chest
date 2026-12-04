@@ -48,15 +48,24 @@ export async function checkRosterArtifacts(db: Database): Promise<void> {
 
 /** Statements for the seed's own erasure transaction. `refs` are the erased operator's `person:` policy
  * references (`operatorPolicyRefs`); an operator the Business never listed changes nothing here.
+ * A native caller may instead supply its exact operator ID to include an unbound address conflict.
  * Selection is by value, not by row snapshot, so a Business revision racing the erasure cannot keep them. */
-export async function rosterRetirementStatements(db: Database, refs: readonly string[], tombstone: Tombstone): Promise<Statement[]> {
+export async function rosterRetirementStatements(db: Database, refs: readonly string[] | { operatorId: string }, tombstone: Tombstone): Promise<Statement[]> {
   const present = (await db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name IN('bs_team','oa_operators')").all<{ name: string }>()).results.map(row => row.name);
   if (!present.includes('bs_team')) return [];
   await checkRosterArtifacts(db);
-  const ids = JSON.stringify(refs.map(ref => ref.replace(/^person:/, '')));
+  const nativeOperatorId = 'operatorId' in refs ? refs.operatorId : null;
   // The erased operator's own row, and no other operator's whose id happens to equal a Business id.
-  const rows = (await db.prepare(`SELECT email,operator_id AS operatorId,invite,business_id AS businessId FROM bs_team
-    WHERE operator_id IN(SELECT value FROM json_each(?1)) AND (business_id IS NULL OR business_id IN(SELECT value FROM json_each(?1)))`).bind(ids).all<{ email: string; operatorId: string; invite: number; businessId: string | null }>()).results;
+  // A conflict for a pre-existing native account has no stored operator ID. Bind
+  // it only through that account's current address, never through a Business ID.
+  const selection = 'operatorId' in refs
+    ? db.prepare(`SELECT t.email,o.id AS operatorId,t.invite,t.business_id AS businessId
+        FROM oa_operators o JOIN bs_team t ON t.operator_id=o.id OR
+          (t.operator_id IS NULL AND t.state='conflict' AND t.email=o.email)
+        WHERE o.id=?`).bind(refs.operatorId)
+    : db.prepare(`SELECT email,operator_id AS operatorId,invite,business_id AS businessId FROM bs_team
+        WHERE operator_id IN(SELECT value FROM json_each(?1)) AND (business_id IS NULL OR business_id IN(SELECT value FROM json_each(?1)))`).bind(JSON.stringify(refs.map(ref => ref.replace(/^person:/, ''))));
+  const rows = (await selection.all<{ email: string; operatorId: string; invite: number; businessId: string | null }>()).results;
   if (!rows.length) return [];
   const operatorIds = [...new Set(rows.map(row => row.operatorId))];
   // The address the person signs in with can differ from the roster address after a self-service change.
@@ -67,14 +76,15 @@ export async function rosterRetirementStatements(db: Database, refs: readonly st
   const invite = Math.max(...rows.map(row => row.invite));
   const marker = 'person:erased:' + tombstone.erasure_id;
   const keys = [...await Promise.all(emails.map(emailDigest)), ...await Promise.all(businessIds.map(idDigest))];
-  const emailList = JSON.stringify(emails), idList = JSON.stringify(businessIds), actors = JSON.stringify([...operatorIds, ...emails]);
+  const emailList = JSON.stringify(nativeOperatorId ? rows.map(row => row.email) : emails), idList = JSON.stringify(businessIds), actors = JSON.stringify([...operatorIds, ...emails]);
   return [
     ...keys.map(digest => db.prepare(`INSERT INTO bs_retired(digest,invite,erasure_id) VALUES(?,?,?)
       ON CONFLICT(digest) DO UPDATE SET invite=max(invite,excluded.invite),erasure_id=excluded.erasure_id`).bind(digest, invite, tombstone.erasure_id)),
     db.prepare(`UPDATE bs_settings SET document=json_set(document,'$.team',(SELECT json_group_array(json(member.value)) FROM json_each(bs_settings.document,'$.team') member
       WHERE coalesce(json_extract(member.value,'$.email'),'') NOT IN(SELECT value FROM json_each(?1)) AND coalesce(json_extract(member.value,'$.id'),'') NOT IN(SELECT value FROM json_each(?2))))
       WHERE document IS NOT NULL AND json_valid(document) AND json_type(document,'$.team')='array'`).bind(emailList, idList),
-    db.prepare(`DELETE FROM bs_team WHERE (operator_id IN(SELECT value FROM json_each(?1)) AND (business_id IS NULL OR business_id IN(SELECT value FROM json_each(?2)))) OR email IN(SELECT value FROM json_each(?3))`)
+    nativeOperatorId ? db.prepare("DELETE FROM bs_team WHERE operator_id=? OR (operator_id IS NULL AND state='conflict' AND email=(SELECT email FROM oa_operators WHERE id=?))")
+      .bind(nativeOperatorId, nativeOperatorId) : db.prepare(`DELETE FROM bs_team WHERE (operator_id IN(SELECT value FROM json_each(?1)) AND (business_id IS NULL OR business_id IN(SELECT value FROM json_each(?2)))) OR email IN(SELECT value FROM json_each(?3))`)
       .bind(JSON.stringify(operatorIds), idList, emailList),
     db.prepare('UPDATE bs_overrides SET actor=? WHERE actor IN(SELECT value FROM json_each(?))').bind(marker, actors),
     db.prepare('UPDATE bs_audit SET actor=? WHERE actor IN(SELECT value FROM json_each(?))').bind(marker, actors),

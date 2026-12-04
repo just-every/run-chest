@@ -1,12 +1,15 @@
 import type { Bindings } from '../../auth.server'
 import type { Session } from '../../modules/operator-auth/index.mjs'
 import { digest } from '../blobs'
+import { personalId } from '../files/model'
+import { ruleId } from '../quota/rules'
 import { insist } from '../model'
 import { list } from '../store'
 import { next, type Op } from '../files/repo'
+import { anonymizeHold } from './holds'
 import { eraseAuditIdentity } from '../audit/privacy'
 const quote = (s:string) => '"'+s.replaceAll('"','""')+'"'
-export async function identityPlan(env: Bindings, s: Session, email: string) {
+export async function identityPlan(env: Bindings, s: Session, email: string, erasureId: string) {
  insist(email!==s.operator.email,'cannot_erase_current_owner',403)
  const person=await env.DB.prepare('SELECT id,email,role FROM oa_operators WHERE email=?').bind(email).first<{id:string;email:string;role:string}>()
  insist(person&&person.role!=='owner','person_not_erasable',409)
@@ -30,7 +33,7 @@ export async function identityPlan(env: Bindings, s: Session, email: string) {
  statements.unshift({sql:'DELETE FROM oa_sessions WHERE source_token_id IN (SELECT id FROM oa_tokens WHERE issuer_id=?)',params:[person.id]})
  statements.push({sql:'DELETE FROM oa_tokens WHERE issuer_id=?',params:[person.id]})
  statements.push({sql:'UPDATE oa_auth_audit SET actor_id=CASE WHEN actor_id=? THEN ? ELSE actor_id END,value=replace(value,?,?)',params:[person.id,alias,email,alias]})
- statements.push({sql:"UPDATE oa_operators SET email=?,display_name=?,status='inactive',version=version+1 WHERE id=?",params:[`erased-${hash}@deleted.invalid`,alias,person.id]})
+ statements.push({sql:"UPDATE oa_operators SET email=?,display_name=?,status='inactive',version=version+1 WHERE id=?",params:[`erased-${erasureId}@deleted.invalid`,alias,person.id]})
  const redact=(value:any):any=>{
   if(Array.isArray(value))return value.filter(x=>x!==email&&x?.principal!==email).map(redact)
   if(value&&typeof value==='object'){
@@ -42,7 +45,14 @@ export async function identityPlan(env: Bindings, s: Session, email: string) {
   return typeof value==='string'?value.replaceAll(email,alias):value
  }
  for(const r of (await env.DB.prepare('SELECT * FROM chest_records').all<any>()).results){const row={...r,payload:JSON.parse(r.payload)}
+  const custody=anonymizeHold(row,email,alias)
+  if(custody){ops.push({row:next(row,custody),previous:row});continue}
   if(row.kind.startsWith('erasure')||row.kind==='audit-erased'||row.kind==='person'||row.kind==='extract')continue
+  if((row.kind==='quota-warning' && row.id===`quota-warning:${personalId(email)}`) ||
+     (row.kind==='quota-rule' && row.id===ruleId('user',email)) ||
+     (row.kind==='notice' && row.id.startsWith('quota-notice:') && row.payload.to===email)){
+   ops.push({row,previous:row,remove:true});continue
+  }
   if(['comment-preferences','comment-subscription'].includes(row.kind)&&row.payload.person===email){ops.push({row,previous:row,remove:true});continue}
   const payload=redact(row.payload)
   if(JSON.stringify(payload)!==r.payload)ops.push({row:next(row,payload),previous:row})

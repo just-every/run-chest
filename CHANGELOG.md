@@ -4,6 +4,7 @@
 
 - `rer setup --answers` can name a company, open a private team space with an **Incoming files** folder, and publish an optional upload-only request. Later setup preserves changes made in Chest.
 - Chest pins `@runeditrun/rer` 0.2.191 and refreshes its existing MCP door and Business settings. Approval executions follow their decision’s Business across re-pairing, and erasure markers travel with restored data.
+- Identity erasure retires conflicting roster listings and returning account generations. Identity holds match mixed-case addresses, and backups preserve the invitation number for legacy erasures.
 - Deployment smoke checks the configured owner mail sender and reports a skip when mail is off.
 - Agent instructions now come from Base and cover company setup, adaptation, deployment and updates. Chest’s agent catalogue remains generated from its declared tools.
 

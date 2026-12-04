@@ -3,12 +3,14 @@ import {refuse} from '@runeditrun/rer/errors';
 import {transient} from './policy.mjs';
 
 export function chestPortability() {
- const local=localPortability({database:'foundation',buckets:{originals:'BLOBS'},policyModule:'scripts/portability/policy.mjs',transient});
+ const storage={database:'foundation',buckets:{originals:'BLOBS'},transient};
+ const local=localPortability({...storage,policyModule:'scripts/portability/policy.mjs'});
+ const exporter=localPortability({...storage,policyModule:'scripts/portability/export-policy.mjs'});
  return {...local,remote:true,
   async export(context) {
    if(context.target!=='remote'){
     if(context.origin)throw refuse('Export with --origin requires explicit --target remote. No archive was written.');
-    return local.export(context);
+    return exporter.export(context);
    }
    return (await import('./remote.mjs')).transferRemote(context,'export');
   },

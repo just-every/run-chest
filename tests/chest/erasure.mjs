@@ -1,6 +1,7 @@
 // ERASE-001: public erasure workflow, durable custody and denied resurrection.
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
+import {identityCustodyJourney} from './identity-custody.mjs';
 import {businessErasureJourney} from './business-erasure.mjs';
 import {harness} from './harness.mjs';
 const h=await harness(),b64=s=>Buffer.from(s).toString('base64'),sha=s=>createHash('sha256').update(s).digest('hex');
@@ -54,3 +55,4 @@ try{
  console.log('ERASE-001 passed: preserved holds, removed versions/authority/custody, revoked identity, durable journal and pending backups');
 }finally{await h.close()}
 await businessErasureJourney();
+await identityCustodyJourney();

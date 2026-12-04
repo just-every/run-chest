@@ -30,5 +30,13 @@ export async function authProvider({checkout,mailEdge,owner='erin@example.test',
 export async function scimTransport(h) {
  const server=httpServer(async(req,res)=>{try{const chunks=[];for await(const chunk of req)chunks.push(chunk);const response=await h.fetch(req.url,{method:req.method,headers:req.headers,...(!['GET','HEAD'].includes(req.method)?{body:Buffer.concat(chunks)}:{})});res.writeHead(response.status,Object.fromEntries(response.headers));res.end(Buffer.from(await response.arrayBuffer()))}catch{res.writeHead(502);res.end()}});
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
- return {origin:`http://127.0.0.1:${server.address().port}`,close:()=>new Promise(resolve=>server.close(resolve))};
+ // Node frames a new HTTP request for the captured bytes. Forward SCIM's
+ // application headers, including the bearer grant, across this loopback hop.
+ const forward = async request => {
+  const headers = new Headers(request.headers);
+  for (const name of ['host','content-length','transfer-encoding','connection']) headers.delete(name);
+  return fetch(request.url,{method:request.method,headers,
+   ...(!['GET','HEAD'].includes(request.method)?{body:Buffer.from(await request.arrayBuffer())}:{})});
+ };
+ return {origin:`http://127.0.0.1:${server.address().port}`,forward,close:()=>new Promise(resolve=>server.close(resolve))};
 }
