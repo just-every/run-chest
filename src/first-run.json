@@ -2,6 +2,6 @@
   "opens": "Files for staff and, with a fileRequest, a signed-out upload page from /",
   "takes": {
     "name": { "label": "first team space name" },
-    "fileRequest": { "label": "public upload request" }
+    "fileRequest": { "label": "public upload request", "optional": true }
   }
 }

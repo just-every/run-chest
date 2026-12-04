@@ -18902,9 +18902,16 @@
       "text": "Version-bound file comments notify the file owner by in-app notice and the installation mail provider; presence rechecks live sessions and access.",
       "to": "gap",
       "ids": [
-        "EDIT-003",
         "EDIT-008",
         "PREVIEW-003"
+      ],
+      "also": [
+        {
+          "to": "clause",
+          "ids": [
+            "EDIT-003"
+          ]
+        }
       ]
     },
     {
@@ -18914,9 +18921,16 @@
       "text": "Managed email reports one unavailable line pending outbound support.",
       "to": "gap",
       "ids": [
-        "EDIT-003",
         "EDIT-008",
         "PREVIEW-003"
+      ],
+      "also": [
+        {
+          "to": "clause",
+          "ids": [
+            "EDIT-003"
+          ]
+        }
       ]
     },
     {
@@ -18926,9 +18940,16 @@
       "text": "File comments now support access-checked mentions and assignment, and the built-in DOCX editor records tracked suggestions and contributor decisions, proven by `tests/chest/role-review-flow.mjs` (roleReviewFlow).",
       "to": "gap",
       "ids": [
-        "EDIT-003",
         "EDIT-008",
         "PREVIEW-003"
+      ],
+      "also": [
+        {
+          "to": "clause",
+          "ids": [
+            "EDIT-003"
+          ]
+        }
       ]
     },
     {
@@ -18938,9 +18959,16 @@
       "text": "PDF region anchors, version-bound replies, resolution, reopening and unresolved retained-PDF navigation now work through the file page and API.",
       "to": "gap",
       "ids": [
-        "EDIT-003",
         "EDIT-008",
         "PREVIEW-003"
+      ],
+      "also": [
+        {
+          "to": "clause",
+          "ids": [
+            "EDIT-003"
+          ]
+        }
       ]
     },
     {
@@ -18950,9 +18978,16 @@
       "text": "Explicit carry-forward selects a retained destination PDF and validated page and region, creates one linked thread attributed to the initiator across concurrent retries and restart, including a completed retry after the current version changes, preserves the original thread, replies, resolution, anchors and bytes, and rechecks current commenter authority and every recipient’s destination-version access.",
       "to": "gap",
       "ids": [
-        "EDIT-003",
         "EDIT-008",
         "PREVIEW-003"
+      ],
+      "also": [
+        {
+          "to": "clause",
+          "ids": [
+            "EDIT-003"
+          ]
+        }
       ]
     },
     {
@@ -18962,9 +18997,16 @@
       "text": "Out-of-version mentions and assignees refuse publication; out-of-version implicit participants and file creators receive no copied text.",
       "to": "gap",
       "ids": [
-        "EDIT-003",
         "EDIT-008",
         "PREVIEW-003"
+      ],
+      "also": [
+        {
+          "to": "clause",
+          "ids": [
+            "EDIT-003"
+          ]
+        }
       ]
     },
     {
@@ -18974,9 +19016,16 @@
       "text": "A resolved selected navigation URL opens the resolved discussion instead of breaking the file page.",
       "to": "gap",
       "ids": [
-        "EDIT-003",
         "EDIT-008",
         "PREVIEW-003"
+      ],
+      "also": [
+        {
+          "to": "clause",
+          "ids": [
+            "EDIT-003"
+          ]
+        }
       ]
     },
     {
@@ -18986,9 +19035,16 @@
       "text": "Viewer, revoked-access, foreign-thread, invalid-region and stale-target refusals publish no thread or notification.",
       "to": "gap",
       "ids": [
-        "EDIT-003",
         "EDIT-008",
         "PREVIEW-003"
+      ],
+      "also": [
+        {
+          "to": "clause",
+          "ids": [
+            "EDIT-003"
+          ]
+        }
       ]
     },
     {
@@ -18998,9 +19054,16 @@
       "text": "Proven by `tests/chest/annotation-flow.mjs` (annotationFlow and annotationBrowserFlow at 1440 and 390).",
       "to": "gap",
       "ids": [
-        "EDIT-003",
         "EDIT-008",
         "PREVIEW-003"
+      ],
+      "also": [
+        {
+          "to": "clause",
+          "ids": [
+            "EDIT-003"
+          ]
+        }
       ]
     },
     {
@@ -19010,9 +19073,16 @@
       "text": "Real CODE retains attributed comments and tracked suggestions under ROLE-001.",
       "to": "gap",
       "ids": [
-        "EDIT-003",
         "EDIT-008",
         "PREVIEW-003"
+      ],
+      "also": [
+        {
+          "to": "clause",
+          "ids": [
+            "EDIT-003"
+          ]
+        }
       ]
     },
     {
@@ -19022,10 +19092,17 @@
       "text": "Remaining: version comparison, other document anchors, shared engine and Chest threads, tasks, the full cross-format Collabora review loop, email replies and resolution, native acceptance, and MIGRATE-001 and MIGRATE-002 imported-thread timestamps, source IDs, author matching, states and missing-anchor fidelity.",
       "to": "gap",
       "ids": [
-        "EDIT-003",
         "EDIT-008",
         "PREVIEW-003",
         "MIGRATE-012"
+      ],
+      "also": [
+        {
+          "to": "clause",
+          "ids": [
+            "EDIT-003"
+          ]
+        }
       ]
     },
     {

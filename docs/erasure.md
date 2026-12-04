@@ -8,6 +8,8 @@ Select a trashed file, folder or Library record. Every retained version, its der
 
 For a departed person, select their address and type it again. The owner cannot erase their own active identity. Chest revokes authentication, sessions, tokens, external identities, factors and device credentials, removes their personal area and direct grants, withdraws import custody containing the address, and anonymizes retained team authors and audit events with a one-way alias. Team file originals remain unchanged. Audit details for erased content are minimized.
 
+Erasing a Business-managed teammate also removes the roster row and the entry in the last accepted Business document. The archive carries retirement digests and the previous invitation number. Listing the person again at that number keeps them retired, including after restore. A larger invitation number lets the Business invite them again.
+
 Record a preservation instruction for a file, Library record or person to refuse erasure of that subject or any selected containing tree. A held operation changes no originals. Release the instruction and make a new deliberate erasure request when authorized. These are explicit owner/provider preservation outcomes, not a certification of regulated legal-hold services.
 
 Each operation persists a per-store outcome. Original deletion can be retried after an interruption. If a request stops before metadata publication, it remains pending: inspect it and request the same still-present subject again. Nothing is reported complete by elapsed time.

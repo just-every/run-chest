@@ -33,7 +33,7 @@ export async function folderItems(env: Bindings, space: string, parent: string |
  return result.results.map(decode<Item>)
 }
 // Without a session (a public link or file request) `by` names the audit actor.
-export async function commit(env: Bindings, actor: Session | null, ops: Op[], { fences = [], changes = [], audits = [], preconditions = [], statements = [], by = 'chest:system' }: { fences?: Row[]; changes?: Change[]; audits?: Audit[]; preconditions?: Statement[]; statements?: Statement[]; by?: string } = {}) {
+export async function commit(env: Bindings, actor: Session | null, ops: Op[], { fences = [], changes = [], audits = [], preconditions = [], statements = [], by = 'chest:system' }: { fences?: Row[]; changes?: Change[]; audits?: Audit[]; preconditions?: Statement[]; statements?: (Statement | D1PreparedStatement)[]; by?: string } = {}) {
  await activityAudits(env,actor,audits)
  const attachment = actor && attachments.get(actor)
  if (attachment && (!attachment.accept || attachment.accept(ops))) {
@@ -64,7 +64,7 @@ export async function commit(env: Bindings, actor: Session | null, ops: Op[], { 
   ...ops.map(o => o.remove ? statement('DELETE FROM chest_records WHERE id=?', [o.row.id]) : o.previous ? statement('UPDATE chest_records SET payload=?,revision=? WHERE id=?', [JSON.stringify(o.row.payload), o.row.revision, o.row.id]) : statement('INSERT INTO chest_records(payload,revision,id,kind) VALUES(?,?,?,?)', [JSON.stringify(o.row.payload), o.row.revision, o.row.id, o.row.kind])),
   ...changes.map(c => statement('INSERT INTO chest_changes(item,space,kind,at) VALUES(?,?,?,?)', [c.item, c.space, c.kind, at])),
   ...auditRows.map(a => statement('INSERT INTO chest_audit VALUES(?,?,?,?,?,?)', [id(), who, a.action, a.object, a.detail, at])),
-  ...statements.map(x => statement(x.sql, x.params)),
+  ...statements.map(x => 'bind' in x ? x : statement(x.sql, x.params)),
   ...warnings.statements.map(x => statement(x.sql,x.params)),
   statement('DELETE FROM chest_assert'),
   ...(quotas.length ? [statement('DELETE FROM chest_storage_assert')] : []),

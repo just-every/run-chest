@@ -1,4 +1,5 @@
 {
+  "githubOnly": ["RULINGS.md"],
   "sections": [
     {
       "title": "Get started",

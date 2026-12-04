@@ -7,6 +7,7 @@ import { decode, get, list } from '../store'
 import { commit, fresh, maybe, next, type Op } from '../files/repo'
 import { eraseReading } from '../read/jobs'
 import { identityPlan } from './identity'
+import { retireBusinessRoster } from './roster'
 import { eraseImportCustody, eraseIdentityCustody } from './custody'
 import { erasureJournal, portableFences, sourceIdentity } from './journal'
 import type { BackupLocation, ErasureReceipt, ErasureTarget, Hold, JournalEntry } from './model'
@@ -85,8 +86,9 @@ async function continueErasure(env:Bindings,s:Session,receipt:Row<ErasureReceipt
  const targets:ErasureTarget[]=[{store:'metadata and access',status:'complete',detail:'Selected records, retained versions and referencing authority removed.'},{store:'import staging and custody',status:'complete',detail:'Affected retained originals, plans and reverse snapshots withdrawn and source IDs fenced.'}]
  for(const b of await list<BackupLocation>(env,'erasure-backup'))targets.push({store:b.payload.name,backup:b.id,status:'pending',detail:`Delete affected copy and report its verified result. Retention: ${b.payload.retention}`})
  for(const b of await list(env,'backup-run'))if(b.payload.state==='complete')targets.push({store:'independent backup',backup:b.id,status:'pending',detail:'This pre-erasure archive may contain selected data; its independent runner must confirm removal under provider retention.'})
+ const roster = plan.person ? await retireBusinessRoster(env.DB, plan.person.person, receipt.id) : []
  const after=next(receipt,{...p,targets})
- await commit(env,s,[...ops,{row:journal},{row:after,previous:receipt}],{fences:plan.records.filter(r=>!p.documents.includes(r.id)),statements:[{sql:`INSERT INTO chest_assert(ok) SELECT CASE WHEN (${agentCustodySql}) THEN 1 ELSE 0 END`,params:[]},{sql:'INSERT INTO chest_assert(ok) SELECT CASE WHEN (SELECT COUNT(*) FROM chest_records)=? THEN 1 ELSE 0 END',params:[plan.records.length+2-removed.size]},...(plan.person?.statements??[]),...portable],changes:[...ids].map(item=>({item,space:'erased',kind:'erase'})),audits:[{action:'item.erase',object:receipt.id,detail:{outcome:'records_erased',items:ids.size}}]})
+ await commit(env,s,[...ops,{row:journal},{row:after,previous:receipt}],{fences:plan.records.filter(r=>!p.documents.includes(r.id)),statements:[{sql:`INSERT INTO chest_assert(ok) SELECT CASE WHEN (${agentCustodySql}) THEN 1 ELSE 0 END`,params:[]},{sql:'INSERT INTO chest_assert(ok) SELECT CASE WHEN (SELECT COUNT(*) FROM chest_records)=? THEN 1 ELSE 0 END',params:[plan.records.length+2-removed.size]},...roster,...(plan.person?.statements??[]),...portable],changes:[...ids].map(item=>({item,space:'erased',kind:'erase'})),audits:[{action:'item.erase',object:receipt.id,detail:{outcome:'records_erased',items:ids.size}}]})
  for(const key of stageKeys)await env.BLOBS.delete(key)
  if(plan.person)await plan.person.redactAudit()
  await minimizeAudit(env,ids)

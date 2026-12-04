@@ -1,3 +1,4 @@
+import { chestBusinessTeam } from './chest/erasure/legacy-roster'
 import { createBusinessSettings } from './modules/business-settings/index.ts'
 import { assertDomainSession } from './chest/organisation/domains'
 import { firstRunResponse } from './base/setup'
@@ -72,7 +73,7 @@ export const authConfig = (env: Bindings): AuthConfig => ({ origin: env.AUTH_ORI
 const business = { settings:1, values:['display_name'], team:{roles:{admin:'admin',member:'member'}} } as const
 export function businessSettings(env:Bindings) {
  const native=createOperatorAuth({db:env.DB,config:authConfig(env),mailSender:operatorMail(env),clientIp:request=>request.headers.get('CF-Connecting-IP')??'',rolePolicy:input=>identityAdminPolicy(env,input)})
- return createBusinessSettings({db:env.DB,trust:env.RER_BUSINESS_TRUST,business,team:native.businessTeam})
+ return createBusinessSettings({db:env.DB,trust:env.RER_BUSINESS_TRUST,business,team:native.businessTeam && chestBusinessTeam(env.DB, native.businessTeam)})
 }
 export function baseOperatorAuth(env: Bindings, inviter?: string) {
  return createOperatorAuth({businessSettings:businessSettings(env), db: env.DB, config: authConfig(env), mailSender: inviter ? namingInviter(operatorMail(env), inviter) : operatorMail(env), clientIp: request => request.headers.get('CF-Connecting-IP') ?? '',rolePolicy:input=>identityAdminPolicy(env,input),hooks:{afterConfirm:async({session,operator})=>{await checkInvitationScope(env,session,operator)}} })
