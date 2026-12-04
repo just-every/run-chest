@@ -127,7 +127,8 @@
       "browser": true,
       "hosted": false,
       "commands": [
-        "node tests/chest/upgrade.mjs"
+        "node tests/chest/upgrade.mjs",
+        "node tests/chest/upgrade-conflict.mjs"
       ]
     }
   ],

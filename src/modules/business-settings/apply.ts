@@ -11,7 +11,10 @@ export async function apply(options: Options, signed: SettingsDocument, supplied
   // People this installation erased stay erased until the Business sends a larger invite number. They are
   // removed before anything is stored, projected or handed to the team adapter, so nothing re-creates them.
   const forms = !signed.detached && signed.team !== null ? await retiredForms(options, signed.team) : undefined;
-  const roster = !signed.detached && signed.team !== null ? await screenRoster(db, signed.team, forms) : null;
+  const pending = !signed.detached && signed.team !== null && business.team
+    ? await options.team?.pendingRetirements?.() ?? [] : [];
+  const floorsToWrite = new Map(pending.map(row => [row.digest, row.invite]));
+  const roster = !signed.detached && signed.team !== null ? await screenRoster(db, signed.team, forms, floorsToWrite) : null;
   const document: SettingsDocument = roster ? { ...signed, team: roster.kept } : signed;
   const before = await settingsRow(db) ?? initialSettings();
   if (before.stopped) throw new SettingsError('not_found', 404);
@@ -56,7 +59,7 @@ export async function apply(options: Options, signed: SettingsDocument, supplied
       .bind(document.logo.sha256, document.logo.type, bytes, ...guard.args));
   }
   if (team) {
-    statements.push(...team.statements);
+    statements.push(...pending.map(row => row.write), ...team.statements);
     statements.push(db.prepare(`DELETE FROM bs_team WHERE ${guard.sql}`).bind(...guard.args));
     for (const row of teamRows(team.rows.filter(row => !row.operatorId || !goneIds.has(row.operatorId)), stored.team!, projected)) statements.push(db.prepare(`INSERT INTO bs_team(email,operator_id,invite,state,business_id,business_role) SELECT ?,?,?,?,?,? WHERE ${guard.sql}`)
       .bind(row.email, row.operatorId ?? null, row.invite, row.state, row.businessId, row.businessRole, ...guard.args));

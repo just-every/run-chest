@@ -1,3 +1,4 @@
+import { conflictRetirements } from './legacy-retirements'
 import { digest } from '../blobs'
 import type { TeamAdapter } from '../../modules/business-settings/types'
 
@@ -6,6 +7,7 @@ import type { TeamAdapter } from '../../modules/business-settings/types'
 export function chestBusinessTeam(db: D1Database, native: TeamAdapter): TeamAdapter {
  return {
   ...native,
+  pendingRetirements: () => conflictRetirements(db),
   async retiredForms(email) {
    const hash = await digest(new TextEncoder().encode(email.trim().toLowerCase()))
    return [...(await native.retiredForms?.(email) ?? []), `erased-${hash}@deleted.invalid`]

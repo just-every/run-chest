@@ -116,15 +116,15 @@ export async function retireGone(stored: ManagedMember[], projected: ManagedMemb
 export interface Screen { kept: Member[]; retired: string[]; readmit: string[]; checks: Array<{ digest: string; invite: number }> }
 /** Split a signed roster into the people it may apply and those the installation erased. A larger invite
  * number than the one the person had when erased is the Business's explicit new invitation. */
-export async function screenRoster(db: Database, members: Member[], forms: Forms = new Map()): Promise<Screen> {
+export async function screenRoster(db: Database, members: Member[], forms: Forms = new Map(), pending: ReadonlyMap<string, number> = new Map()): Promise<Screen> {
   const kept: Member[] = [], retired: string[] = [], readmit: string[] = [], checks: Screen['checks'] = [];
   const lookup = db.prepare('SELECT digest,invite FROM bs_retired WHERE digest IN(SELECT value FROM json_each(?))');
   for (const item of members) {
     const keys = await digests(item, forms.get(item.email));
     const found = (await lookup.bind(JSON.stringify(keys)).all<{ digest: string; invite: number }>()).results;
-    if (found.some(row => row.invite >= item.invite)) { retired.push(item.email); continue; }
+    if (found.some(row => row.invite >= item.invite) || keys.some(key => (pending.get(key) ?? -1) >= item.invite)) { retired.push(item.email); continue; }
     kept.push(item);
-    readmit.push(...found.map(row => row.digest));
+    readmit.push(...found.filter(row => !pending.has(row.digest)).map(row => row.digest));
     checks.push(...keys.map(digest => ({ digest, invite: item.invite })));
   }
   return { kept, retired, readmit, checks };

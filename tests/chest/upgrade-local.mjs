@@ -90,9 +90,9 @@ export async function archiveSnapshot(path) {
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
 const quote=name=>'"'+name.replaceAll('"','""')+'"';
 const normalize=value=>typeof value==='bigint'?{integer:value.toString()}:value instanceof Uint8Array?{blob:Buffer.from(value).toString('base64')}:value;
-async function database(root) {
- const directory=join(root,'.wrangler/state/v3/d1/miniflare-D1DatabaseObject');
- for(const name of await readdir(directory))if(name.endsWith('.sqlite')){
+const database=root=>chestDatabaseIn(join(root,'.wrangler/state/v3/d1/miniflare-D1DatabaseObject'));
+export async function chestDatabaseIn(directory) {
+ for(const name of await readdir(directory,{recursive:true}))if(name.endsWith('.sqlite')){
   const path=join(directory,name),db=new DatabaseSync(path,{readOnly:true});
   try{if(db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='chest_records'").get())return path}finally{db.close()}
  }

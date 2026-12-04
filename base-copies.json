@@ -2162,15 +2162,20 @@
       ],
       "adapted": {
         "src/modules/business-settings/retire.ts": "125433419f539aba1f49128403c7529ee4e62c25",
-        "src/modules/business-settings/apply.ts": "125433419f539aba1f49128403c7529ee4e62c25"
+        "src/modules/business-settings/apply.ts": "125433419f539aba1f49128403c7529ee4e62c25",
+        "src/modules/business-settings/types.ts": "125433419f539aba1f49128403c7529ee4e62c25"
       },
       "acknowledged": {
         "src/modules/business-settings/retire.ts": {
-          "sha256": "318b2c42fa49246c71be4789c76d176e7d47a29428cfe810978b23d3c37b4319",
+          "sha256": "4ecc86d7e082be5677f4707a1eda14785f673916016189d659fce4c07c2efce9",
           "mode": "100644"
         },
         "src/modules/business-settings/apply.ts": {
-          "sha256": "74974c72ea64400d630f2654a7fe1b33f2a2fa97a1ce972f227d55c66d376670",
+          "sha256": "9f936cc9cb9901a3470e74a4c98ced36fc44aea8c16ef8171ec969c2d6131eaa",
+          "mode": "100644"
+        },
+        "src/modules/business-settings/types.ts": {
+          "sha256": "8f2a3eb794d0b80434d0bee4ab9de408becde74703737d99e1cbeaa3d90015f7",
           "mode": "100644"
         }
       }
