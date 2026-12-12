@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.8 — 2026-12-12
+
+Business can verify the active Chest owner after setup and revoke one agent access token without interrupting others. Business can use Chest’s one-time owner sign-in link. Signed-in owners can open the library from the home page.
+
+Chest preserves token denials in portable and independent backups. Installer grants stay local and issuance remains disabled.
+
 ## 0.2.7 — 2026-12-04
 
 - `rer setup --answers` can name a company, open a private team space with an **Incoming files** folder, and publish an optional upload-only request. Later setup preserves changes made in Chest.

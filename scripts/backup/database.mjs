@@ -11,7 +11,7 @@ export const literal = value => value === null ? 'NULL' : typeof value === 'bigi
 const portableAuth = new Set(['oa_operators', 'oa_invitation_cancellations', 'oa_auth_audit']);
 const portableSchemaTable = name => !name.startsWith('sqlite_') && !name.startsWith('_cf_') && !firstRunTables.includes(name);
 export const excludedTable = name =>
-  (/^(agent_door_|bs_)/.test(name) && !['agent_door_retired_refs', 'bs_retired'].includes(name)) ||
+  (/^(agent_door_|bs_)/.test(name) && !['agent_door_retired_refs', 'agent_door_access_revocations', 'bs_retired'].includes(name)) ||
   name.startsWith('oa_') && !portableAuth.has(name) || name.startsWith('oc_') ||
   name === 'chest_bulk_move_authority' ||
   name.startsWith('rer_dependency_') || name.startsWith('rer_portability_') && !['rer_portability_state', 'rer_portability_journal', 'rer_portability_epochs'].includes(name) ||
@@ -155,10 +155,16 @@ export async function restorePlan({ database, output, targetSchema, triggers }) 
       const index = pending.findIndex(t => pending.every(c => c === t || !new RegExp('REFERENCES\\s+["`]?'+t.name+'(?:["`\\s(])','i').test(c.sql)));
       ordered.push(pending.splice(index < 0 ? 0 : index,1)[0]);
     }
-    for (const t of ordered) await write(`DELETE FROM ${ident(t.name)};`);
+    // Never clear a newer denial present on the recovery target.
+    const denials = 'agent_door_access_revocations';
+    for (const t of ordered) if (t.name !== denials) await write(`DELETE FROM ${ident(t.name)};`);
     for (const {name} of tables(db)) for (const row of rows(db,name)) {
       delete row.__backup_rowid__;
-      await write(`INSERT INTO ${ident(name)}(${Object.keys(row).map(ident).join(',')}) VALUES(${Object.values(row).map(literal).join(',')});`);
+      const columns = Object.keys(row).map(ident).join(',');
+      // An exact duplicate is safe. A different expiry for the same token must
+      // fail the primary key check, since verification matches the expiry too.
+      const merge = name === denials ? ` EXCEPT SELECT ${columns} FROM ${ident(name)}` : '';
+      await write(`INSERT INTO ${ident(name)}(${columns}) VALUES(${Object.values(row).map(literal).join(',')})${merge};`);
     }
     if (targetSchema.some(t => t.name === 'oa_bootstrap')) await write(`INSERT INTO oa_bootstrap(singleton,claim_id,claimed_at) VALUES(1,${literal(randomUUID())},${Date.now()});`);
     if (targetSchema.some(t => t.name === 'rer_dependency_installation')) await write(`INSERT INTO rer_dependency_installation(singleton,sector_id) VALUES(1,${literal(randomUUID())});`);

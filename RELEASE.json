@@ -1,13 +1,13 @@
 {
-  "version": "0.2.7",
-  "date": "2026-12-04",
-  "publicReleaseNotes": "Company answers can open a private Chest team space with an Incoming files folder and an optional public upload-only request. Completed identity erasure removes conflicting listings, preserves released custody evidence anonymously and keeps stale invitations retired after restore. Interrupted delivery packages retain a cancelled byte-count receipt. The deployment smoke check verifies the ordinary owner mail sender and reports when mail is off. Chest pins rer 0.2.192, refreshes its existing MCP door and Business settings, and inherits current Base agent instructions. The additive migrations preserve retirement markers and scope approval executions to the Business that owns their decision.",
+  "version": "0.2.8",
+  "date": "2026-12-12",
+  "publicReleaseNotes": "Business can verify the active Chest owner after setup and revoke one agent access token without interrupting others. Business can use Chest’s one-time owner sign-in link. Signed-in owners can open the library from the home page.",
   "extensionPointChanges": [],
   "migrations": [
-    "migrations/core/0038_agent_door_privacy.sql",
-    "migrations/core/0039_business_retired.sql"
+    "migrations/core/0040_agent_installer_grants.sql",
+    "migrations/core/0041_agent_access_revocations.sql"
   ],
   "breaking": false,
-  "agentUpdateInstructions": "Back up with rer export and take v0.2.7 through the normal rer upgrade. Preserve company branding, first-run content, customizations and the migration ledger. Apply the two listed migrations and rehearse restore on an empty instance.",
-  "previousVersion": "0.2.6"
+  "agentUpdateInstructions": "Back up first. Preserve settings, migration history, originals and the latest erasure journal. Apply the listed migrations before switching Workers. Backups omit installer grants. Preserve later token denials when restoring an older backup. Keep Business agent access closed until those denials are restored or the tokens expire, including before using an older Worker.",
+  "previousVersion": "0.2.7"
 }

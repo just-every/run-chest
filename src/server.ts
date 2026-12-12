@@ -27,7 +27,7 @@ import { lobbyResponse } from './base/lobby'
 import { admitted, setupStateResponse } from './base/setup-state'
 import { installedIdentity } from './identity'
 import { brandStyles } from './branding'
-import { authResponse, runtimeBindings, businessSettings, type Bindings } from './auth.server'
+import { authResponse, operatorAuth, runtimeBindings, businessSettings, type Bindings } from './auth.server'
 import { sweepAgents } from './chest/filing/agent-arrivals'
 import { sweepLinkRepairs } from './chest/filing/link-repairs'
 import { receiveIntake } from './chest/filing/intake'
@@ -58,7 +58,7 @@ const worker = withOutboundPolicy({
     const business = await businessSettings(env).handle(request)
     if (business) return business
     const agentPath = new URL(request.url).pathname
-    if (agentPath === '/mcp' || agentPath === '/mcp/chest' || agentPath === '/agents' || agentPath.startsWith('/agents/') || agentPath === '/api/rer/agent-decisions' || agentPath === '/api/rer/agent-policy' || agentPath.startsWith('/.well-known/oauth-protected-resource')) {
+    if (agentPath === '/mcp' || agentPath === '/mcp/chest' || agentPath === '/agents' || agentPath.startsWith('/agents/') || agentPath === '/api/rer/agent-decisions' || agentPath === '/api/rer/agent-access/revoke' || agentPath === '/api/rer/agent-policy' || agentPath.startsWith('/.well-known/oauth-protected-resource')) {
       const metadataAlias = agentPath === '/.well-known/oauth-protected-resource/mcp/chest'
       const agent = await chestAgentDoor(env).handle(metadataAlias ? new Request(new URL('/.well-known/oauth-protected-resource/mcp', request.url), request) : request)
       if (agent) return documentResponse(agent)
@@ -66,7 +66,7 @@ const worker = withOutboundPolicy({
     if(new URL(request.url).pathname.startsWith('/app') || new URL(request.url).pathname.startsWith('/api/chest'))execution.waitUntil(Promise.all([sweepBackups(env),collectionSweep(env),sweepLinkRepairs(env),sweepAgents(env),sweepSignatures(env)]))
     const publicPage = await setupStateResponse(request, env)
       ?? (firstContent && await firstRunHome(request, env))
-      ?? await lobbyResponse(request, env, installedIdentity)
+      ?? await lobbyResponse(request, env, installedIdentity, undefined, req => operatorAuth(env).getSession(req))
     if (publicPage) return documentResponse(publicPage)
     const wopi = await wopiResponse(request,env);if(wopi)return documentResponse(wopi)
     const signing = await signResponse(request, env)

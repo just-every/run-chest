@@ -25,12 +25,24 @@ try {
     for(let i=0;i<migrations.length;i++){db.exec(await readFile(join(root,'migrations/core',migrations[i]),'utf8'));db.prepare('INSERT INTO d1_migrations VALUES(?,?)').run(i,migrations[i]);}
     db.close();
   }
+  const expiry=Math.floor(Date.now()/1000)+3600;
+  for(const [file,token] of [[source,'source'],[target,'destination']]){
+    const local=new DatabaseSync(file);
+    local.prepare("INSERT INTO agent_door_access_revocations VALUES('issuer','origin','business','installation',?,?)").run(token,expiry);
+    local.close();
+  }
+  const checkAccess=database=>{
+    assert.equal(database.prepare('SELECT count(*) n FROM agent_door_installer_grants').get().n,0);
+    assert.deepEqual(database.prepare('SELECT token_id,token_exp FROM agent_door_access_revocations ORDER BY token_id').all().map(row=>[row.token_id,row.token_exp]),[['destination',expiry],['source',expiry]]);
+  };
   const db=new DatabaseSync(source), at='2026-10-19T00:00:00.000Z';
   db.exec(`
     CREATE TABLE rer_first_run (hash TEXT PRIMARY KEY NOT NULL, applied_at TEXT NOT NULL);
     INSERT INTO rer_first_run VALUES('first-content-fingerprint','2026-10-19T00:00:00.000Z');
     CREATE TABLE rer_first_run_rows (hash TEXT, table_name TEXT, fingerprints TEXT);
     INSERT INTO rer_first_run_rows VALUES('first-content-fingerprint','chest_records','["first-row-fingerprint"]');
+    INSERT INTO agent_door_installer_grants(id,token_hash,request_jti,kid,agent,agent_name,job,scopes,sponsor,issued_at,expires_at)
+      VALUES('grant','local-grant-hash','request','key','filer','Filer','read','[]','owner',1,9999999999);
     INSERT INTO agent_door_retired_refs VALUES('policy-reference-digest','erasure-marker');
     INSERT INTO bs_retired VALUES('business-roster-digest',1,'erasure-marker');
   `);
@@ -174,6 +186,7 @@ else process.exit(1);
   }
   const recovered=await cli(['restore','--environment','recovery','--input',stored,'--acknowledge-offline-erasures'],{account:'recovery-account'});assert.equal(recovered.restored,true);assert.equal(recovered.providersNeedAuthorization,true);
   const restored=new DatabaseSync(target);
+  checkAccess(restored);
   assert.equal(restored.prepare('SELECT marker FROM agent_door_retired_refs WHERE digest=?').get('policy-reference-digest')?.marker,'erasure-marker');
   assert.equal(restored.prepare('SELECT invite FROM bs_retired WHERE digest=?').get('business-roster-digest')?.invite,1);
   const custody=id=>JSON.parse(restored.prepare('SELECT payload FROM chest_records WHERE id=?').get(id).payload);
@@ -260,10 +273,12 @@ else process.exit(1);
    let err='';child.stdout.resume();child.stderr.on('data',c=>err+=c);assert.equal(await new Promise(r=>child.on('exit',r)),0,err);
   }
   await legacy('hosted-backup',['--output',legacyOutput]);
+  assert.ok(!(await readFile(join(legacyOutput,'database.sql'),'utf8')).includes('local-grant-hash'));
   await writeFile(target,before);await rm(originalTarget,{recursive:true});await mkdir(originalTarget);
   await legacy('hosted-restore',['--environment','recovery','--input',legacyOutput,'--acknowledge-offline-erasures'],'recovery-account');
   assert.deepEqual(await readFile(join(originalTarget,'sha256',hash)),bytes);
   const legacyDb=new DatabaseSync(target),legacyReceipts=legacyDb.prepare("SELECT detail FROM chest_audit WHERE action='provider.usage'").all().map(r=>JSON.parse(r.detail));
+  checkAccess(legacyDb);
   assert.equal(legacyDb.prepare('SELECT marker FROM agent_door_retired_refs WHERE digest=?').get('policy-reference-digest')?.marker,'erasure-marker');
   assert.equal(legacyDb.prepare('SELECT invite FROM bs_retired WHERE digest=?').get('business-roster-digest')?.invite,1);
   assert.equal(legacyDb.prepare('SELECT COUNT(*) AS n FROM chest_bulk_move_authority').get().n,0,'legacy restore drops background authorization');

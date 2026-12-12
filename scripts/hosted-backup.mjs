@@ -26,7 +26,7 @@ const measuredQuery=sql=>query(creds,id,sql,accounting.transport('Cloudflare D1'
 const migrations = (await measuredQuery('SELECT name FROM d1_migrations ORDER BY id')).map(r => r.name);
 const tables = (await measuredQuery(`SELECT name FROM sqlite_master WHERE type='table'
   AND name NOT GLOB 'sqlite_*' AND name NOT GLOB '_cf_*' ORDER BY name`))
-  .map(r => r.name).filter(name => !firstRunTables.includes(name));
+  .map(r => r.name).filter(name => !firstRunTables.includes(name) && name !== 'agent_door_installer_grants');
 console.log(`Backing up ${n.worker}: database ${n.database}, files in ${n.bucket}, into ${out}`);
 await exportDatabase(creds,id,join(out,'database.sql'),await accounting.databaseTransfer(),{noSchema:true,tables});
 await accounting.flush();

@@ -130,3 +130,7 @@ back up again before you remove.
 
 rer deletes only what this environment's deploy created, then reads back that
 none of it remains. The address stops working at once.
+
+## Agent access after recovery
+
+Backups omit installer grants. Preserve later token denials when restoring an older backup. Keep Business agent access closed until those denials are restored or the tokens expire, including before using an older Worker.
