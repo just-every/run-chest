@@ -21,14 +21,7 @@
         "node tests/chest/link-versions.mjs",
         "node tests/chest/filing.mjs",
         "node tests/chest/arrival-rules.mjs",
-        "node tests/chest/agent-filing.mjs",
-        "node tests/chest/audit.mjs",
-        "node tests/chest/file-requests.mjs",
-        "node tests/chest/link-repairs.mjs",
-        "node tests/chest/duplicate-reconciliation.mjs",
-        "node tests/chest/backup-archive.mjs",
-        "node tests/chest/erasure.mjs",
-        "node tests/chest/erasure-archive.mjs"
+        "node tests/chest/agent-filing.mjs"
       ]
     },
     {
@@ -109,7 +102,14 @@
       "commands": [
         "node tests/chest/organisation.mjs",
         "node tests/chest/security.mjs",
-        "node tests/chest/transfers.mjs"
+        "node tests/chest/transfers.mjs",
+        "node tests/chest/audit.mjs",
+        "node tests/chest/file-requests.mjs",
+        "node tests/chest/link-repairs.mjs",
+        "node tests/chest/duplicate-reconciliation.mjs",
+        "node tests/chest/backup-archive.mjs",
+        "node tests/chest/erasure.mjs",
+        "node tests/chest/erasure-archive.mjs"
       ]
     }
   ],
