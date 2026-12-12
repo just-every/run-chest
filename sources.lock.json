@@ -301,7 +301,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "93abb8a2f580effae113880a59eef731999edd5bbb19db012c4bd96bf7685214",
+      "sha256": "a529141bf2bc0bff72edd17bfb6fde8a7dcffe50e74ce932e9b0eca2bfc7531a",
       "executable": false
     },
     "CLAUDE.md": {
@@ -725,7 +725,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "eab25326c919ed2604041205fe8972436d969e535bf4f302b8e3373a6709ea27",
+      "sha256": "108ac9a61b591183c8bfe5059e09a94a786ac1a11ae6a085c30d9cc4cbd44342",
       "executable": false
     },
     "packaging.json": {
@@ -1121,7 +1121,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "aacf8e419046c84caaa1fc2b5b820267fc12fa5eeb9cce9bc6ebc170ed2b53db",
+      "sha256": "e70fbecf11e06389e75f478317dc512cb41108534784da5381fa4f37506b26ac",
       "executable": false
     },
     "rer-project.json": {
@@ -2149,7 +2149,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "586eb4f2f6bd07134797daca437972046fdffba66b6e76cff76ee45f326d0835",
+      "sha256": "f22d9c2ca9360ac8fea78406140fa903d2bea0505e2254ba2fbe6a8fc81135c6",
       "executable": false
     },
     "services/collabora/compose.yaml": {
@@ -6601,7 +6601,7 @@
       "executable": false
     },
     "tests/chest/first-run.mjs": {
-      "sha256": "7e47e07abd801658a33ad1e58517b3bf3ecf6cd29d454bbe6b5765f8a2fb9344",
+      "sha256": "f35b5216315e2c0f407377e64ab567de24e0661644fb8b6c3a3a74dca2bb1cf4",
       "executable": false
     },
     "tests/chest/fixtures.mjs": {

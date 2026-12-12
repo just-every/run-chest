@@ -1,7 +1,7 @@
 {
-  "version": "0.2.8",
+  "version": "0.2.9",
   "date": "2026-12-12",
-  "publicReleaseNotes": "Business can verify the active Chest owner after setup and revoke one agent access token without interrupting others. Business can use Chest’s one-time owner sign-in link. Signed-in owners can open the library from the home page.",
+  "publicReleaseNotes": "Business can verify the active Chest owner after setup and revoke one agent access token without interrupting others. Business can use Chest’s one-time owner sign-in link. Signed-in owners can open Files from the home page.",
   "extensionPointChanges": [],
   "migrations": [
     "migrations/core/0040_agent_installer_grants.sql",

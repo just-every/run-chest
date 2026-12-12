@@ -1,10 +1,16 @@
 # Changelog
 
-## 0.2.8 — 2026-12-12
+## 0.2.9 — 2026-12-12
 
-Business can verify the active Chest owner after setup and revoke one agent access token without interrupting others. Business can use Chest’s one-time owner sign-in link. Signed-in owners can open the library from the home page.
+Business can verify the active Chest owner after setup and revoke one agent access token without interrupting others. Business can use Chest’s one-time owner sign-in link. Signed-in owners can open Files from the home page.
 
 Chest preserves token denials in portable and independent backups. Installer grants stay local and issuance remains disabled.
+
+The first-run journey checks that a signed-in owner reaches Files and a separate browser needs the local key.
+
+## 0.2.8 — 2026-12-12 (unpublished)
+
+The release checks failed before publication. The changes are included in 0.2.9.
 
 ## 0.2.7 — 2026-12-04
 

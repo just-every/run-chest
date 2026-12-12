@@ -12,7 +12,7 @@ export async function firstRunJourney(root, port) {
  try {
   browser = await chromium.launch({ channel: 'chromium', headless: true });
   await mkdir('test-results', { recursive: true });
-  // rer dev claimed the owner before readiness: the Lobby offers Sign in while first-run setup waits at /setup.
+  // rer dev claimed the owner before readiness: first-run setup waits at /setup.
   assert.equal((await (await fetch(origin + '/setup/state')).json()).state, 'claimed');
   const owner = await browser.newPage();
   // A navigation failure may contain this credential; never let it reach a log.
@@ -32,11 +32,28 @@ export async function firstRunJourney(root, port) {
   for (const width of [1440, 390]) {
    await owner.setViewportSize({ width, height: width === 390 ? 844 : 900 });
    await owner.goto(origin);
-   await owner.getByRole('link', { name: 'Sign in', exact: true }).waitFor();
+   const openApp = owner.getByRole('link', { name: 'Open app', exact: true });
+   assert.equal(await openApp.getAttribute('href'), '/app');
+   assert.equal(await owner.locator('a[href^="/signin"]').count(), 0);
    assert.ok(await owner.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
    await owner.screenshot({ path: `test-results/lobby-claimed-${width}.png`, fullPage: true });
+   await openApp.click();
+   await owner.waitForURL(origin + '/app/files');
+   await owner.getByRole('list', { name: 'Spaces' }).waitFor();
+   await owner.screenshot({ path: `test-results/files-first-run-${width}.png`, fullPage: true });
    const signedOut = await browser.newPage({ viewport: { width, height: width === 390 ? 844 : 900 } });
-   await signedOut.goto(origin + '/signin');
+   await signedOut.goto(origin);
+   assert.equal(await signedOut.locator('a[href="/app"]').count(), 0);
+   const signIn = signedOut.getByRole('link', { name: 'Sign in', exact: true });
+   const link = new URL(await signIn.getAttribute('href'), origin);
+   assert.equal(link.origin + link.pathname, origin + '/signin');
+   await signedOut.screenshot({ path: `test-results/lobby-anonymous-${width}.png`, fullPage: true });
+   // Without this checkout's gate cookie, dev redirects sign-in to the local key page.
+   const [redirect] = await Promise.all([signedOut.waitForResponse(link.href), signIn.click()]);
+   assert.equal(redirect.status(), 303);
+   await signedOut.waitForURL(origin + '/__dev/key');
+   assert.equal((await signedOut.request.get(origin + '/auth/session')).status(), 401);
+   assert.equal((await (await owner.request.get(origin + '/auth/session')).json()).operator.id, session.operator.id);
    await signedOut.screenshot({ path: `test-results/signin-${width}.png`, fullPage: true });
    await signedOut.close();
   }
