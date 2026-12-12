@@ -2,7 +2,7 @@
 
 ## 0.2.9 — 2026-12-12
 
-Chest uses Run Edit Run 0.2.242. Business can verify the active Chest owner after setup and revoke one agent access token without interrupting others. Business can use Chest’s one-time owner sign-in link. Signed-in owners can open Files from the home page.
+Chest uses Run Edit Run 0.2.243. Business can verify the active Chest owner after setup and revoke one agent access token without interrupting others. Business can use Chest’s one-time owner sign-in link. Signed-in owners can open Files from the home page.
 
 Chest preserves token denials in portable and independent backups. Installer grants stay local and issuance remains disabled.
 
