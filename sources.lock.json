@@ -6705,7 +6705,7 @@
       "executable": false
     },
     "tests/chest/local.mjs": {
-      "sha256": "1c2ecb8a817676ba24d5dd638fbd94dfc1ca17e867144e3e43c575340f674b0c",
+      "sha256": "807385c5fb55ca57f40aedc6ef3c26c3c5616b0d5626301424adb6862e5ad89f",
       "executable": false
     },
     "tests/chest/mail-off.mjs": {

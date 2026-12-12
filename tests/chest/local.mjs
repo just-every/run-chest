@@ -6,6 +6,7 @@ import {loadavg,tmpdir} from 'node:os';
 import {dirname,join} from 'node:path';
 import {createRedaction,credentialValues} from '@runeditrun/rer/redaction';
 import {localVariables} from '@runeditrun/rer/local/environment';
+import {serverResources,servingLoadThreshold} from '@runeditrun/rer/server-resources';
 
 const require = createRequire(import.meta.url);
 const manifest = require.resolve('@runeditrun/rer/package.json');
@@ -31,6 +32,11 @@ async function startupDiagnostic(root,failure){
  return `${code}: ${message}\nStartup resources: ${JSON.stringify({load1m:loadavg()[0],checkoutFreeGiB:checkoutGiB,temporaryFreeGiB:temporaryGiB})}`;
 }
 export async function serving(root,verb,port,extra=[]){
+ // Only the first dev start waits for capacity. Admit later journey starts
+ // before spawning rer, which still checks resources at launch.
+ if(loadavg()[0]>servingLoadThreshold()){
+  await serverResources(root,{onLoadWaiting:({message})=>console.log(message)});
+ }
  const p=spawn(process.execPath,[rerBin,...foreground([verb,'--port',String(port),'--json',...extra])],{cwd:root,stdio:['ignore','pipe','pipe'],env:{...process.env,WRANGLER_SEND_METRICS:'false'}});
  let pending='',ready=false,failure,spawnCode;
  p.stdout.setEncoding('utf8');
