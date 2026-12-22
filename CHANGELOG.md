@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.2.10 — 2026-12-22
+
+An agent that manages access now gets an answer it can act on, and the owner’s **Add a person** form works for someone new.
+
+- **Add a person.** Entering the email of someone new on a space’s page sends the invitation and gives the role in one step. Before, the invitation went out, but the form failed and gave no access.
+- **Access for someone not invited yet.** `chest.members.update` answers `unknown_person`, says nothing changed and names the next step. It does this before anyone is asked to approve. Once the owner has invited the person, the same change works, even before they join. An agent still cannot send the invitation.
+- **A new role for someone who is not in the space.** The answer is `not_a_member` and names the `add` action.
+- **Policy comes first.** If your agent policy blocks access changes, the agent is told only that, not who is invited or a member.
+- **Move-in progress.** `chest.movein.status` gives the state and progress of a batch. For a batch it cannot find, it answers `resource_unavailable`.
+- **Clear refusals instead of an internal error.** A malformed read range answers `invalid_range`, an unknown version `version_not_found`, a damaged PDF `pdf_unreadable` and a damaged Word file `docx_unrenderable`.
+
+A call that failed with an internal error before the update keeps that answer for its `idempotency_key`. Use a new key to try again.
+
+There are no migrations.
+
+**Returning to v0.2.9.** Use the v0.2.9 source on the same stores. No data change is needed, and people, invitations, roles and files stay as they are. The old faults come back: **Add a person** invites someone new but fails before giving the role, so submit the form a second time. An agent changing access for someone not invited gets an internal error, and where your policy asks for approval, a person is asked to approve a change that cannot work. Move-in status, malformed ranges and versions, and damaged files also fail without a clear reason.
+
 ## 0.2.9 — 2026-12-12
 
 Chest uses Run Edit Run 0.2.243. Business can verify the active Chest owner after setup and revoke one agent access token without interrupting others. Business can use Chest’s one-time owner sign-in link. Signed-in owners can open Files from the home page.

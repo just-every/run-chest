@@ -1,6 +1,6 @@
 {
   "name": "@documents/chest",
-  "version": "0.2.9",
+  "version": "0.2.10",
   "private": true,
   "repository": "https://github.com/just-every/run-chest",
   "type": "module",

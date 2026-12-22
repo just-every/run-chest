@@ -1,13 +1,10 @@
 {
-  "version": "0.2.9",
-  "date": "2026-12-12",
-  "publicReleaseNotes": "Business can verify the active Chest owner after setup and revoke one agent access token without interrupting others. Business can use Chest’s one-time owner sign-in link. Signed-in owners can open Files from the home page.",
+  "version": "0.2.10",
+  "date": "2026-12-22",
+  "publicReleaseNotes": "An agent that manages access now gets an answer it can act on, and the owner’s **Add a person** form works for someone new.\n\n- **Add a person.** Entering the email of someone new on a space’s page sends the invitation and gives the role in one step. Before, the invitation went out, but the form failed and gave no access.\n- **Access for someone not invited yet.** `chest.members.update` answers `unknown_person`, says nothing changed and names the next step. It does this before anyone is asked to approve. Once the owner has invited the person, the same change works, even before they join. An agent still cannot send the invitation.\n- **A new role for someone who is not in the space.** The answer is `not_a_member` and names the `add` action.\n- **Policy comes first.** If your agent policy blocks access changes, the agent is told only that, not who is invited or a member.\n- **Move-in progress.** `chest.movein.status` gives the state and progress of a batch. For a batch it cannot find, it answers `resource_unavailable`.\n- **Clear refusals instead of an internal error.** A malformed read range answers `invalid_range`, an unknown version `version_not_found`, a damaged PDF `pdf_unreadable` and a damaged Word file `docx_unrenderable`.\n\nA call that failed with an internal error before the update keeps that answer for its `idempotency_key`. Use a new key to try again.\n\nThere are no migrations.",
   "extensionPointChanges": [],
-  "migrations": [
-    "migrations/core/0040_agent_installer_grants.sql",
-    "migrations/core/0041_agent_access_revocations.sql"
-  ],
+  "migrations": [],
   "breaking": false,
-  "agentUpdateInstructions": "Back up first. Preserve settings, migration history, originals and the latest erasure journal. Apply the listed migrations before switching Workers. Backups omit installer grants. Preserve later token denials when restoring an older backup. Keep Business agent access closed until those denials are restored or the tokens expire, including before using an older Worker.",
-  "previousVersion": "0.2.7"
+  "agentUpdateInstructions": "Back up at v0.2.9. Preserve settings, migration history and originals. Merge v0.2.10 and run rer 0.2.243 install, build and deploy as usual. There are no new migrations or settings. Afterwards, repeat any chest.members.update that failed with an internal error under a new idempotency_key. To return: Use the v0.2.9 source on the same stores. No data change is needed, and people, invitations, roles and files stay as they are. The old faults come back: **Add a person** invites someone new but fails before giving the role, so submit the form a second time. An agent changing access for someone not invited gets an internal error, and where your policy asks for approval, a person is asked to approve a change that cannot work. Move-in status, malformed ranges and versions, and damaged files also fail without a clear reason.",
+  "previousVersion": "0.2.9"
 }
