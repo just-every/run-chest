@@ -11,9 +11,10 @@ import { place } from "../files/items";
 import { get } from "../store";
 import { execute } from "../api";
 import { attach } from "../integrations/policy";
-import { ChestError } from "../model";
+import { ChestError, insist } from "../model";
 import { rank, type Space } from "../files/model";
 import { agentSession, humanSession, type HumanSessions } from "./identity.ts";
+import { requireKnownMember } from "./member-access.ts";
 import { itemContext, mutation } from "./native.ts";
 import { standard, exposure, recipientRisk } from "./risk.ts";
 import { object, text, id, bool, target, result } from "./schemas.ts";
@@ -344,7 +345,7 @@ export function actionTools(
           throw new ToolRefusal("resource_unavailable");
         return found;
       }
-      return itemContext(
+      const found = await itemContext(
         env,
         c,
         a.id,
@@ -357,6 +358,14 @@ export function actionTools(
               ? "request"
               : "upload",
       );
+      // The version becomes part of a native path, so it must be one this item has.
+      if (["versions.name", "versions.restore"].includes(spec.name))
+        insist(
+          found.chain.at(-1)!.payload.versions.some((v) => v.id === a.version),
+          "version_not_found",
+          404,
+        );
+      return found;
     }
     const tool: ToolDefinition = {
       name: `chest.${spec.name}`,
@@ -411,6 +420,10 @@ export function actionTools(
       },
       async summary(a, c) {
         const found = await resolve(a, c);
+        // The door asks for the summary once policy lets the call go on, before it opens an approval or
+        // acts. A call policy blocks learns nothing about people, and a completed call still replays.
+        if (spec.kind === "member")
+          await requireKnownMember(env, found!.space.payload, a);
         return {
           target: {
             ...((found?.chain.at(-1)?.id ?? found?.space.id)

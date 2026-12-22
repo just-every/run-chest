@@ -58,7 +58,8 @@ export async function member(env: Bindings, request: Request, s: Session, w: Who
   const chosen = role(input.role, spaceRoles)
   if (principal.includes('@') && !await maybe(env, 'person', principal)) {
    insist(/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(principal), 'invalid_email'); insist(s.operator.role === 'owner', 'unknown_person', 404)
-   await peopleAction(env, request, s, { action: 'invite', email: principal, name: typeof input.name === 'string' && input.name.trim() ? input.name.trim() : principal.split('@')[0] })
+   // The invitation fences its session on who was in this Chest before it, so it gets its own copy of the session.
+   await peopleAction(env, request, { ...s }, { action: 'invite', email: principal, name: typeof input.name === 'string' && input.name.trim() ? input.name.trim() : principal.split('@')[0] })
   }
   list.push({ principal, role: chosen })
  }

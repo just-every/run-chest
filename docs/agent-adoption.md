@@ -2,6 +2,8 @@ Chest uses one shared agent door at `/mcp`, with `/mcp/chest` as an alias. Open 
 
 The records clerk can inspect accessible originals and metadata, organize files, manage versions, propose and apply deterministic filing, review exposure, narrow grants, manage space membership, inspect storage and native device state, record version-review decisions, release quarantine under native authority, and prepare/send parallel signature envelopes. Every call uses the sponsor’s current native rights. Assignment grants no access; an agent cannot act as a human signer or claim a human confirmation.
 
+An agent cannot invite people. The owner invites someone under **People & settings**; from then on `chest.members.update` with action `add` gives them a role in a space, before they join. For someone not yet invited it answers `unknown_person`, says nothing changed and names that step.
+
 ## Declared registry
 
 The live schemas and catalogue are generated at `/docs/agents` and returned by discovery. This implementation declares core tools, policy, Pause, audit and idempotency, plus the existing resources and specialist prompt. Seven resource templates describe sanitized native metadata. Events and subscriptions are undeclared: discovery omits them, `chest.events.list` is absent, and attempted calls return `capability_not_declared` without effects. Resource refresh, multi-sponsor journeys and new mail-event edges remain undeclared. Base 0.2.91 gates discovery and runtime against the same capability declaration. Native OAuth webhooks retain their separate connector purpose and uncertain-delivery controls.

@@ -6,6 +6,7 @@ import {
   type ClassAndFacts,
 } from "../../modules/agent-door/index.ts";
 import type { Bindings } from "../../auth.server";
+import type { ImportJob } from "../../modules/import-kit/src/types";
 import { get, list } from "../store";
 import { maybe } from "../files/repo";
 import { who } from "../files/access";
@@ -138,23 +139,24 @@ export function workTools(env: Bindings): ToolDefinition[] {
         const { session } = await agentSession(env, c);
         if (session.operator.role !== "owner")
           throw new ToolRefusal("resource_unavailable");
-        if (!a.id)
-          return {
-            jobs: (
-              await env.DB.prepare(
-                "SELECT id,state,checkpoint,total FROM ik_jobs WHERE destination='library' AND namespace='chest-archive-v1' AND principal_id=? ORDER BY id",
-              )
-                .bind(session.operator.email)
-                .all()
-            ).results,
-          };
-        const job = await archiveAction(env, session, a.id, "status");
-        return {
-          id: a.id,
-          status: (job as any).status,
-          phase: (job as any).phase,
-          counts: (job as any).counts,
-        };
+        const jobs = (
+          await env.DB.prepare(
+            "SELECT id,state,checkpoint,total FROM ik_jobs WHERE destination='library' AND namespace='chest-archive-v1' AND principal_id=? ORDER BY id",
+          )
+            .bind(session.operator.email)
+            .all()
+        ).results;
+        if (!a.id) return { jobs };
+        // Only a job this list shows is read; its custody checks stay visible faults.
+        if (!jobs.some((job) => job.id === a.id))
+          throw new ToolRefusal("resource_unavailable");
+        const { id, state, checkpoint, total } = (await archiveAction(
+          env,
+          session,
+          a.id,
+          "status",
+        )) as ImportJob;
+        return { id, state, checkpoint, total };
       },
     },
     {

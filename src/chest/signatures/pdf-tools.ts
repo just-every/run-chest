@@ -5,7 +5,8 @@ import type { Field, SignRequest } from './model'
 export async function loadPdf(bytes: Uint8Array) {
  insist(bytes.length >= 8 && String.fromCharCode(...bytes.subarray(0, 5)) === '%PDF-', 'not_a_pdf', 422)
  insist(!/\/ByteRange\s*\[/.test(new TextDecoder('latin1').decode(bytes)), 'pdf_already_signed', 422)
- try { return await PDFDocument.load(bytes, { updateMetadata: false }) } catch (e: any) { throw new ChestError(/encrypt/i.test(String(e?.message)) ? 'pdf_encrypted' : 'pdf_unreadable', 422) }
+ // A damaged file can parse without a page tree, so read the pages before calling it readable.
+ try { const pdf = await PDFDocument.load(bytes, { updateMetadata: false }); pdf.getPages(); return pdf } catch (e: any) { throw new ChestError(/encrypt/i.test(String(e?.message)) ? 'pdf_encrypted' : 'pdf_unreadable', 422) }
 }
 export async function pageSizes(pdf: PDFDocument) {
  return pdf.getPages().map(page => { insist(page.getRotation().angle % 360 === 0, 'pdf_rotated_pages', 422); const { width, height } = page.getSize(); return { w: width, h: height } })

@@ -6,6 +6,8 @@ import {
   type ToolDefinition,
 } from "../../modules/agent-door/index.ts";
 import type { Bindings } from "../../auth.server";
+import { byteRange } from "../blobs";
+import { insist } from "../model";
 import { allowed, everything, who, start } from "../files/access";
 import { list } from "../store";
 import { commit } from "../files/repo";
@@ -238,11 +240,18 @@ export function readTools(env: Bindings): ToolDefinition[] {
             Infinity) > 524288
         )
           throw new ToolRefusal("original_capacity");
+        // Read the range before it becomes a request header or spends any bytes.
+        const size = row.payload.versions.find((v) => v.id === a.version)!.size;
+        insist(
+          byteRange((a.range as string | undefined) ?? null, size),
+          "invalid_range",
+          416,
+        );
         const { session, local } = await agentSession(env, c);
         if (local)
           await commit(env, session, [
             spend(local, {
-              bytes: row.payload.versions.find((v) => v.id === a.version)!.size,
+              bytes: size,
             }),
           ]);
         const r = (await nativeCall(

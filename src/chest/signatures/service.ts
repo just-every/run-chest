@@ -5,7 +5,7 @@ import type { Session } from '../../modules/operator-auth/index.mjs'
 import { guardDownload } from '../upload-protection/guard'
 import { inspect, retain } from '../blobs'
 import { personName } from '../names'
-import { id, insist, now, type Person } from '../model'
+import { ChestError, id, insist, now, type Person } from '../model'
 import { get } from '../store'
 import { context, demand, type Who } from '../files/access'
 import { tokenHash } from '../files/capability'
@@ -39,7 +39,7 @@ export async function draft(env: Bindings, s: Session, w: Who, input: any) {
  insist(docx || pdfSource, 'signing_needs_pdf_or_docx', 422); insist(version.size <= (docx ? MAX_DOCX : MAX_PDF), 'file_too_large_to_sign', 413)
  const source = await blob(env, version.checksum); let document = source, rendition: SignRequest['rendition']
  if (docx) {
-  let rendered; try { rendered = await renderDocx(source) } catch { throw Object.assign(new Error('docx_unrenderable'), { code: 'docx_unrenderable', status: 422 }) }
+  let rendered; try { rendered = await renderDocx(source) } catch { throw new ChestError('docx_unrenderable', 422) }
   const v = await inspect(rendered.pdf, `${version.filename.replace(/\.docx$/i, '')}.pdf`, s.operator.email, ''); await retain(env, rendered.pdf, v)
   document = rendered.pdf; rendition = { checksum: v.checksum, size: v.size, pages: rendered.pages, fidelity: rendered.fidelity }
  }

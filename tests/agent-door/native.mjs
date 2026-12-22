@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { randomBytes, createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
+import { accessBeforeJoining } from "./member-access.mjs";
 export default async function ({ request, origin, cookie, email }) {
   const json = async (path, body) => {
     const r = await request(new URL(path, origin).href, {
@@ -409,6 +410,7 @@ export async function changesThroughMcp(h, owner) {
     assert.equal(createHash("sha256").update(bytes).digest("hex"), v.checksum);
   }
   console.log("PROBE SURFACE-011 refusals: consumed version, revoked access including captured retry across restart, and unassigned reviewer -> symbolic content-free errors, unchanged versions and successful decision audit; all three original hashes retained");
+  await accessBeforeJoining(h, owner, () => accessToken({...signing,person:{sub:"synthetic-chest-owner",email:h.vars.OWNER_EMAIL},agentId:randomUUID(),consent:randomUUID(),surface:{specialist:"records clerk",tools:[{scope:"members:write"}]}}));
   return {id:file.id,version,approved,pending,label,message,review,audit,reviewer};
 }
 
