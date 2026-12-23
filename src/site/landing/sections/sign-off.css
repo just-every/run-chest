@@ -7,17 +7,17 @@
 .history ol { margin: 0; padding: 0; list-style: none; }
 .history li { display: flex; align-items: center; gap: 1.5em; min-height: 8.3em; padding: 0 1.4em 0 2em; }
 .history li + li { border-top: 0.1em solid #eceef4; }
-.history li.is-over { border-radius: 1.2em; background: #fdeeee; }
-.history li.is-over + li { border-top: 0; }
+.history li.is-waiting { border-radius: 1.2em; background: #f7f6fc; }
+.history li.is-waiting + li { border-top: 0; }
 .ver-ico { display: grid; place-items: center; width: 4.2em; height: 4.4em; border-radius: 0.9em; background: #f4f5f9; color: #3d4150; flex: none; }
 .ver-ico .ico { width: 2.6em; height: 2.6em; }
 .ver-text { flex: 1; min-width: 0; font-size: 1.74em; }
 .ver-v { margin-right: 0.45em; color: #11131a; font-weight: 700; }
 .ver-v::after { content: " ·"; font-weight: 400; color: #4a4f5e; }
 .chip-grey { background: #eceef3; color: #4a4f5e; }
-.restore { padding: 0.7em 1.1em; border-radius: 0.6em; background: #5b2ff0; color: #fff; font-weight: 600; white-space: nowrap; box-shadow: 0 0.8em 1.6em -0.8em rgba(70, 30, 220, 0.7); }
+.ver-restore { color: #5b2ff0; font-weight: 600; white-space: nowrap; text-decoration: underline; text-underline-offset: 0.25em; }
 .history .chip { white-space: nowrap; }
-/* From Restore v7's right end, out past the card's edge and back in to land just above the toast (page-08). */
+/* From the approved row's right end, out past the card's edge and back in to land just above the toast (page-08). */
 .restore-arrow { position: absolute; left: 70em; top: 19em; width: 16em; height: 46em; fill: none; stroke: #6a3cf0; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
 .restored { position: absolute; right: 0.9em; bottom: 0; display: flex; align-items: center; gap: 2em; margin: 0; padding: 2em 3.6em 2em 2.6em; border-radius: 1.6em; color: #2b2e3a; white-space: nowrap; }
 .restored b { color: #11131a; font-weight: 650; }
@@ -39,7 +39,7 @@
   .ver-v::after { content: none; }
   .ver-detail { grid-column: 2 / -1; grid-row: 2; align-self: start; }
   .history .chip { grid-column: 3; grid-row: 1; font-size: 1.3em; }
-  .restore { grid-column: 1 / -1; grid-row: 3; margin-top: 0.75em; text-align: center; font-size: 1.6em; padding: 0.8em; }
+  .ver-restore { grid-column: 3; grid-row: 1; }
   .restored { justify-self: stretch; white-space: normal; padding: 1.6em 1.8em; gap: 1.4em; }
   .restored .f20 { font-size: 1.6em; }
   .restored .ico { width: 2.8em; height: 2.8em; flex: none; }

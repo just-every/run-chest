@@ -24,7 +24,7 @@ const rows: { name: string; kind: 'folder' | 'image' | 'sheet' | 'doc'; meta?: [
   { name: 'Contract.docx · v7', kind: 'doc', approved: true },
 ]
 
-const timeline: [string, string][] = [['Oct 2', 'Filed'], ['Oct 9', 'Synced'], ['Oct 14', 'Priced'], ['Oct 20', 'Sent'], ['Oct 28', 'Signed off'], ['Nov 30', 'Checked']]
+const timeline: [string, string][] = [['Oct 2', 'Filed'], ['Oct 9', 'Uploaded'], ['Oct 14', 'Priced'], ['Oct 20', 'Sent'], ['Oct 28', 'Signed off'], ['Nov 30', 'Checked']]
 
 /** page-03: Vendors / Acme Supply inside the company drive, its people and roles, and the folder's dates. */
 export function Folder() {

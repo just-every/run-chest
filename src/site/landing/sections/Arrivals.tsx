@@ -9,17 +9,17 @@ const sources: [IconName, string][] = [['mail', 'Email'], ['phone', 'Phone'], ['
 /** `from` follows `read` after a dot, and drops under it on narrow phones (arrivals.css). */
 const arrivals: { name: string; kind: 'pdf' | 'sheet'; read: string; from?: string; done: string; renamed?: boolean; flag?: boolean }[] = [
   { name: 'NDA.pdf', kind: 'pdf', read: 'scanned, 3 pages', from: 'from legal@acme.example', done: 'Vendors / Acme Supply / Legal' },
-  { name: 'Insurance_certificate.pdf', kind: 'pdf', read: 'expires Sep 30, 2027 · reminder set', done: 'Legal' },
+  { name: 'Insurance_certificate.pdf', kind: 'pdf', read: 'read: expires Sep 30, 2027', done: 'Legal' },
   { name: 'Invoice-0042.pdf', kind: 'pdf', read: 'read: $4,180.00 due Nov 1', done: 'Invoices' },
   { name: 'scan_0931.pdf', kind: 'pdf', read: 'read: W-9 · Acme Supply Co.', done: 'renamed W-9 Acme Supply.pdf → Tax', renamed: true },
-  { name: 'Rate card.xlsx', kind: 'sheet', read: 'public link · opened 41 times', done: 'limited to the Acme team', flag: true },
+  { name: 'Rate card.xlsx', kind: 'sheet', read: 'public link · opened 41 times', done: 'link revoked', flag: true },
 ]
 
 /** page-04: the chest mascot takes in the day's arrivals and the agent's log shows each one filed, with Undo. */
 export function Arrivals() {
   return (
     <Section id="arrivals" copy={sectionCopy.arrivals} layout="right" className="arrivals">
-      <figure className="arrivals-art" aria-label="Chest's mascot takes in files from email, a phone and a laptop. The Chest agent's log for Fri, Oct 2: NDA.pdf filed to Vendors / Acme Supply / Legal, the insurance certificate to Legal with a reminder before it expires, Invoice-0042 to Invoices, scan_0931.pdf renamed W-9 Acme Supply.pdf in Tax, and the public link on Rate card.xlsx limited to the Acme team, each with Undo.">
+      <figure className="arrivals-art" aria-label="Chest's mascot takes in files from email, a phone and a laptop. The Chest agent's log for Fri, Oct 2: NDA.pdf filed to Vendors / Acme Supply / Legal, the insurance certificate to Legal, Invoice-0042 to Invoices, scan_0931.pdf renamed W-9 Acme Supply.pdf in Tax, and the public link on Rate card.xlsx revoked, each with Undo.">
         <div className="intake" aria-hidden="true">
           <ul className="sources">
             {sources.map(([icon, label]) => <li key={label} className="card source-card"><Icon name={icon} /><span className="f16">{label}</span></li>)}
@@ -31,7 +31,7 @@ export function Arrivals() {
         <div className="card agent-log">
           <div className="agent-head">
             <Icon name="sparkle" className="ico sparkle" />
-            <div className="stack"><b className="f20 ink">Chest agent · Fri, Oct 2</b><span className="f16 dim">4 filed · 1 link limited</span></div>
+            <div className="stack"><b className="f20 ink">Chest agent · Fri, Oct 2</b><span className="f16 dim">4 filed · 1 link closed</span></div>
           </div>
           <ul>
             {arrivals.map(row => (

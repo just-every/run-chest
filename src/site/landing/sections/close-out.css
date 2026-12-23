@@ -3,7 +3,7 @@
 .close-out { --h: 7.8em; --l: 2.95em; min-height: 102.4em; padding: 10em 8em 7em; row-gap: 4.6em; }
 .close-card { width: 101.7em; margin: 0; padding: 3.4em 1.6em 1.6em; border-radius: 2.2em; text-align: left; }
 .close-head { display: flex; align-items: center; gap: 2em; margin: 0 0 2.6em 2.8em; }
-.close-card .sparkle { width: 3.6em; height: 3.6em; color: #7c48fd; }
+.close-card .close-mark { width: 3.6em; height: 3.6em; color: #7c48fd; }
 .signed { display: grid; grid-template-columns: 22em 4em minmax(0, 1fr); align-items: center; padding: 2.4em 2.4em; border: 0.1em solid #eceef4; border-radius: 1.6em; background: #fbfaff; }
 .signed-doc { display: flex; align-items: center; gap: 1.4em; padding: 1.4em 1.6em; border-radius: 1.2em; background: #fff; box-shadow: 0 0 0 0.1em #e2dcfd, 0 1.2em 2.4em -1.6em rgba(60, 30, 180, 0.4); }
 .signed-doc .stack { gap: 0.2em; }
@@ -14,7 +14,6 @@
 .recipients .avatar { width: 4em; height: 4em; margin-bottom: 0.6em; font-size: 1.8em; }
 .recipients .chip { margin-top: 0.8em; }
 .chip-amber { background: #fcebc4; color: #8a5a00; }
-.chip-to { width: 1.1em; height: 1.1em; }
 .close-lists { display: grid; grid-template-columns: 1fr 1fr; gap: 1.6em; margin-top: 1.6em; }
 .list-label { margin: 0 0 0.9em 1.2em !important; color: #6d7284; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; }
 .close-rows { display: grid; gap: 0.8em; margin: 0; padding: 0; list-style: none; }
@@ -36,7 +35,7 @@
   .close-card { padding: 2.4em 0.8em 0.8em; }
   .close-head { align-items: flex-start; gap: 1.2em; margin: 0 1.2em 2em; }
   .close-head .f26 { font-size: 2.1em; }
-  .close-card .sparkle { width: 2.8em; height: 2.8em; }
+  .close-card .close-mark { width: 2.8em; height: 2.8em; }
   .signed { padding: 1.6em 1.2em; }
   .recipients { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .recipients li:last-child { grid-column: 1 / -1; }
