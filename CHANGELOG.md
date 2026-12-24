@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.2.11 — 2026-12-24
+
+In a Chest linked to a Business, your agent can now bring its first question to you, and you can answer it straight from your Business. Without a Business, you can let your own agent in with a key and stop it at any time.
+
+- **The question reaches you.** When a call waits for a yes, the answer carries `business_request`. The agent passes it to the Business, which shows the question on the owner’s Today.
+- **The first yes needs no mail.** Opening Chest from the Business proves who you are. Someone who came in by the installation claim or `rer signin` can read the question and pause agents, but not decide.
+- **Your own agent, without a Business.** Under **Agents › Let your own agent in**, make a key for Claude Code, Codex or another agent. **Look only** reads. **Look and work** also uploads, files, renames, comments and moves items to the trash. A key never shares, sends, or changes members, settings or security. It is shown once, and **Stop** ends it at once.
+- **Imports can be turned off.** In a Chest linked to a Business, the owner turns the archive move-in and Dropbox history on and off under **Agents**. Ordinary uploads stay open.
+- **An older backup still cannot bring erased data back.** `rer import` with `--journal` refuses a backup made before a later permanent erasure, now before it writes anything. Restore the later backup instead.
+- **Erasing a person** now also removes their address from the list of file changes, which goes into backups. An address erased with an earlier version stays in that list.
+- **Sign-in** answers before the mail is sent, and old sign-in records are cleared on schedule.
+- **Dependencies** are updated to releases without a known advisory when this version was made.
+
+**Erase first, then let an agent in.** As in earlier versions, once any agent has connected, Chest holds every new permanent erasure and erases nothing, even after you stop the agent. A key of your own counts too.
+
+**Updating.** Answer or decline questions that are waiting, then back up at v0.2.10. Preserve settings, migration history, originals and the latest erasure journal. Merge v0.2.11, run rer 0.2.282 install and build, and deploy; apply migrations 0042 to 0047 in order before the new Worker serves. They add four tables and change no file, person or role. There are no new required settings; `RER_IMPORT_DOOR=off` is optional and keeps imports closed. The Business connection and its policy carry on without pairing again. A question that was still waiting cannot run afterwards: the agent asks again with a new `idempotency_key`. People signed in before the update can read and pause, and decide after opening Chest from the Business or signing in once more.
+
+Migrations: `0042_owner_mailboxes`, `0043_local_mail_authority`, `0044_business_open`, `0045_agent_review_version`, `0046_agent_saved_authority`, `0047_agent_standing_approvals`.
+
+**Returning to v0.2.10.** Make a backup, serve the v0.2.10 source on the same stores and keep migrations 0042 to 0047. No record is lost. v0.2.10 refuses to renew the policy it finds (`policy_stale`), so agents of a Business stop within about 15 minutes. Once v0.2.10 serves, run this on its database:
+
+```sql
+UPDATE agent_door_state SET envelope=json_remove(envelope,'$.receipt_sha256') WHERE id=1;
+```
+
+A changed policy from the Business also ends it. Your own keys answer 401 there and work again after the next update until their time is up. v0.2.10 can still export and erase, but erasing a person there leaves their address in the list of file changes. Questions reach only Chest’s own Agents page again, and the import switch has no effect.
+
 ## 0.2.10 — 2026-12-22
 
 An agent that manages access now gets an answer it can act on, and the owner’s **Add a person** form works for someone new.
