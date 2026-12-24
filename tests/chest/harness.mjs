@@ -51,8 +51,14 @@ export async function harness({edge,bindings={},hostname='127.0.0.1',tls,publicO
  async function api(path,cookie,body,status=200){const r=await raw('/api/chest'+path,cookie,body);assert.equal(r.status,status,`${path}: ${r.status===status?'':await r.text()}`);return r.json()}
  // Select the ordinary sign-in or invitation message, even after later sharing notices.
  async function signIn(email,invite=false){
-  if(!invite){const response=await raw('/auth/magic-link',null,{email,returnTo:'/app'});assert.equal(response.status,202,response.status===202?'':(await response.text()).slice(0,120))}
-  const message=mails.findLast(m=>[m.to].flat().includes(email)&&/\/auth\/confirm\?/.test(m.text));assert.ok(message,'the provider received the sign-in message');
+  const received=()=>mails.filter(m=>[m.to].flat().includes(email)&&/\/auth\/confirm\?/.test(m.text)),earlier=received().length;
+  if(!invite){
+   const response=await raw('/auth/magic-link',null,{email,returnTo:'/app'});assert.equal(response.status,202,response.status===202?'':(await response.text()).slice(0,120));
+   // Chest answers before it mails the link, so the answer takes as long for an unknown address.
+   for(let i=0;received().length===earlier&&i<200;i++)await new Promise(resolve=>setTimeout(resolve,25));
+   assert.ok(received().length>earlier,'the provider received a new sign-in message');
+  }
+  const message=received().at(-1);assert.ok(message,'the provider received the sign-in message');
   const link=new URL(message.text.match(/https?:\/\/[^\s]+/)[0]);assert.equal(link.origin,origin);
   const response=await raw('/auth/confirm',null,{token:link.searchParams.get('token')});assert.equal(response.status,303,'ordinary link confirmation');return response.headers.getSetCookie().map(v=>v.split(';')[0]).join('; ')
  }

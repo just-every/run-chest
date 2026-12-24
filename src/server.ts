@@ -1,4 +1,6 @@
 import { chestAgentDoor } from './chest/agent-door/index.ts'
+import { expireReplayCalls } from './modules/agent-door/index.ts'
+import { expireSignInRows } from './modules/operator-auth/index.mjs'
 import { withOutboundPolicy } from './chest/outbound'
 import { wopiResponse } from './chest/office/wopi'
 import { integrationsResponse } from './chest/integrations/http'
@@ -48,7 +50,9 @@ function documentResponse(response: Response): Response {
 const worker = withOutboundPolicy({
   async scheduled(controller, original) {
     const env = runtimeBindings(original)
-    await Promise.all([sweepIntegrations(env), sweepBackups(env), collectionSweep(env), sweepLinkRepairs(env), sweepAgents(env), sweepSignatures(env), sweepDocumentReminders(env, controller.scheduledTime), sweepBulkMoves(env)])
+    await Promise.all([sweepIntegrations(env), sweepBackups(env), collectionSweep(env), sweepLinkRepairs(env), sweepAgents(env), sweepSignatures(env), sweepDocumentReminders(env, controller.scheduledTime), sweepBulkMoves(env),
+      // Forgets answers and held calls past their time, and sign-in rows and counters that ended.
+      expireReplayCalls({ options: { db: env.DB }, now: Date.now }), expireSignInRows(env.DB), operatorAuth(env).expireLimits()])
   },
   async email(message, env) { await receiveIntake(runtimeBindings(env), message) },
   async fetch(request, original, execution) {
@@ -75,7 +79,7 @@ const worker = withOutboundPolicy({
     if (shared) return documentResponse(shared)
     const provisioning = await scimResponse(request, env)
     if (provisioning) return provisioning
-    const auth = await authResponse(request, env)
+    const auth = await authResponse(request, env, promise => execution.waitUntil(promise))
     if (auth) {
       if (firstContent) await completeFirstRunClaim(env, request, auth)
       return documentResponse(auth)

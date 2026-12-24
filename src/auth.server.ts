@@ -74,15 +74,19 @@ export const authConfig = (env: Bindings): AuthConfig => ({ origin: env.AUTH_ORI
 // `inviter` names who sends the invitation this instance mails (src/chest/invitation-mail.ts).
 const business = { settings:1, values:['display_name'], team:{roles:{admin:'admin',member:'member'}} } as const
 export function businessSettings(env:Bindings) {
- const native=createOperatorAuth({db:env.DB,config:authConfig(env),mailSender:operatorMail(env),clientIp:request=>request.headers.get('CF-Connecting-IP')??'',rolePolicy:input=>identityAdminPolicy(env,input)})
+ const native=createOperatorAuth({db:env.DB,config:authConfig(env),mailSender:operatorMail(env),hooks:operatorMailHooks(env),clientIp:request=>request.headers.get('CF-Connecting-IP')??'',rolePolicy:input=>identityAdminPolicy(env,input)})
  return createBusinessSettings({db:env.DB,trust:env.RER_BUSINESS_TRUST,business,team:native.businessTeam && chestBusinessTeam(env.DB, native.businessTeam)})
 }
-export function baseOperatorAuth(env: Bindings, inviter?: string) {
- return createOperatorAuth({businessSettings:businessSettings(env), db: env.DB, config: authConfig(env), mailSender: inviter ? namingInviter(operatorMail(env), inviter) : operatorMail(env), clientIp: request => request.headers.get('CF-Connecting-IP') ?? '',rolePolicy:input=>identityAdminPolicy(env,input),hooks:{afterConfirm:async({session,operator})=>{await checkInvitationScope(env,session,operator)}} })
+// Whether a mail sent here arrives. The Business relay takes mail for the owner only, and with mail off none is sent.
+// Where none arrives, sign-in asks for no proof that only a mail could give.
+const operatorMailHooks = (env: Bindings) => ({ mailReaches: ({ email }: { email: string }) => env.MAIL_PROVIDER !== 'none' && (env.MAIL_PROVIDER !== 'rer' || email === env.OWNER_EMAIL.trim().toLowerCase()) })
+export type WaitUntil = (promise: Promise<unknown>) => void
+export function baseOperatorAuth(env: Bindings, inviter?: string, waitUntil?: WaitUntil) {
+ return createOperatorAuth({businessSettings:businessSettings(env), db: env.DB, config: authConfig(env), mailSender: inviter ? namingInviter(operatorMail(env), inviter) : operatorMail(env), clientIp: request => request.headers.get('CF-Connecting-IP') ?? '',rolePolicy:input=>identityAdminPolicy(env,input),waitUntil,hooks:{...operatorMailHooks(env),afterConfirm:async({session,operator})=>{await checkInvitationScope(env,session,operator)}} })
 }
 
-export function operatorAuth(env:Bindings,inviter?:string){
- const auth=baseOperatorAuth(env,inviter)
+export function operatorAuth(env:Bindings,inviter?:string,waitUntil?:WaitUntil){
+ const auth=baseOperatorAuth(env,inviter,waitUntil)
  const mailOff = env.MAIL_PROVIDER === 'none'
  return {...auth, ...(mailOff ? {
   emailSignInAvailable: false,
@@ -102,7 +106,7 @@ const ownerMail = createOwnerMailProofHandler((env: Bindings) => ({
  mailProofDeployment: env,
 }))
 
-export async function authResponse(request: Request, original: Bindings): Promise<Response | null> {
+export async function authResponse(request: Request, original: Bindings, waitUntil?: WaitUntil): Promise<Response | null> {
  const env = runtimeBindings(original), url = new URL(request.url)
  const security=await securityResponse(request,env);if(security)return security
  const administrativeAuth=await administrativeAuthResponse(env,request);if(administrativeAuth)return administrativeAuth
@@ -117,14 +121,14 @@ export async function authResponse(request: Request, original: Bindings): Promis
  if (url.pathname === '/signin') {
   // A signed-in person who opens sign-in goes to the library instead of an empty form.
   if (request.method === 'GET' && await operatorAuth(env).getSession(request)) return new Response(null, { status: 303, headers: { location: '/app/files', 'cache-control': 'no-store' } })
-  const page = await createSignInHandler(operatorAuth(env), { defaultReturnTo: '/setup' })(request)
+  const page = await createSignInHandler(operatorAuth(env, undefined, waitUntil), { defaultReturnTo: '/setup' })(request)
   if (page) return fontDocumentResponse(page)
  }
  // The signed owner claim: deployment bindings are the authority, the request carries only the signed token.
  if (url.pathname === '/auth/owner-claim' && env.RER_OWNER_CLAIM_PUBLIC_KEYS) return await ownerClaim(request, env)
  const proof = await ownerMail(request, env)
  if (proof) return proof
- if (url.pathname.startsWith('/auth/')) return fontDocumentResponse(await createAuthHandler(operatorAuth(env))(request))
+ if (url.pathname.startsWith('/auth/')) return fontDocumentResponse(await createAuthHandler(operatorAuth(env, undefined, waitUntil))(request))
  if (url.pathname === '/setup' || url.pathname === '/app' || url.pathname.startsWith('/app/')) {
   const setup = await firstRunResponse(request, env, operatorAuth(env), { theme })
   if (url.pathname === '/setup' && request.method === 'POST' && setup?.headers.get('location') === '/app' &&
