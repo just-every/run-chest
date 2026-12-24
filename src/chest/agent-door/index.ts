@@ -125,6 +125,30 @@ export function chestAgentDoor(env: Bindings) {
     tools,
     resources: [itemResource(env), ...nativeResources(env)],
     paths: ["/mcp/chest"],
+    // What the owner's own agent may do with a key from /agents/keys. Sharing, sending, members, settings, security,
+    // devices and recorded decisions stay out: without a Business the standard policy asks nobody first.
+    ownKeys: {
+      look: [
+        "read",
+        "search",
+        "download",
+        "picker",
+        "filing:read",
+        "reports:read",
+        "devices:read",
+        "import:read",
+        "security:read",
+      ],
+      work: [
+        "upload",
+        "folder",
+        "versions",
+        "comments:write",
+        "filing:write",
+        "spaces:write",
+        "items:manage",
+      ],
+    },
     localCredentials: (request) => localCredential(env, request),
     currentScopes: (principal) => currentScopes(env, principal),
     notTools: notTools.map((t) => ({

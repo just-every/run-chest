@@ -78,6 +78,8 @@ export function chestPeople(
   const native = operatorAuthPeople({
     db: env.DB,
     session: (request) => operatorAuth(env).getSession(request),
+    // A key outlives the session that makes it, so its maker shows who they are where mail reaches them.
+    provenNow: (request) => operatorAuth(env).provenWhereMailReaches!(request),
     // Whoever came in by the installation claim or `rer signin` reads and pauses, and decides once they have shown who
     // they are. Without a Business no signed Open can show it, so every signed-in person decides as before.
     ...(trust(env)
@@ -95,11 +97,12 @@ export function chestPeople(
       roles.set(
         person.id,
         (await native.businessMember?.(person))?.role ??
-          (env.RER_BUSINESS_TRUST
-            ? null
-            : person.role === "owner"
-              ? "owner"
-              : null),
+          // While no Business runs, Chest's own owner keeps the Agents page: Pause, own keys and imports. What an agent
+          // asked under a Business still waits for that Business.
+          (person.role === "owner" &&
+          (!env.RER_BUSINESS_TRUST || (await native.businessStopped?.()))
+            ? "owner"
+            : null),
       );
       return person;
     } catch {
