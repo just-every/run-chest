@@ -20,6 +20,11 @@ import { itemContext, mutation } from "./native.ts";
 import { standard, exposure, recipientRisk } from "./risk.ts";
 import { object, text, id, bool, target, result } from "./schemas.ts";
 const array = { type: "array", items: text, maxItems: 20 };
+// Agents that knew Chest before the door still send it. Only a person confirms, so it changes nothing.
+const confirmExternal = {
+  type: "boolean",
+  description: "Ignored. An agent cannot confirm for a person.",
+};
 type Spec = {
   name: string;
   scope: string;
@@ -185,6 +190,7 @@ export function actionTools(
           expires: text,
           zone: text,
           message: { type: "string", maxLength: 2000 },
+          confirmExternal,
         },
         ["id", "principal", "role"],
       ),
@@ -206,6 +212,7 @@ export function actionTools(
           guests: array,
           role: { enum: ["viewer", "commenter", "editor"] },
           expires: text,
+          confirmExternal,
         },
         ["id", "audience"],
       ),
