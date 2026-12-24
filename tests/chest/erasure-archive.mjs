@@ -5,6 +5,7 @@ import { join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { createHash } from 'node:crypto';
 import { makePart, canonicalJson, sha256 } from '@runeditrun/rer/modules/portability';
+import { chestPortability } from '../../scripts/portability/index.mjs';
 
 const root=resolve(import.meta.dirname,'../..'), temp=await mkdtemp(join(tmpdir(),'chest-erasure-evidence-'));
 const entry={id:'later-erasure',at:'2026-10-19T00:00:00.000Z',items:['erased-file'],documents:[],identities:[],checksums:[]};
@@ -32,6 +33,7 @@ try {
   assert.match((await cli('erasure/restore.mjs',['--input',old,'--verify-only'],1)).stderr,/cannot reveal erasures/);
   assert.match((await cli('erasure/restore.mjs',['--input',old,'--erasure-journal',journal,'--yes'],1)).stderr,/later erasures absent/);
   assert.deepEqual(await readFile(old),before);
+  await assert.rejects(chestPortability().import({root,target:'local',path:old,journal:latest}),/erasure_epoch.*Nothing was changed/,'rer import never brings back what a later backup shows as erased');
   const verified=await cli('erasure/restore.mjs',['--input',latest,'--erasure-journal',journal,'--verify-only']);
   assert.equal(JSON.parse(verified.stdout).verified,true);
   await cli('erasure/restore.mjs',['--input',old,'--acknowledge-offline-erasures','--verify-only']);

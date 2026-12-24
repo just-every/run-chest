@@ -1,6 +1,7 @@
 import {localPortability} from '@runeditrun/rer/portability';
 import {refuse} from '@runeditrun/rer/errors';
 import {transient} from './policy.mjs';
+import {refuseOlderThanErasure} from './keep-erased.mjs';
 
 export function chestPortability() {
  const storage={database:'foundation',buckets:{originals:'BLOBS'},transient};
@@ -15,7 +16,7 @@ export function chestPortability() {
    return (await import('./remote.mjs')).transferRemote(context,'export');
   },
   async import(context) {
-   if(context.target!=='remote')return local.import(context);
+   if(context.target!=='remote'){await refuseOlderThanErasure(context);return local.import(context);}
    return (await import('./remote.mjs')).transferRemote(context,'import');
   },
  };

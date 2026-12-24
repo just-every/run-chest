@@ -144,10 +144,10 @@ retiring an installation. Raw `rer import` does not consume this Chest JSON form
 its native `--journal` format is a separate RER portability checkpoint. With a
 later full `.rer` export from the same source, the native path is
 `rer import --input /private/older.rer --journal /private/later.rer --yes`.
-Chest writes native source tombstones and redaction epochs which make that path
-refuse resurrection as well. A native import without the later checkpoint cannot
-know later offline erasures; use the Chest recovery command above for the
-required disclosure and explicit acknowledgment when no later journal exists.
+If anything was permanently erased between the two backups, Chest refuses the older
+one with `erasure_epoch` before it writes anything. Restore the later backup
+instead. A native import without the later checkpoint cannot know later offline
+erasures; use the Chest recovery command above for the required disclosure and explicit acknowledgment when no later journal exists.
 Legacy v1
 recovery above remains explicitly unverified; it cannot establish this source fence.
 
