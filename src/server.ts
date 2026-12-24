@@ -1,5 +1,5 @@
 import { chestAgentDoor } from './chest/agent-door/index.ts'
-import { expireReplayCalls } from './modules/agent-door/index.ts'
+import { expireReplayCalls, isAgentDoorPath } from './modules/agent-door/index.ts'
 import { expireSignInRows } from './modules/operator-auth/index.mjs'
 import { withOutboundPolicy } from './chest/outbound'
 import { wopiResponse } from './chest/office/wopi'
@@ -62,7 +62,7 @@ const worker = withOutboundPolicy({
     const business = await businessSettings(env).handle(request)
     if (business) return business
     const agentPath = new URL(request.url).pathname
-    if (agentPath === '/mcp' || agentPath === '/mcp/chest' || agentPath === '/agents' || agentPath.startsWith('/agents/') || agentPath === '/api/rer/agent-decisions' || agentPath === '/api/rer/agent-access/revoke' || agentPath === '/api/rer/agent-policy' || agentPath.startsWith('/.well-known/oauth-protected-resource')) {
+    if (isAgentDoorPath(agentPath) || agentPath === '/mcp/chest') {
       const metadataAlias = agentPath === '/.well-known/oauth-protected-resource/mcp/chest'
       const agent = await chestAgentDoor(env).handle(metadataAlias ? new Request(new URL('/.well-known/oauth-protected-resource/mcp', request.url), request) : request)
       if (agent) return documentResponse(agent)
