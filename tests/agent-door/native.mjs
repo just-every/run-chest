@@ -373,7 +373,9 @@ export async function changesThroughMcp(h, owner) {
     const state = await snapshot(input.id), rows = await audits(input.id);
     const denied = await call(input);
     assert.equal(denied.isError, true);
-    assert.deepEqual(JSON.parse(denied.content[0].text), {code,...(code==="version_not_submitted"?{native_status:409}:code==="assigned_reviewer_required"?{native_status:403}:{})});
+    // The door may add its own words for the agent. The facts stay these alone.
+    const {message:_reason,next:_next,...facts} = JSON.parse(denied.content[0].text);
+    assert.deepEqual(facts, {code,...(code==="version_not_submitted"?{native_status:409}:code==="assigned_reviewer_required"?{native_status:403}:{})});
     assert.equal(denied._meta["com.runeditrun/error"].code, code);
     assert.equal(denied.structuredContent, undefined);
     for (const secret of [state.item.name,message,email,originals[1].toString()])
@@ -411,7 +413,40 @@ export async function changesThroughMcp(h, owner) {
   }
   console.log("PROBE SURFACE-011 refusals: consumed version, revoked access including captured retry across restart, and unassigned reviewer -> symbolic content-free errors, unchanged versions and successful decision audit; all three original hashes retained");
   await accessBeforeJoining(h, owner, () => accessToken({...signing,person:{sub:"synthetic-chest-owner",email:h.vars.OWNER_EMAIL},agentId:randomUUID(),consent:randomUUID(),surface:{specialist:"records clerk",tools:[{scope:"members:write"}]}}));
+  await ownersYesKeyAndImports(h, owner, {signing, file, credential:() => accessToken({...signing,person:{sub:"synthetic-chest-owner",email:h.vars.OWNER_EMAIL},agentId:randomUUID(),consent:randomUUID(),surface:{specialist:"records clerk",tools:[{scope:"share"}]}})});
   return {id:file.id,version,approved,pending,label,message,review,audit,reviewer};
+}
+
+// What a new company meets first: the question reaches its Business, the owner's own agent gets in, imports can be closed.
+async function ownersYesKeyAndImports(h, owner, {signing, file, credential}) {
+  const {policyEnvelope, heldPolicy} = await import("../../src/modules/agent-door/conformance/crypto.mjs");
+  const post = (path, body, headers) => h.fetch(path, {method:"POST",headers:{"content-type":"application/json",...headers},body:JSON.stringify(body)});
+  const asOwner = (path, body={}) => post(path, body, {cookie:owner,origin:h.origin});
+  const call = async (token, name, args) => {
+    const response = await post("/mcp", {jsonrpc:"2.0",id:1,method:"tools/call",params:{name,arguments:args}},
+      {authorization:"Bearer "+token,"MCP-Protocol-Version":"2025-11-25",accept:"application/json, text/event-stream"});
+    return {status:response.status, body:await response.json()};
+  };
+  const held = await policyEnvelope({...signing,revision:1,seq:1}, heldPolicy());
+  assert.equal((await post("/api/rer/agent-policy", {policy:held.policy})).status, 200);
+  const waiting = (await call(await credential(), "chest.links.create", {id:file.id,audience:"public",idempotency_key:"synthetic-chest-first-yes"})).body.result;
+  const request = JSON.parse(waiting.content[0].text).business_request;
+  assert.equal(request.tool, "native_approval.reference", "a held call tells the agent how to reach the owner's Business");
+  assert.equal(request.arguments.tool, "chest.links.create");
+  assert.equal(request.arguments.owner, "synthetic-chest-owner");
+  const made = await asOwner("/agents/api/keys", {name:"The owner's helper",access:"look",days:7});
+  assert.equal(made.status, 201);
+  const {key} = await made.json();
+  assert.equal((await call(key.token, "chest.items.get", {id:file.id})).body.result.isError, false, "look reads");
+  assert.equal((await call(key.token, "chest.items.trash", {id:file.id,idempotency_key:"synthetic-chest-look-writes"})).status, 403, "look never writes");
+  assert.equal((await asOwner(`/agents/api/agents/${encodeURIComponent(key.agent)}/revoke`)).status, 200);
+  assert.equal((await call(key.token, "chest.items.get", {id:file.id})).status, 401, "Stop ends the key at once");
+  const archive = async () => (await (await asOwner("/api/chest/archive/apply", {archive:"unreadable"})).json()).error;
+  assert.equal((await asOwner("/agents/api/imports/off")).status, 200);
+  assert.equal(await archive(), "imports_closed");
+  assert.equal((await asOwner("/agents/api/imports/on")).status, 200);
+  assert.notEqual(await archive(), "imports_closed");
+  console.log("PROBE own agents: a held call carries business_request; a look key reads, is refused a write and ends on Stop; the owner closes and opens imports");
 }
 
 // Contract-assigned reasons for twenty discovery mappings (CONTRACT.md SURFACE-001 "Not tools, and why").
@@ -460,14 +495,16 @@ async function discoveryReasons(h, owner, credential, snapshot, audits) {
   };
   const before = await door();
   const declaration = JSON.parse(await readFile(new URL("../../agent-surface.json", import.meta.url), "utf8"));
-  const declaredTools = declaration.tools.map(({name}) => name).sort();
+  // The door lists what this credential's scopes open, and nothing else.
+  const declaredTools = declaration.tools.filter(({scope}) => ["read", "decisions:write"].includes(scope)).map(({name}) => name).sort();
+  assert.ok(declaredTools.includes("chest.decisions.record") && declaredTools.length < declaration.tools.length);
   for (const listed of Object.values(before.tools)) {
     assert.deepEqual([...listed].sort(), declaredTools, "the signed-in tool list matches agent-surface.json");
   }
   const unsigned = await rpc("/mcp", "2026-07-28", "tools/list");
   assert.equal(unsigned.status, 401);
   assert.equal(unsigned.challenge, `Bearer resource_metadata="${h.origin}/.well-known/oauth-protected-resource/mcp"`);
-  console.log(`MCP /mcp: unsigned tools/list returned 401 with resource metadata; signed tools/list matched all ${declaredTools.length} declared tools.`);
+  console.log(`MCP /mcp: unsigned tools/list returned 401 with resource metadata; signed tools/list matched the ${declaredTools.length} declared tools its scopes open.`);
   assert.equal((await rpc("/mcp", "2026-07-28", "server/discover")).status, 401, "discovery stays authenticated");
   assert.equal((await rpc("/mcp/chest", "2025-11-25", "server/discover")).status, 401);
   for (const [path, version] of [["/mcp", "2026-07-28"], ["/mcp/chest", "2025-11-25"]]) {

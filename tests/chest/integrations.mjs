@@ -452,7 +452,7 @@ try{
   return {status:response.status,body:await response.json()};
  };
  // The native door answers a hidden, trashed, out-of-grant or missing item with one code and no distinct existence signal.
- const mcpError=code=>response=>{assert.equal(response.status,200);assert.equal(response.body.result.isError,true);assert.deepEqual(JSON.parse(response.body.result.content[0].text),{code});assert.equal(response.body.result._meta['com.runeditrun/error'].code,code)};
+ const mcpError=code=>response=>{assert.equal(response.status,200);assert.equal(response.body.result.isError,true);const {message,next,...facts}=JSON.parse(response.body.result.content[0].text);assert.ok(message&&next,'a refusal says what happened and what to do next');assert.deepEqual(facts,{code});assert.equal(response.body.result._meta['com.runeditrun/error'].code,code)};
  const assertConcealed=async(ids,label)=>{
   const absent=await httpRead(aclReader.access_token,missingId),absentVersions=await httpRead(aclReader.access_token,missingId,true);
   assert.deepEqual(absent,{status:404,body:JSON.stringify({error:'not_found'})},label+' missing metadata');
@@ -490,7 +490,7 @@ try{
   }
   for(const name of ['chest.items.get','chest.versions.list']){
    const refused=await mcpRead(noRead.access_token,name,id);assert.equal(refused.status,403);assert.equal(refused.body.error.data.code,'insufficient_scope');
-   const anonymous=await mcpRead(null,name,id);assert.equal(anonymous.status,401);assert.equal(anonymous.body.error.message,'Unauthorized');
+   const anonymous=await mcpRead(null,name,id);assert.equal(anonymous.status,401);assert.equal(anonymous.body.error.data.code,'unauthenticated');
   }
  }
  await h.stop();await h.start();
