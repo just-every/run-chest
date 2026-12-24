@@ -13,6 +13,8 @@ You need no Business account for an agent you run yourself, such as Claude Code 
 
 A key never shares, sends for signature, changes members, settings, security or devices, or records a review decision. Your agent policy, approvals and Pause hold for it as for every other agent. **Stop** on the same page ends a key at once. A key also ends when its time is up, or when the role or status of the person who made it changes.
 
+**Erase first, then let an agent in.** Once any agent has connected, with a key or through a Business, Chest holds every new permanent erasure: it records the request and erases nothing. Stopping the agent does not lift that. See [Retained decision custody](#retained-decision-custody). Trash works as before.
+
 ## When a call waits for a yes
 
 In a Chest linked to a Business, the answer to a call that waits carries `business_request`. The agent passes it unchanged to the Business, which puts the question on the owner's Today. The owner opens Chest from there and decides. The Business signs that Open, so no mail is needed.
@@ -25,13 +27,15 @@ In a Chest linked to a Business, **Agents › Records coming in** shows whether 
 
 ## Go back to 0.2.10
 
-Going back keeps every record. Until your Business sends a new policy, the older version refuses to renew the policy it holds, answers `policy_stale`, and agents stop within minutes. Once the older version serves, run this on its database:
+Going back keeps every record. Make a backup first, serve the v0.2.10 source on the same stores, and keep migrations 0042 to 0047 in place. Export and permanent erasure work there as before.
+
+The older version refuses to renew the policy it finds: it answers `policy_stale`, and agents of a Business stop within about 15 minutes. Once the older version serves, run this on its database, for example in the D1 console of your Cloudflare account. A changed policy from your Business also ends it.
 
 ```sql
 UPDATE agent_door_state SET envelope=json_remove(envelope,'$.receipt_sha256') WHERE id=1;
 ```
 
-The older version admits none of your own keys. They work again after the next update, until their time is up. A request that was waiting for a yes when Chest was updated cannot run; the agent asks again.
+The older version admits none of your own keys. They work again after the next update, until their time is up. A request that was waiting for a yes when Chest was updated cannot run; the agent asks again with a new `idempotency_key`.
 
 ## Declared registry
 
