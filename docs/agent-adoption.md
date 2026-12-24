@@ -4,6 +4,35 @@ The records clerk can inspect accessible originals and metadata, organize files,
 
 An agent cannot invite people. The owner invites someone under **People & settings**; from then on `chest.members.update` with action `add` gives them a role in a space, before they join. For someone not yet invited it answers `unknown_person`, says nothing changed and names that step.
 
+## Let your own agent in
+
+You need no Business account for an agent you run yourself, such as Claude Code or Codex. As the owner, open **Agents › Let your own agent in**, or the same link under **Connected apps**. Name the agent, choose what it may do and for how long, then make the key. Chest may first mail you a link to confirm that it is you. The key is shown once, with the lines to paste into Claude Code or Codex.
+
+- **Look only** reads: files and folders, search, originals, versions, filing plans, reports, devices, quarantine and move-in progress. It changes nothing.
+- **Look and work** also uploads files and versions, makes folders, spaces and files, renames and moves items, files them, comments, and moves items to the trash or back.
+
+A key never shares, sends for signature, changes members, settings, security or devices, or records a review decision. Your agent policy, approvals and Pause hold for it as for every other agent. **Stop** on the same page ends a key at once. A key also ends when its time is up, or when the role or status of the person who made it changes.
+
+## When a call waits for a yes
+
+In a Chest linked to a Business, the answer to a call that waits carries `business_request`. The agent passes it unchanged to the Business, which puts the question on the owner's Today. The owner opens Chest from there and decides. The Business signs that Open, so no mail is needed.
+
+Someone who came in by the installation claim or `rer signin` can read the request and pause agents. To decide, they open Chest from the Business or sign in themselves. People who signed in before Chest was updated from 0.2.10 or earlier do the same once.
+
+## Turn imports off
+
+In a Chest linked to a Business, **Agents › Records coming in** shows whether the Library's archive move-in and Dropbox history and sharing may bring records in. The owner turns that off and on there. It is also closed while agents are paused, and when `RER_IMPORT_DOOR=off` is set where Chest is deployed. Reviewing a move-in, undoing one and reading its progress still work. Uploading files or a folder is not an import and stays open.
+
+## Go back to 0.2.10
+
+Going back keeps every record. Until your Business sends a new policy, the older version refuses to renew the policy it holds, answers `policy_stale`, and agents stop within minutes. Once the older version serves, run this on its database:
+
+```sql
+UPDATE agent_door_state SET envelope=json_remove(envelope,'$.receipt_sha256') WHERE id=1;
+```
+
+The older version admits none of your own keys. They work again after the next update, until their time is up. A request that was waiting for a yes when Chest was updated cannot run; the agent asks again.
+
 ## Declared registry
 
 The live schemas and catalogue are generated at `/docs/agents` and returned by discovery. This implementation declares core tools, policy, Pause, audit and idempotency, plus the existing resources and specialist prompt. Seven resource templates describe sanitized native metadata. Events and subscriptions are undeclared: discovery omits them, `chest.events.list` is absent, and attempted calls return `capability_not_declared` without effects. Resource refresh, multi-sponsor journeys and new mail-event edges remain undeclared. Base 0.2.91 gates discovery and runtime against the same capability declaration. Native OAuth webhooks retain their separate connector purpose and uncertain-delivery controls.

@@ -155,6 +155,10 @@ previews every item before anything is written, and files each record private
 and unapproved. Use it only when you are moving records that need an owner, a
 reviewer and an approved version.
 
+If this import or **Dropbox history and sharing** says that imports are off,
+the owner turned them off or paused agents. The message says where they can be
+opened again: see [Turn imports off](/docs/agent-adoption#turn-imports-off).
+
 ## Import rules moved from the contract
 
 Moved out of CONTRACT.md on 28 October 2026; the contract links here where it needs these rules.
