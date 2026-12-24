@@ -834,6 +834,10 @@ Input:
     "expires": {
       "type": "string",
       "maxLength": 1000
+    },
+    "confirmExternal": {
+      "type": "boolean",
+      "description": "Ignored. An agent cannot confirm for a person."
     }
   },
   "required": [
@@ -1471,6 +1475,10 @@ Input:
     "message": {
       "type": "string",
       "maxLength": 2000
+    },
+    "confirmExternal": {
+      "type": "boolean",
+      "description": "Ignored. An agent cannot confirm for a person."
     }
   },
   "required": [
