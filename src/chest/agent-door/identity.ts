@@ -20,6 +20,7 @@ import {
 import { attach, demandPolicy } from "../integrations/policy";
 import type { Action } from "../integrations/model";
 import { refuse } from "./errors.ts";
+import { trust } from "./trust.ts";
 
 export async function nativeSession(
   env: Bindings,
@@ -77,6 +78,14 @@ export function chestPeople(
   const native = operatorAuthPeople({
     db: env.DB,
     session: (request) => operatorAuth(env).getSession(request),
+    // Whoever came in by the installation claim or `rer signin` reads and pauses, and decides once they have shown who
+    // they are. Without a Business no signed Open can show it, so every signed-in person decides as before.
+    ...(trust(env)
+      ? {
+          provesPerson: (request: Request) =>
+            operatorAuth(env).provesPerson!(request),
+        }
+      : {}),
   });
   const roles = new Map<string, "owner" | "editor" | null>();
   const admitted = async (person: Person | null) => {

@@ -3,8 +3,9 @@ import { planTools } from "./plans.ts";
 import { workTools } from "./work-tools.ts";
 import { nativeRefusals } from "./errors.ts";
 import { nativeResources } from "./resources.ts";
-import { createAgentDoor, type Trust } from "../../modules/agent-door/index.ts";
+import { createAgentDoor } from "../../modules/agent-door/index.ts";
 import type { Bindings } from "../../auth.server";
+import { trust } from "./trust.ts";
 import { actionTools } from "./actions.ts";
 import { readTools, itemResource } from "./reads.ts";
 import {
@@ -95,27 +96,6 @@ export const notTools = [
     reason: "installation",
   },
 ] as const;
-function trust(env: Bindings): Trust | null {
-  if (
-    !env.RER_OWNER_CLAIM_PUBLIC_KEYS &&
-    !env.RER_OWNER_CLAIM_ISSUER &&
-    !env.RER_OWNER_CLAIM_INSTALLATION_ID
-  )
-    return null;
-  if (
-    !env.RER_OWNER_CLAIM_PUBLIC_KEYS ||
-    !env.RER_OWNER_CLAIM_ISSUER ||
-    !(env.RER_OWNER_CLAIM_INSTALLATION_ID ?? env.RER_INSTALLATION_ID)
-  )
-    throw new Error("Incomplete agent door trust");
-  return {
-    issuer: env.RER_OWNER_CLAIM_ISSUER,
-    installationId: (env.RER_OWNER_CLAIM_INSTALLATION_ID ??
-      env.RER_INSTALLATION_ID)!,
-    appOrigin: env.AUTH_ORIGIN,
-    publicKeys: JSON.parse(env.RER_OWNER_CLAIM_PUBLIC_KEYS),
-  };
-}
 export function chestAgentDoor(env: Bindings) {
   const humans: HumanSessions = new Map();
   const tools = [

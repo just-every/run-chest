@@ -9,6 +9,8 @@ import { fontDocumentResponse } from './base/font-response'
 import { createOperatorAuth, createAuthHandler, createSignInHandler, AuthError, devGate, devNotFound, type AuthConfig } from './modules/operator-auth/index.mjs'
 import { operatorMail } from './mail.server.mjs'
 import { createOwnerClaimHandler, OwnerClaimError } from './modules/owner-claim/index.mjs'
+import { businessOpenProof } from './modules/owner-claim/business-open.mjs'
+import { signInTrust } from './chest/agent-door/trust.ts'
 import { branding, brandTheme } from './branding'
 import { companyResponse } from './chest/organisation/routes'
 import { checkInvitationScope } from './chest/administration/invitations'
@@ -82,7 +84,9 @@ export function businessSettings(env:Bindings) {
 const operatorMailHooks = (env: Bindings) => ({ mailReaches: ({ email }: { email: string }) => env.MAIL_PROVIDER !== 'none' && (env.MAIL_PROVIDER !== 'rer' || email === env.OWNER_EMAIL.trim().toLowerCase()) })
 export type WaitUntil = (promise: Promise<unknown>) => void
 export function baseOperatorAuth(env: Bindings, inviter?: string, waitUntil?: WaitUntil) {
- return createOperatorAuth({businessSettings:businessSettings(env), db: env.DB, config: authConfig(env), mailSender: inviter ? namingInviter(operatorMail(env), inviter) : operatorMail(env), clientIp: request => request.headers.get('CF-Connecting-IP') ?? '',rolePolicy:input=>identityAdminPolicy(env,input),waitUntil,hooks:{...operatorMailHooks(env),afterConfirm:async({session,operator})=>{await checkInvitationScope(env,session,operator)}} })
+ // The Business the agent door trusts can show who its owner is, so they answer an agent without a mail.
+ const linked = signInTrust(env)
+ return createOperatorAuth({businessSettings:businessSettings(env), ...(linked ? { businessOpenProof: businessOpenProof({ db: env.DB, trust: linked }) } : {}),db: env.DB, config: authConfig(env), mailSender: inviter ? namingInviter(operatorMail(env), inviter) : operatorMail(env), clientIp: request => request.headers.get('CF-Connecting-IP') ?? '',rolePolicy:input=>identityAdminPolicy(env,input),waitUntil,hooks:{...operatorMailHooks(env),afterConfirm:async({session,operator})=>{await checkInvitationScope(env,session,operator)}} })
 }
 
 export function operatorAuth(env:Bindings,inviter?:string,waitUntil?:WaitUntil){
