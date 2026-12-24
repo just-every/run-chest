@@ -44,7 +44,7 @@ export function parseXml(bytes: Uint8Array): Document & { documentElement: Eleme
   }
   return document as Document & { documentElement: Element }
 }
-export function serializeXml(document: Document): Uint8Array {
+export function serializeXml(document: Document): Uint8Array<ArrayBuffer> {
   // A formerly UTF-16 part is now UTF-8, including its declaration.
   const xml = new XMLSerializer().serializeToString(document).replace(/^(\s*<\?xml\b[^?]*encoding\s*=\s*)["'][^"']+["']/i, '$1"UTF-8"')
   return new TextEncoder().encode(xml)
