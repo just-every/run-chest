@@ -58,6 +58,8 @@ export async function identityPlan(env: Bindings, s: Session, email: string, era
   const payload=redact(row.payload)
   if(JSON.stringify(payload)!==r.payload)ops.push({row:next(row,payload),previous:row})
  }
+ // The change list names a personal area by its owner's address, and it goes into backups.
+ statements.push({sql:"UPDATE chest_changes SET space='erased' WHERE space=?",params:[personalId(email)]})
  // Audit redaction is also re-applied after native deletion; its one-way tombstone covers future events.
  return {person,hash,alias,statements,ops,redactAudit:()=>eraseAuditIdentity(env,s,{email,confirm:email})}
 }
