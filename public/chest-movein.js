@@ -23,7 +23,7 @@
     try { r = await fetch('/api/chest' + path, { method, headers: body ? { 'content-type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined, credentials: 'same-origin' }) } catch { throw new Error('offline') }
     const data = await r.json().catch(() => ({}))
     if (r.status >= 500) throw new Error('server')
-    if (!r.ok) throw new Refused(data.error || `http_${r.status}`)
+    if (!r.ok) throw new Refused(data.error || `http_${r.status}`, data.error === 'imports_closed' ? data.message : undefined)
     return data
   }
   // Network trouble is retried with backoff until it works or the person stops; a refusal is final.

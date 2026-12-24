@@ -2,6 +2,7 @@ import type { Bindings } from '../../auth.server'
 import type { Session } from '../../modules/operator-auth/index.mjs'
 import { owner } from '../access'
 import { digest, SMALL } from '../blobs'
+import { requireImports } from '../imports'
 import { ChestError, insist, type Person, type Row } from '../model'
 import { decode, list } from '../store'
 import type { Ctx, Who } from './access'
@@ -193,6 +194,7 @@ export async function applyDropbox(env: Bindings, s: Session, w: Who, input: any
  }
  const prior = await maybe<Receipt>(env, 'dropbox-movein', key)
  if (prior) return replay(prior)
+ await requireImports(env)
 
  try {
   const pieces = file.path.split('/'), filename = pieces.pop()!

@@ -4,6 +4,7 @@ import { planD1Import,createD1ImportJob,applyD1ImportBatches,resumeD1Import,undo
 import { chestTargets } from './archive-target'
 import { owner } from './access'
 import { get,ownerPredicate } from './store'
+import { requireImports } from './imports'
 import { filing } from './metadata'
 import { fromBase64,inspect,retain,digest } from './blobs'
 import { insist,type Document,type Version } from './model'
@@ -38,8 +39,8 @@ export async function previewArchive(env:Bindings,s:Session,input:any){
  const plan=await planD1Import(source,{version:mappingVersion,map(record){const p=prepared.get(record.sourceId),r=results[Number(record.location.pointer!.split('/').at(-1))];return p?{effects:[{targetKind:'document',targetId:sha256(`${artifactHash}:${record.sourceId}:${input.collection}`),value:p.doc as unknown as Json}],unmapped:r.gaps.map((reason:string)=>({reason}))}:{effects:[],rejection:r.reason}}},context(env,s))
  return {plan,results,prepared,summary:{fingerprint:plan.fingerprint,counts:plan.counts,bytes:results.reduce((n,r)=>n+r.size,0),items:results}}
 }
-export async function applyArchive(env:Bindings,s:Session,input:any){const p=await previewArchive(env,s,input);insist(input.fingerprint===p.plan.fingerprint,'reviewed_fingerprint_changed',409)
+export async function applyArchive(env:Bindings,s:Session,input:any){await requireImports(env);const p=await previewArchive(env,s,input);insist(input.fingerprint===p.plan.fingerprint,'reviewed_fingerprint_changed',409)
  for(const item of p.prepared.values())await retain(env,item.bytes,item.v)
  const ctx={...context(env,s),reviewedFingerprint:input.fingerprint};const job=await createD1ImportJob(p.plan,ctx);return applyD1ImportBatches(job.id,ctx)
 }
-export async function archiveAction(env:Bindings,s:Session,job:string,action:string){owner(s);const ctx=context(env,s);if(action==='undo')return undoD1Import(job,ctx);if(action==='resume')return resumeD1Import(job,ctx);if(action==='originals')return readD1ImportOriginals(job,ctx);return readD1ImportJob(job,ctx)}
+export async function archiveAction(env:Bindings,s:Session,job:string,action:string){owner(s);const ctx=context(env,s);if(action==='undo')return undoD1Import(job,ctx);if(action==='resume'){await requireImports(env);return resumeD1Import(job,ctx)}if(action==='originals')return readD1ImportOriginals(job,ctx);return readD1ImportJob(job,ctx)}

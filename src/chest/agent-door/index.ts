@@ -121,6 +121,8 @@ export function chestAgentDoor(env: Bindings) {
     db: env.DB,
     origin: env.AUTH_ORIGIN,
     trust: trust(env),
+    // The owner's switch on the Agents page. No tool here brings a move-in, so src/chest/imports.ts asks it instead.
+    imports: { setting: env.RER_IMPORT_DOOR },
     people: chestPeople(env, humans),
     tools,
     resources: [itemResource(env), ...nativeResources(env)],

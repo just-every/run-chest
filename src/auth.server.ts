@@ -61,6 +61,8 @@ export interface Bindings {
  RER_OWNER_CLAIM_ISSUER?: string
  RER_OWNER_CLAIM_INSTALLATION_ID?: string
  RER_OWNER_CLAIM_PUBLIC_KEYS?: string
+ /** `off` closes move-ins and the owner's switch for them, whatever the owner chose under Agents. */
+ RER_IMPORT_DOOR?: string
  /** Demo mode (`rer demo`, a hosted demo container); Base modules/demo reads it. Deploy refuses both. */
  RER_DEMO?: string
  RER_DEMO_EXPIRES?: string
