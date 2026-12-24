@@ -55,7 +55,8 @@ export async function resourceCall(env:Bindings,auth:Authorized,method:string,pa
   if(method==='POST'&&sub==='pick'){tool='pick';args={id}}
  }
  insist(tool,'not_found',404)
- const answer=await chestAgentDoor(env).invoke(`chest.${tool}`,args,{person:{id:auth.session.operator.id},agent:{id:localAgentId(auth),name:auth.client.payload.name,specialist:'records clerk'},scopes:auth.grant.payload.actions,clientId:auth.tokenId})
+ // This API has always passed over fields it does not know. An agent over MCP is told instead.
+ const door=chestAgentDoor(env),answer=await door.invoke(`chest.${tool}`,door.declared(`chest.${tool}`,args),{person:{id:auth.session.operator.id},agent:{id:localAgentId(auth),name:auth.client.payload.name,specialist:'records clerk'},scopes:auth.grant.payload.actions,clientId:auth.tokenId})
  if(answer.outcome==='refused')throw new ChestError(answer.code??'agent_refused',typeof answer.fields?.native_status==='number'?answer.fields.native_status:answer.code==='resource_unavailable'?403:answer.code?.includes('conflict')?409:answer.code?.includes('budget')?429:403)
  if(answer.outcome==='pending')return {state:'pending',approval:answer.approval,decision:answer.decision}
  const result=answer.result as any

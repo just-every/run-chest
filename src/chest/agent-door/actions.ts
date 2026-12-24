@@ -13,6 +13,7 @@ import { execute } from "../api";
 import { attach } from "../integrations/policy";
 import { ChestError, insist } from "../model";
 import { rank, type Space } from "../files/model";
+import { refuse } from "./errors.ts";
 import { agentSession, humanSession, type HumanSessions } from "./identity.ts";
 import { requireKnownMember } from "./member-access.ts";
 import { itemContext, mutation } from "./native.ts";
@@ -312,11 +313,11 @@ export function actionTools(
       if (spec.kind === "space") return null;
       const { session, local } = await agentSession(env, c);
       if (spec.kind === "member") {
-        if (local) throw new ToolRefusal("insufficient_scope");
+        if (local) throw refuse("insufficient_scope");
         const row = await get<Space>(env, "space", a.id),
           w = await who(env, session);
         if (start(row.payload, w).role !== "manager")
-          throw new ToolRefusal("resource_unavailable");
+          throw refuse("resource_unavailable");
         return {
           space: row,
           chain: [],
@@ -335,14 +336,14 @@ export function actionTools(
             "contribute",
             spec.scope === "folder" ? "folder" : "upload",
           );
-        if (local) throw new ToolRefusal("resource_unavailable");
+        if (local) throw refuse("resource_unavailable");
         return place(env, await who(env, session), a.space, null);
       }
       if (spec.kind === "restore") {
         const w = await who(env, session),
           found = await context(env, w, a.id);
         if (!found.state.role || local)
-          throw new ToolRefusal("resource_unavailable");
+          throw refuse("resource_unavailable");
         return found;
       }
       const found = await itemContext(
@@ -441,7 +442,7 @@ export function actionTools(
       async run(a, c) {
         await resolve(a, c);
         if (spec.name === "access.narrow" && !a.makePrivate === !a.principal)
-          throw new ToolRefusal("narrow_target_required");
+          throw refuse("narrow_target_required");
         const records =
           typeof spec.records === "function" ? spec.records(a) : spec.records;
         const data = spec.input
@@ -508,7 +509,7 @@ export function actionTools(
         const saved = value as { id: string; revision: string; name: string },
           row = await get<any>(env, "item", saved.id);
         if (row.revision !== saved.revision)
-          throw new ToolRefusal("rename_undo_stale");
+          throw refuse("rename_undo_stale");
         const session = await humanSession(env, c.person, humans),
           path = `/items/${encodeURIComponent(saved.id)}/rename`;
         attach(session, {

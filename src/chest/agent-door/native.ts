@@ -1,13 +1,11 @@
-import {
-  ToolRefusal,
-  type ToolContext,
-} from "../../modules/agent-door/index.ts";
+import type { ToolContext } from "../../modules/agent-door/index.ts";
 import type { Bindings } from "../../auth.server";
 import { ChestError, type Row } from "../model";
 import { context, demand, who, type Ctx, type Action } from "../files/access";
 import { resource, spend } from "../integrations/auth";
 import type { Action as IntegrationAction } from "../integrations/model";
 import { commit, fresh, maybe, withCommitAttachment } from "../files/repo";
+import { refuse } from "./errors.ts";
 import { agentSession } from "./identity.ts";
 import { execute } from "../api";
 
@@ -57,7 +55,7 @@ export async function itemContext(
     return c;
   } catch (error) {
     if (error instanceof ChestError && [403, 404].includes(error.status))
-      throw new ToolRefusal("resource_unavailable");
+      throw refuse("resource_unavailable");
     throw error;
   }
 }
@@ -168,7 +166,7 @@ export async function mutation(
     input,
   );
   const saved = await maybe(env, "agent-effect", key);
-  if (!saved) throw new ToolRefusal("native_effect_unconfirmed");
+  if (!saved) throw refuse("native_effect_unconfirmed");
   return JSON.parse(
     JSON.stringify({
       ...saved.payload.result,

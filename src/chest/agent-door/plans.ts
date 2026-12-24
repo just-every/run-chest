@@ -1,6 +1,5 @@
 import {
   defineTool,
-  ToolRefusal,
   type ToolContext,
   type ToolDefinition,
   type ClassAndFacts,
@@ -9,6 +8,7 @@ import type { Bindings } from "../../auth.server";
 import { get } from "../store";
 import { place } from "../files/items";
 import { who } from "../files/access";
+import { refuse } from "./errors.ts";
 import { agentSession, humanSession, type HumanSessions } from "./identity.ts";
 import { execute } from "../api";
 import { itemContext, mutation, nativeCall } from "./native.ts";
@@ -23,7 +23,7 @@ export function planTools(
   async function batch(a: Record<string, unknown>, c: ToolContext) {
     const row = await get<Batch>(env, "filing_batch", String(a.id));
     if (row.payload.by !== c.person.email)
-      throw new ToolRefusal("resource_unavailable");
+      throw refuse("resource_unavailable");
     for (const item of row.payload.items)
       await itemContext(env, c, item.item, "manage");
     return row;
@@ -156,7 +156,7 @@ export function planTools(
         const saved = value as { id: string; revision: string },
           row = await get<Batch>(env, "filing_batch", saved.id);
         if (row.revision !== saved.revision)
-          throw new ToolRefusal("filing_undo_stale");
+          throw refuse("filing_undo_stale");
         const session = await humanSession(env, c.person, humans),
           path = `/filing/batches/${encodeURIComponent(saved.id)}/undo`;
         await execute(
@@ -172,7 +172,7 @@ export function planTools(
         );
         const after = await get<Batch>(env, "filing_batch", saved.id);
         if (after.payload.items.some((i) => i.state === "applied"))
-          throw new ToolRefusal("filing_undo_stale");
+          throw refuse("filing_undo_stale");
         c.emit("filing.undone", `chest://filing/${saved.id}`, { id: saved.id });
       },
     }),
@@ -189,7 +189,7 @@ export function planTools(
       clauses: ["SURFACE-004", "AGENT-002"],
       classify: async (a, c) => {
         if (c.person.role !== "owner")
-          throw new ToolRefusal("owner_approval_required");
+          throw refuse("owner_approval_required");
         await itemContext(env, c, a.keep, "manage");
         await itemContext(env, c, a.duplicate, "manage");
         return standard();

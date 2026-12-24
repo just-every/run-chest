@@ -1,6 +1,5 @@
 import {
   defineTool,
-  ToolRefusal,
   type ToolContext,
   type ToolDefinition,
   type ClassAndFacts,
@@ -16,6 +15,7 @@ import { history } from "../audit/history";
 import { requireAdmin } from "../administration/roles";
 import { scanLinks } from "../filing/link-scan";
 import { archiveAction } from "../archive";
+import { refuse } from "./errors.ts";
 import { agentSession } from "./identity.ts";
 import { itemContext, mutation, nativeCall } from "./native.ts";
 import { standard, exposure } from "./risk.ts";
@@ -138,7 +138,7 @@ export function workTools(env: Bindings): ToolDefinition[] {
       run: async (a, c) => {
         const { session } = await agentSession(env, c);
         if (session.operator.role !== "owner")
-          throw new ToolRefusal("resource_unavailable");
+          throw refuse("resource_unavailable");
         const jobs = (
           await env.DB.prepare(
             "SELECT id,state,checkpoint,total FROM ik_jobs WHERE destination='library' AND namespace='chest-archive-v1' AND principal_id=? ORDER BY id",
@@ -149,7 +149,7 @@ export function workTools(env: Bindings): ToolDefinition[] {
         if (!a.id) return { jobs };
         // Only a job this list shows is read; its custody checks stay visible faults.
         if (!jobs.some((job) => job.id === a.id))
-          throw new ToolRefusal("resource_unavailable");
+          throw refuse("resource_unavailable");
         const { id, state, checkpoint, total } = (await archiveAction(
           env,
           session,
@@ -179,7 +179,7 @@ export function workTools(env: Bindings): ToolDefinition[] {
       load: async (a, c) => {
         const { session } = await agentSession(env, c);
         if (!(await devices(env, session)).some((d) => d.id === a.id))
-          throw new ToolRefusal("resource_unavailable");
+          throw refuse("resource_unavailable");
         return get<any>(env, "device", a.id);
       },
       path: (a) => `/devices/${encodeURIComponent(a.id)}/revoke`,
@@ -307,15 +307,15 @@ export function workTools(env: Bindings): ToolDefinition[] {
         const row = (await itemContext(env, c, a.id)).chain.at(-1)!;
         if (a.action !== "approve") return standard();
         const v = row.payload.versions.find((v) => v.id === a.version);
-        if (!v) throw new ToolRefusal("resource_unavailable");
+        if (!v) throw refuse("resource_unavailable");
         const money = [
           ...v.text.matchAll(/\b(USD|EUR|GBP)\s+(\d+(?:\.\d{1,2})?)\b/g),
         ];
         if (/[$€£]/.test(v.text) && !money.length)
-          throw new ToolRefusal("commitment_value_unavailable");
+          throw refuse("commitment_value_unavailable");
         const currencies = new Set(money.map((m) => m[1]));
         if (currencies.size > 1)
-          throw new ToolRefusal("commitment_value_unavailable");
+          throw refuse("commitment_value_unavailable");
         return [
           {
             class: "commitment",

@@ -118,6 +118,13 @@ function trust(env: Bindings): Trust | null {
 }
 export function chestAgentDoor(env: Bindings) {
   const humans: HumanSessions = new Map();
+  const tools = [
+    ...readTools(env),
+    ...actionTools(env, humans),
+    ...workTools(env),
+    ...planTools(env, humans),
+    ...deliveryTools(env),
+  ].map(nativeRefusals);
   const door = createAgentDoor({
     seed: "chest",
     name: "Chest",
@@ -135,13 +142,7 @@ export function chestAgentDoor(env: Bindings) {
     origin: env.AUTH_ORIGIN,
     trust: trust(env),
     people: chestPeople(env, humans),
-    tools: [
-      ...readTools(env),
-      ...actionTools(env, humans),
-      ...workTools(env),
-      ...planTools(env, humans),
-      ...deliveryTools(env),
-    ].map(nativeRefusals),
+    tools,
     resources: [itemResource(env), ...nativeResources(env)],
     paths: ["/mcp/chest"],
     localCredentials: (request) => localCredential(env, request),
@@ -170,6 +171,20 @@ export function chestAgentDoor(env: Bindings) {
   });
   return {
     ...door,
+    /** The fields of `input` that a tool declares. The door refuses a write that carries any other. */
+    declared(name: string, input: Record<string, unknown>) {
+      const taken = [
+        ...Object.keys(
+          tools.find((tool) => tool.name === name)?.inputSchema.properties ??
+            {},
+        ),
+        "idempotency_key",
+        "expected_revision",
+      ];
+      return Object.fromEntries(
+        Object.entries(input).filter(([key]) => taken.includes(key)),
+      );
+    },
     async handle(request: Request) {
       try {
         return await door.handle(request);

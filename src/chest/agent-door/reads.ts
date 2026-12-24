@@ -1,6 +1,5 @@
 import {
   defineTool,
-  ToolRefusal,
   type ResourceDefinition,
   type ToolContext,
   type ToolDefinition,
@@ -14,6 +13,7 @@ import { commit } from "../files/repo";
 import type { Space } from "../files/model";
 import { paginate, scopedSearch } from "../integrations/reads";
 import { resource, spend } from "../integrations/auth";
+import { refuse } from "./errors.ts";
 import { agentSession } from "./identity.ts";
 import { itemContext, nativeCall, publicRecord } from "./native.ts";
 import { standard, sensitivity, metadataRisk } from "./risk.ts";
@@ -239,7 +239,7 @@ export function readTools(env: Bindings): ToolDefinition[] {
           (row.payload.versions.find((v) => v.id === a.version)?.size ??
             Infinity) > 524288
         )
-          throw new ToolRefusal("original_capacity");
+          throw refuse("original_capacity");
         // Read the range before it becomes a request header or spends any bytes.
         const size = row.payload.versions.find((v) => v.id === a.version)!.size;
         insist(
@@ -262,9 +262,9 @@ export function readTools(env: Bindings): ToolDefinition[] {
           { range: a.range },
           { download: true },
         )) as Response;
-        if (!r.ok) throw new ToolRefusal("original_unavailable");
+        if (!r.ok) throw refuse("original_unavailable");
         const bytes = new Uint8Array(await r.arrayBuffer());
-        if (bytes.length > 524288) throw new ToolRefusal("original_capacity");
+        if (bytes.length > 524288) throw refuse("original_capacity");
         await itemContext(env, c, a.id, "download", "download");
         return {
           result: {

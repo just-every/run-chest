@@ -19,19 +19,23 @@ export async function requireKnownMember(
   if (!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(principal)) return;
   if (space.members.some((member) => member.principal === principal)) return;
   if (!(await maybe(env, "person", principal)))
-    throw new ToolRefusal("unknown_person", "unknown_person", {
-      native_status: 404,
-      changed: false,
-      message:
-        "Nothing changed. No one with this email address has been invited to this Chest, and an agent cannot send the invitation.",
-      next: "Ask the Chest owner to invite them under People & settings, then call chest.members.update again with action add, the role and a new idempotency_key. That works as soon as they are invited, before they join. The owner can instead use Add a person on the space's page, which invites them and gives the role in one step.",
-    });
+    throw new ToolRefusal(
+      "unknown_person",
+      "Nothing changed. No one with this email address has been invited to this Chest, and an agent cannot send the invitation.",
+      {
+        native_status: 404,
+        changed: false,
+        next: "Ask the Chest owner to invite them under People & settings, then call chest.members.update again with action add, the role and a new idempotency_key. That works as soon as they are invited, before they join. The owner can instead use Add a person on the space's page, which invites them and gives the role in one step.",
+      },
+    );
   if (input.action === "role")
-    throw new ToolRefusal("not_a_member", "not_a_member", {
-      native_status: 404,
-      changed: false,
-      message:
-        "Nothing changed. This person is not a member of this space, so there is no role to change.",
-      next: "Call chest.members.update with action add, the role and a new idempotency_key. That works for anyone invited to this Chest, before or after they join.",
-    });
+    throw new ToolRefusal(
+      "not_a_member",
+      "Nothing changed. This person is not a member of this space, so there is no role to change.",
+      {
+        native_status: 404,
+        changed: false,
+        next: "Call chest.members.update with action add, the role and a new idempotency_key. That works for anyone invited to this Chest, before or after they join.",
+      },
+    );
 }

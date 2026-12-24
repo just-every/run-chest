@@ -1,6 +1,5 @@
 import {
   operatorAuthPeople,
-  ToolRefusal,
   type PeopleAdapter,
   type Person,
   type ToolContext,
@@ -20,6 +19,7 @@ import {
 } from "../integrations/auth";
 import { attach, demandPolicy } from "../integrations/policy";
 import type { Action } from "../integrations/model";
+import { refuse } from "./errors.ts";
 
 export async function nativeSession(
   env: Bindings,
@@ -30,7 +30,7 @@ export async function nativeSession(
   )
     .bind(person.id)
     .first<any>();
-  if (!o) throw new ToolRefusal("unauthenticated");
+  if (!o) throw refuse("unauthenticated");
   const at = Date.now();
   const session = {
     id: `agent-door:${o.id}`,
@@ -54,7 +54,7 @@ export async function nativeSession(
   } as unknown as Session;
   await assertDomainSession(env, session);
   if (!(await sessionSecurity(env, session, false)).allowed)
-    throw new ToolRefusal("native_proof_required");
+    throw refuse("native_proof_required");
   return session;
 }
 export type HumanSessions = Map<string, Session>;
@@ -65,7 +65,7 @@ export async function humanSession(
 ): Promise<Session> {
   const session = sessions.get(person.id);
   if (!session || session.operator.id !== person.id)
-    throw new ToolRefusal("person_session_required");
+    throw refuse("person_session_required");
   await assertDomainSession(env, session);
   await requireMfa(env, session);
   return session;
@@ -171,7 +171,7 @@ export async function agentSession(
       : undefined;
   const session = local?.session ?? (await nativeSession(env, ctx.person));
   if (session.operator.id !== ctx.person.id)
-    throw new ToolRefusal("unauthenticated");
+    throw refuse("unauthenticated");
   (session as any).agent = {
     id: local?.client.id ?? ctx.agent.id,
     name: ctx.agent.name,

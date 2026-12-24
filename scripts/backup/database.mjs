@@ -158,7 +158,8 @@ export async function restorePlan({ database, output, targetSchema, triggers }) 
     // Never clear a newer denial present on the recovery target.
     const denials = 'agent_door_access_revocations';
     for (const t of ordered) if (t.name !== denials) await write(`DELETE FROM ${ident(t.name)};`);
-    for (const {name} of tables(db)) for (const row of rows(db,name)) {
+    // An archive holds no row of an excluded table, and one without a rowid cannot be read as the others are.
+    for (const {name} of tables(db).filter(t => !excludedTable(t.name))) for (const row of rows(db,name)) {
       delete row.__backup_rowid__;
       const columns = Object.keys(row).map(ident).join(',');
       // An exact duplicate is safe. A different expiry for the same token must

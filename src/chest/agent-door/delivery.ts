@@ -1,6 +1,5 @@
 import {
   defineTool,
-  ToolRefusal,
   type ToolContext,
   type ToolDefinition,
   type ClassAndFacts,
@@ -8,6 +7,7 @@ import {
 import type { Bindings } from "../../auth.server";
 import { get } from "../store";
 import { scanRecord, canReleaseScan } from "../content-security/scan";
+import { refuse } from "./errors.ts";
 import { agentSession } from "./identity.ts";
 import { itemContext, mutation, nativeCall } from "./native.ts";
 import { recipientRisk, sensitivity, standard } from "./risk.ts";
@@ -17,14 +17,14 @@ export function deliveryTools(env: Bindings): ToolDefinition[] {
     const row = await get<any>(env, "signature", String(a.id));
     await itemContext(env, c, row.payload.item, "contribute");
     if (row.payload.createdBy !== c.person.email)
-      throw new ToolRefusal("resource_unavailable");
+      throw refuse("resource_unavailable");
     return row;
   }
   async function quarantine(a: Record<string, unknown>, c: ToolContext) {
     const row = await scanRecord(env, String(a.checksum)),
       { session } = await agentSession(env, c);
     if (!row || !(await canReleaseScan(env, session, row.payload)))
-      throw new ToolRefusal("resource_unavailable");
+      throw refuse("resource_unavailable");
     return row;
   }
   return [
@@ -81,7 +81,7 @@ export function deliveryTools(env: Bindings): ToolDefinition[] {
         }
         const row = await envelope(a, c);
         if (row.payload.warnings.length)
-          throw new ToolRefusal("native_proof_required");
+          throw refuse("native_proof_required");
         const target = await itemContext(
             env,
             c,
@@ -133,7 +133,7 @@ export function deliveryTools(env: Bindings): ToolDefinition[] {
           };
         const row = await envelope(a, c);
         if (row.payload.warnings.length)
-          throw new ToolRefusal("native_proof_required");
+          throw refuse("native_proof_required");
         return {
           result: await mutation(
             env,
