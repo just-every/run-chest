@@ -6,6 +6,7 @@ import { nativeResources } from "./resources.ts";
 import { createAgentDoor } from "../../modules/agent-door/index.ts";
 import type { Bindings } from "../../auth.server";
 import { trust } from "./trust.ts";
+import { stoppedBy, stoppedWords } from "../ai-stop.ts";
 import { actionTools } from "./actions.ts";
 import { readTools, itemResource } from "./reads.ts";
 import {
@@ -96,6 +97,24 @@ export const notTools = [
     reason: "installation",
   },
 ] as const;
+// The Agents page is Base's. This says beside its state what Pause and Stop mean for Chest's own AI.
+async function sayAi(env: Bindings, request: Request, page: Response | null) {
+  if (
+    !page?.ok ||
+    request.method !== "GET" ||
+    new URL(request.url).pathname !== "/agents"
+  )
+    return page;
+  const by = await stoppedBy(env),
+    line = by
+      ? stoppedWords(by)
+      : "Pause also holds Chest’s own AI: automatic filing, filing previews, scan reading and Ask. So do Pause and Stop in your Business.";
+  const html = (await page.text()).replace(
+    /<p data-agents-state>[^<]*<\/p>/,
+    (state) => `${state}<p class="meta" data-chest-ai>${line}</p>`,
+  );
+  return new Response(html, page);
+}
 export function chestAgentDoor(env: Bindings) {
   const humans: HumanSessions = new Map();
   const tools = [
@@ -193,7 +212,7 @@ export function chestAgentDoor(env: Bindings) {
     },
     async handle(request: Request) {
       try {
-        return await door.handle(request);
+        return await sayAi(env, request, await door.handle(request));
       } catch (error) {
         if (
           /agent_custody_erasure_pending|agent_decision_custody_held/.test(

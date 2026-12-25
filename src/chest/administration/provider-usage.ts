@@ -1,20 +1,22 @@
 import type { Bindings } from '../../auth.server'
 import type { Session } from '../../modules/operator-auth/index.mjs'
 import { id, now, insist } from '../model'
-import { maybe, commit } from '../files/repo'
+import { maybe, commit, type Statement } from '../files/repo'
+import { AiStopped, aiRuns, stoppedBy } from '../ai-stop'
 import { canAdmin } from './roles'
 import type { CostRates } from './costs'
 import { reportScope, eventCondition, contentCondition } from './report-scope'
 import { csvCell, eventFilters } from './reports'
 
 // No endpoint, request content, provider diagnostics or credentials enter receipts.
-export async function providerFetch(env: Bindings, provider: string, object: string, actor: string, request: Request, model = 'request') {
+export async function providerFetch(env: Bindings, provider: string, object: string, actor: string, request: Request, model = 'request', go: Statement = { sql: '1', params: [] }) {
  const rates=(await maybe<CostRates>(env,'admin-cost-rates','admin-cost-rates'))?.payload??null
  const rate=rates?.aiProvider===provider&&rates.aiModel===model?rates:null
  const key=id(),startedAt=now(),requestBytes=request.body?(request.headers.has('content-length')?Number(request.headers.get('content-length')):(await request.clone().arrayBuffer()).byteLength):0
  const redact=await (await import('../audit/privacy')).identityRedactor(env)
  const initial={provider,model,startedAt,requestBytes,responseBytes:0,input:null as number|null,output:null as number|null,quote:rate?.quote??null,rateAt:rate?.updatedAt??null,inputUsdPerMillion:rate?.aiInputUsdPerMillion??null,outputUsdPerMillion:rate?.aiOutputUsdPerMillion??null,requestUsd:rate?.aiRequestUsd??null,serviceTier:rate?.aiServiceTier??null,cacheRates:{read:rate?.aiCacheReadUsdPerMillion??null,write5m:rate?.aiCacheWrite5mUsdPerMillion??null,write1h:rate?.aiCacheWrite1hUsdPerMillion??null},usd:null as number|null,outcome:'running',status:null as number|null,networkProvider:rates?.provider??null,networkQuote:rates?.quote??null,networkRateAt:rates?.updatedAt??null,networkUsd:rates?Number((requestBytes/1e9*rates.egressUsdPerGb).toFixed(9)):null}
- await env.DB.prepare('INSERT INTO chest_audit VALUES(?,?,?,?,?,?)').bind(key,await redact(actor),'provider.usage',await redact(object),await redact(JSON.stringify(initial)),startedAt).run()
+ const opened=await env.DB.prepare(`INSERT INTO chest_audit SELECT ?,?,?,?,?,? WHERE ${go.sql}`).bind(key,await redact(actor),'provider.usage',await redact(object),await redact(JSON.stringify(initial)),startedAt,...go.params).run()
+ if(!opened.meta.changes)throw new AiStopped(await stoppedBy(env)??'here')
  async function finish(extra:Record<string,unknown>){await env.DB.prepare('UPDATE chest_audit SET detail=? WHERE id=?').bind(await (await (await import('../audit/privacy')).identityRedactor(env))(JSON.stringify({...initial,...extra,finishedAt:now()})),key).run()}
  try{
   const response=await fetch(request),reader=response.body?.getReader(),chunks:Uint8Array[]=[];let size=0
@@ -37,6 +39,8 @@ export async function providerFetch(env: Bindings, provider: string, object: str
   return new Response(raw.length?raw:null,{status:response.status,statusText:response.statusText,headers:response.headers})
  }catch(error){await finish({outcome:'uncertain'});throw error}
 }
+// A call to the owner's AI model. A Stop or Pause of the agents refuses it before anything is sent or counted.
+export const modelFetch = async (env: Bindings, provider: string, object: string, actor: string, request: Request, model: string) => providerFetch(env, provider, object, actor, request, model, await aiRuns(env))
 export async function administrativeProviderUsage(env:Bindings,s:Session,params:URLSearchParams){
  const scope=await reportScope(env,s,params.get('group')),fence=eventCondition(scope),content=contentCondition(scope),dates=new URLSearchParams()
  for(const k of ['from','to'])if(params.get(k))dates.set(k,params.get(k)!)

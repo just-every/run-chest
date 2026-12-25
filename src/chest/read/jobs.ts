@@ -4,15 +4,16 @@ import { attempt } from '../audit/journal'
 import { waitUntil } from 'cloudflare:workers'
 import type { Bindings } from '../../auth.server'
 import { now, type Document, type Schema } from '../model'
-import { maybe } from '../files/repo'
+import { maybe, type Statement } from '../files/repo'
 import { isRtf, rtfText, RtfProblem, RTF_PARSER } from './rtf'
 import { heic } from './heic'
 import { officeText } from './office'
 import { pageImage, pdfText, PdfProblem } from './pdf'
 import { imageCopy, jpeg, type PageImage } from './raster'
 import { readFields, ReaderError, transcribe, type Proposal, type ReaderConfig, type Usage } from './provider'
-import { localOcr, readerState } from './settings'
-import { reserveScan } from './scan-policy'
+import { localOcr, managed, readerState } from './settings'
+import { reserveScan, returnScan } from './scan-policy'
+import { AiStopped, aiRuns, stoppedBy, stoppedWords } from '../ai-stop'
 import { tiff, tiffPages, TiffProblem } from './tiff'
 // Reading runs in the background, one small unit at a time: open a file and read its PDF text layer, then read one
 // scanned page or photo, then the next. Each unit saves its progress, so a page that is interrupted
@@ -41,8 +42,8 @@ export const copyKey = (checksum: string, n: number) => `reading/${checksum}/${n
 const added = (a: { input: number; output: number }, u: Usage) => ({ input: a.input + (u.input ?? 0), output: a.output + (u.output ?? 0) })
 
 // Saves only while this unit still holds the record it read; another holder's newer save wins.
-async function save<T extends { updatedAt: string }>(env: Bindings, row: Row<T>, payload: T): Promise<Row<T> | null> {
- const revision = crypto.randomUUID(), fresh = { ...payload, updatedAt: now() }, r = await env.DB.prepare('UPDATE chest_records SET payload=?, revision=? WHERE id=? AND revision=?').bind(JSON.stringify(fresh), revision, row.id, row.revision).run()
+async function save<T extends { updatedAt: string }>(env: Bindings, row: Row<T>, payload: T, guard: Statement = { sql: '1', params: [] }): Promise<Row<T> | null> {
+ const revision = crypto.randomUUID(), fresh = { ...payload, updatedAt: now() }, r = await env.DB.prepare(`UPDATE chest_records SET payload=?, revision=? WHERE id=? AND revision=? AND ${guard.sql}`).bind(JSON.stringify(fresh), revision, row.id, row.revision, ...guard.params).run()
  return r.meta.changes === 1 ? { ...row, payload: fresh, revision } : null
 }
 // Every readable version of a file or record gets its extraction; the newest version of a record whose type has
@@ -61,12 +62,21 @@ async function discover(env: Bindings) {
  if (statements.length) await env.DB.batch(statements)
  return statements.length > 0 || upgraded.meta.changes > 0
 }
+const ASKS_MODEL = "EXISTS(SELECT 1 FROM chest_reader WHERE id=1) AND EXISTS(SELECT 1 FROM chest_records WHERE id='scan-policy' AND json_extract(payload,'$.enabled')=1)"
+/** Why pages wait for the owner's model: null unless the agents are stopped and that model would be asked. */
+export async function readingHeld(env: Bindings): Promise<{ code: string; words: string } | null> {
+ if (managed(env) || !await env.DB.prepare(`SELECT 1 WHERE ${ASKS_MODEL}`).first()) return null
+ const by = await stoppedBy(env)
+ return by && { code: `ai_stopped_${by}`, words: stoppedWords(by) }
+}
 // The next unit: an extraction with work left, or a field reading whose extraction has finished.
+// While the agents are stopped, a unit that would send pages to the owner's model is not picked: it keeps its place and
+// its one attempt. Text layers, Office and RTF text and local OCR go on, and so does a page that only waits for a key.
 async function nextUnit(env: Bindings): Promise<Row<any> | null> {
- const t = now()
- const extract = await env.DB.prepare(`SELECT * FROM chest_records WHERE kind='extract' AND (json_extract(payload,'$.state') IN ('queued','reading') OR (? AND json_extract(payload,'$.state') IN ('needs_key','unavailable') AND EXISTS (SELECT 1 FROM json_each(payload,'$.pages') p WHERE json_extract(p.value,'$.state')='waiting'))) AND coalesce(json_extract(payload,'$.lease'),'')<? ORDER BY json_extract(payload,'$.createdAt') LIMIT 1`).bind(localOcr(env) ? 1 : 0, t).first()
+ const t = now(), go = await aiRuns(env), may = `(${go.sql} OR ? OR NOT (${ASKS_MODEL}))`, params = [...go.params, managed(env) ? 1 : 0]
+ const extract = await env.DB.prepare(`SELECT * FROM chest_records WHERE kind='extract' AND (json_extract(payload,'$.state') IN ('queued','reading') OR (? AND json_extract(payload,'$.state') IN ('needs_key','unavailable') AND EXISTS (SELECT 1 FROM json_each(payload,'$.pages') p WHERE json_extract(p.value,'$.state')='waiting'))) AND coalesce(json_extract(payload,'$.lease'),'')<? AND (? OR ${may} OR NOT EXISTS (SELECT 1 FROM json_each(payload,'$.pages') p WHERE json_extract(p.value,'$.state')='waiting')) ORDER BY json_extract(payload,'$.createdAt') LIMIT 1`).bind(localOcr(env) ? 1 : 0, t, localOcr(env) ? 1 : 0, ...params).first()
  if (extract) return decode(extract)
- const reading = await env.DB.prepare(`SELECT r.* FROM chest_records r WHERE r.kind='reading' AND json_extract(r.payload,'$.state') IN ('waiting','reading') AND coalesce(json_extract(r.payload,'$.lease'),'')<? AND EXISTS (SELECT 1 FROM chest_records e WHERE e.id='extract:'||json_extract(r.payload,'$.checksum') AND json_extract(e.payload,'$.state') NOT IN ('queued','reading')) ORDER BY json_extract(r.payload,'$.createdAt') LIMIT 1`).bind(t).first()
+ const reading = await env.DB.prepare(`SELECT r.* FROM chest_records r WHERE r.kind='reading' AND json_extract(r.payload,'$.state') IN ('waiting','reading') AND coalesce(json_extract(r.payload,'$.lease'),'')<? AND EXISTS (SELECT 1 FROM chest_records e WHERE e.id='extract:'||json_extract(r.payload,'$.checksum') AND json_extract(e.payload,'$.state') NOT IN ('queued','reading')) AND (${may} OR NOT EXISTS (SELECT 1 FROM chest_records e, json_each(e.payload,'$.pages') p WHERE e.id='extract:'||json_extract(r.payload,'$.checksum') AND json_extract(p.value,'$.source')<>'text' AND json_extract(p.value,'$.state')='done')) ORDER BY json_extract(r.payload,'$.createdAt') LIMIT 1`).bind(t, ...params).first()
  return reading ? decode(reading) : null
 }
 async function original(env: Bindings, checksum: string, size: number) {
@@ -134,6 +144,7 @@ async function readPage(env: Bindings, row: Row<Extraction>, config: ReaderConfi
    let result: { text: string; language: string; confidence: number; readable: boolean }
    if (config) {
     const reservation = await reserveScan(env, checksum, config, 'ocr')
+    if ('stopped' in reservation) return release(env, row)
     if ('unavailable' in reservation) return save(env, row, { ...x, state: 'unavailable', problem: reservation.unavailable, lease: null })
     const approved = reservation.config
     const t = await attempt(env,'chest:reader','provider.ocr',row.id,{authority:'installation reader',provider:approved.provider,model:approved.model,page:page.n,checksum},()=>transcribe({...approved,accounting:{env,actor:'chest:reader',object:row.id}}, image, ['application/pdf', 'image/tiff'].includes(x.mediaType) ? `page ${page.n} of ${pages.length} of a scanned ${x.mediaType === 'image/tiff' ? 'TIFF' : 'PDF'}` : 'this photo of a document'))
@@ -150,13 +161,19 @@ async function readPage(env: Bindings, row: Row<Extraction>, config: ReaderConfi
    Object.assign(mine, { state: 'done', chars: result.text.length, language: result.language, confidence: result.confidence, image: { mediaType: image.mediaType, width: image.width, height: image.height }, problem: result.readable ? undefined : 'No legible text on this page.', attempts: undefined })
    texts[page.n - 1] = result.text.replaceAll(SEP, ' ')
   } catch (e) {
+   if (e instanceof AiStopped) { await returnScan(env, checksum); return release(env, row) }
    const message = e instanceof ReaderError ? e.message : config ? 'The AI model gave no usable reading.' : 'Local OCR could not read this page.'
    Object.assign(mine, { state: 'failed', problem: message })
   }
  }
  const joined = join(texts)
- return save(env, row, { ...x, ...joined, truncatedAt: x.truncatedAt ?? joined.truncatedAt, searchText: !config || x.searchText !== undefined ? joined.text.toLowerCase() : undefined, pages, state: finished(pages), lease: null })
+ const answered = config && mine.state === 'done'
+ const saved = await save(env, row, { ...x, ...joined, truncatedAt: x.truncatedAt ?? joined.truncatedAt, searchText: !config || x.searchText !== undefined ? joined.text.toLowerCase() : undefined, pages, state: finished(pages), lease: null }, answered ? await aiRuns(env) : undefined)
+ return saved || !answered ? saved : release(env, row)
 }
+// The agents were stopped before this page's call was sent, or before its answer was saved. The page waits as it did,
+// with its attempt back, and is read once after they go on. The receipt of a call that was made stays.
+const release = (env: Bindings, row: Row<Extraction>) => save(env, row, { ...row.payload, pages: row.payload.pages.map(p => p.state === 'waiting' ? { ...p, attempts: 0 } : p), state: 'reading', lease: null })
 async function readDocument(env: Bindings, row: Row<Reading>, config: ReaderConfig | null, blocked: { state: 'needs_key' | 'unavailable'; line: string } | null) {
  const r = row.payload, doc = await maybe<Document>(env, 'document', r.document), item = doc ? null : await maybe<Item>(env, 'item', r.document), extraction = await maybe<Extraction>(env, 'extract', extractId(r.checksum))
  if ((!doc && !item) || !extraction) return save(env, row, { ...r, state: 'failed', lease: null, problem: 'The record or its reading is no longer here.' })
@@ -170,7 +187,8 @@ async function readDocument(env: Bindings, row: Row<Reading>, config: ReaderConf
  if (!config) return save(env, row, { ...r, state: blocked!.state, lease: null, problem: blocked!.line })
  const pages: { n: number; image: PageImage }[] = []
  for (const p of scanned) { const copy = await env.BLOBS.get(copyKey(r.checksum, p.n)); if (copy) pages.push({ n: p.n, image: { mediaType: p.image!.mediaType as PageImage['mediaType'], bytes: new Uint8Array(await copy.arrayBuffer()), width: p.image!.width, height: p.image!.height } }) }
- const reservation = await reserveScan(env, r.checksum, config, 'fields')
+ const reservation = await reserveScan(env, r.checksum, config, 'fields'), wait = (spent = r.usage) => save(env, row, { ...r, usage: spent, state: 'waiting', attempts: 0, lease: null })
+ if ('stopped' in reservation) return wait()
  if ('unavailable' in reservation) return save(env, row, { ...r, state: 'unavailable', problem: reservation.unavailable, lease: null })
  const approved = reservation.config
  try {
@@ -179,8 +197,10 @@ async function readDocument(env: Bindings, row: Row<Reading>, config: ReaderConf
   const versions = doc?.payload.versions ?? item!.payload.versions, retained = new Set(versions.slice(0,versions.findIndex(v => v.id === r.version)).map(v => v.id))
   const earlier = previousRows.map(x => JSON.parse(x.payload) as Reading).filter(x => retained.has(x.version) && x.schema === schema!.id)
   const changed = proposals.filter((p: Proposal) => !earlier.some(r => r.proposals.some(old => old.field === p.field && old.decision && old.found === p.found && JSON.stringify(old.value) === JSON.stringify(p.value))))
-  return save(env, row, { ...r, schema:schema!.id, schemaRevision:schema!.revision, unchanged:proposals.length-changed.length, state: 'done', proposals:changed, model: approved.model, usage: added(r.usage, usage), lease: null, problem: null })
+  const landed = await save(env, row, { ...r, schema:schema!.id, schemaRevision:schema!.revision, unchanged:proposals.length-changed.length, state: 'done', proposals:changed, model: approved.model, usage: added(r.usage, usage), lease: null, problem: null }, await aiRuns(env))
+  return landed ?? wait(added(r.usage, usage))
  } catch (e) {
+  if (e instanceof AiStopped) { await returnScan(env, r.checksum); return wait() }
   const message = e instanceof ReaderError ? e.message : 'The AI model gave no usable reading.'
   return save(env, row, { ...r, state: 'failed', lease: null, problem: message })
  }

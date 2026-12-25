@@ -6,7 +6,8 @@ import { context, demand, type Who } from '../files/access'
 import { managed,readerView,saveReader } from '../read/settings'
 import { previewAgent,applyAgent,type FilingSuggestion } from './agent-plan'
 import { saveScope,toggleScope,type AgentScope } from './agent-scope'
-import { sweepAgents } from './agent-arrivals'
+import { sweepAgents, waitingArrivals } from './agent-arrivals'
+import { aiNotice } from '../ai-stop'
 export type { FilingSuggestion } from './agent-plan'
 const unavailable={available:false,message:'Not available yet on RER Managed hosting.'}
 export async function agentExecute(env:Bindings,s:Session,w:Who,method:string,input:any,url:URL):Promise<unknown>{
@@ -17,7 +18,8 @@ export async function agentExecute(env:Bindings,s:Session,w:Who,method:string,in
    if(url.searchParams.get('space')&&row.payload.space!==url.searchParams.get('space'))continue
    try{demand(await context(env,w,row.payload.item),'manage');suggestions.push(row)}catch{}
   }
-  return{available:true,reader:await readerView(env),suggestions:suggestions.sort((a,b)=>b.payload.at.localeCompare(a.payload.at)),scopes:(await list<AgentScope>(env,'filing_scope')).filter(r=>r.payload.by===w.email)}
+  const scopes=(await list<AgentScope>(env,'filing_scope')).filter(r=>r.payload.by===w.email),stopped=await aiNotice(env)
+  return{available:true,reader:await readerView(env),stopped:stopped&&{...stopped,waiting:await waitingArrivals(env,scopes)},suggestions:suggestions.sort((a,b)=>b.payload.at.localeCompare(a.payload.at)),scopes}
  }
  if(method==='POST'){
   if(input.action==='configure')return saveReader(env,s,input)

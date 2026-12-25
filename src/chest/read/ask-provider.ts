@@ -1,4 +1,5 @@
-import { providerFetch } from '../administration/provider-usage'
+import { AiStopped } from '../ai-stop'
+import { modelFetch } from '../administration/provider-usage'
 import { ReaderError, type ReaderConfig } from './provider'
 
 export type AskPassage = { id: string; item: string; version: string; page: number; text: string }
@@ -105,14 +106,14 @@ export async function askProvider(config: ReaderConfig, question: string, source
  const controller = new AbortController(), timer = setTimeout(() => controller.abort(), 45_000)
  try {
   const request = new Request(config.endpoint, { method: 'POST', signal: controller.signal, headers, body: JSON.stringify(body) })
-  const response = await (config.accounting ? providerFetch(config.accounting.env, config.provider, config.accounting.object, config.accounting.actor, request, config.model) : fetch(request))
+  const response = await (config.accounting ? modelFetch(config.accounting.env, config.provider, config.accounting.object, config.accounting.actor, request, config.model) : fetch(request))
   if (!response.ok) throw new ReaderError(`The AI provider answered ${response.status}.`)
   const data = record(await response.json().catch(() => invalid()))
   const result = output(responseOutput(data, config.provider), sources, fields)
   const usage = data.usage && typeof data.usage === 'object' && !Array.isArray(data.usage) ? data.usage as ObjectValue : {}
   return { output: result, usage: { input: count(anthropic ? usage.input_tokens : usage.prompt_tokens), output: count(anthropic ? usage.output_tokens : usage.completion_tokens) } }
  } catch (error) {
-  if (error instanceof ReaderError) throw error
+  if (error instanceof ReaderError || error instanceof AiStopped) throw error
   throw new ReaderError(controller.signal.aborted ? 'The AI model did not answer within 45 seconds.' : 'The AI model could not be reached.')
  } finally { clearTimeout(timer) }
 }

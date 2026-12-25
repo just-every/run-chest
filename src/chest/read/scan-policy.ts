@@ -5,6 +5,7 @@ import { endpointHash } from './provider-authority'
 import { insist, now } from '../model'
 import { commit, fresh, maybe, next } from '../files/repo'
 import type { ReaderConfig } from './provider'
+import { aiGuard, stoppedBy } from '../ai-stop'
 
 export type ScanPolicy = {
  enabled: boolean; maxCalls: number; maxOutput: number
@@ -42,7 +43,7 @@ export async function saveScanPolicy(env: Bindings, s: Session, input: any) {
 }
 // The checksum allowance is durable before dispatch, including calls with failed or uncertain outcomes.
 // A policy edit never resets this count. Concurrent reservations fail closed; no paid call is retried here.
-export async function reserveScan(env: Bindings, checksum: string, config: ReaderConfig, operation: 'ocr' | 'fields'): Promise<{ config: ReaderConfig } | { unavailable: string }> {
+export async function reserveScan(env: Bindings, checksum: string, config: ReaderConfig, operation: 'ocr' | 'fields'): Promise<{ config: ReaderConfig } | { unavailable: string } | { stopped: true }> {
  const policy = await scanPolicy(env)
  if (!policy?.payload.enabled) return { unavailable: SCAN_OFF }
  const p = policy.payload
@@ -53,9 +54,13 @@ export async function reserveScan(env: Bindings, checksum: string, config: Reade
  try {
   await commit(env, null, [{ row, previous: previous ?? undefined }], {
    fences: [policy], by: 'chest:reader',
-   preconditions: [{ sql: 'INSERT INTO chest_assert(ok) SELECT CASE WHEN EXISTS(SELECT 1 FROM chest_reader WHERE id=1 AND provider=? AND endpoint=? AND model=? AND workspace=? AND updated_at=? AND key_sealed=?) THEN 1 ELSE 0 END', params: [config.provider, config.endpoint, config.model, config.workspace, config.readerRevision ?? null, config.authority ?? null] }],
+   preconditions: [await aiGuard(env), { sql: 'INSERT INTO chest_assert(ok) SELECT CASE WHEN EXISTS(SELECT 1 FROM chest_reader WHERE id=1 AND provider=? AND endpoint=? AND model=? AND workspace=? AND updated_at=? AND key_sealed=?) THEN 1 ELSE 0 END', params: [config.provider, config.endpoint, config.model, config.workspace, config.readerRevision ?? null, config.authority ?? null] }],
    audits: [{ action: 'scan.reserve', object: budgetKey, detail: { operation, call: payload.calls, maximum: p.maxCalls, maxOutput: p.maxOutput, policy: { ...p, revision: policy.revision } } }],
   })
- } catch { return { unavailable: 'Scan policy or allowance changed before dispatch. No provider call was made. The owner can approve the current scan policy to resume blocked reading.' } }
+ } catch { if (await stoppedBy(env)) return { stopped: true }; return { unavailable: 'Scan policy or allowance changed before dispatch. No provider call was made. The owner can approve the current scan policy to resume blocked reading.' } }
  return { config: { ...config, maxOutput: p.maxOutput } }
+}
+// A Stop came between the reservation and the call: nothing was sent, so the reserved call is given back.
+export async function returnScan(env: Bindings, checksum: string) {
+ await env.DB.prepare("UPDATE chest_records SET payload=json_set(payload,'$.calls',json_extract(payload,'$.calls')-1),revision=? WHERE id=? AND kind='scan-allowance' AND json_extract(payload,'$.calls')>0").bind(crypto.randomUUID(), `scan-allowance:${checksum}`).run()
 }

@@ -10,6 +10,7 @@ import { SAMPLE_PNG, SAMPLE_TEXT } from './sample'
 import { requeue } from './jobs'
 import { askPolicy } from './ask-policy'
 import { scanPolicy } from './scan-policy'
+import { AiStopped, aiNotice, demandAi } from '../ai-stop'
 // The owner enters the AI model key on People & settings. It is sealed at rest, never sent back to a
 // browser and excluded from archives. The bundled OCR reader for local installs needs no key.
 const PURPOSE = 'ai-reader-key'
@@ -35,7 +36,7 @@ export async function readerState(env: Bindings): Promise<ReaderState> {
 }
 export async function readerView(env: Bindings) {
  const row = await saved(env), state = await readerState(env)
- return { saved: row ? (({ keySealed, ...rest }) => rest)(row) : null, unavailable: 'unavailable' in state ? state.unavailable : null, missing: 'missing' in state ? state.missing : null, localOcr: localOcr(env), defaults: DEFAULTS, askPolicy: (await askPolicy(env))?.payload ?? null, scanPolicy: (await scanPolicy(env))?.payload ?? null }
+ return { saved: row ? (({ keySealed, ...rest }) => rest)(row) : null, unavailable: 'unavailable' in state ? state.unavailable : null, missing: 'missing' in state ? state.missing : null, stopped: await aiNotice(env), localOcr: localOcr(env), defaults: DEFAULTS, askPolicy: (await askPolicy(env))?.payload ?? null, scanPolicy: (await scanPolicy(env))?.payload ?? null }
 }
 const optional = (v: unknown, name: string, max: number) => { if (v === undefined || v === null || v === '') return ''; insist(typeof v === 'string' && v.length <= max && !/[\x00-\x1f]/.test(v), `invalid_${name}`); return v.trim() }
 export async function saveReader(env: Bindings, s: Session, input: any) {
@@ -60,12 +61,12 @@ export async function removeReader(env: Bindings, s: Session) {
  return readerView(env)
 }
 export async function testReader(env: Bindings, s: Session) {
- await requireAdmin(env,s,'service-settings'); const state = await readerState(env)
+ await requireAdmin(env,s,'service-settings'); const state = await readerState(env); if ('config' in state) await demandAi(env)
  if (!('config' in state)) return { ok: false, message: 'unavailable' in state ? state.unavailable : state.missing }
  try {
   const bytes = Uint8Array.from(atob(SAMPLE_PNG), c => c.charCodeAt(0))
   const t = await transcribe(state.config, { mediaType: 'image/png', bytes, width: 520, height: 90 }, 'this sample line', 60_000)
   const ok = t.text.includes(SAMPLE_TEXT)
   return { ok, message: ok ? `Working: ${state.config.model} read the sample line “${t.text.slice(0, 80)}”.` : `The model answered but misread the sample line: “${t.text.slice(0, 80)}”.` }
- } catch (e) { return { ok: false, message: e instanceof ReaderError ? e.message : 'The AI model could not be reached.' } }
+ } catch (e) { if (e instanceof AiStopped) throw e; return { ok: false, message: e instanceof ReaderError ? e.message : 'The AI model could not be reached.' } }
 }

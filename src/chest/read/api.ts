@@ -9,22 +9,27 @@ import { ChestError, insist, type Document } from '../model'
 import { allowed, context, demand, who } from '../files/access'
 import { maybe } from '../files/repo'
 import { decide } from './decide'
-import { advance, extraction, kick, pageImageOf, readingId, READABLE, requestReading, requeue, type Extraction, type Reading } from './jobs'
-import { readerView, removeReader, saveReader, testReader } from './settings'
+import { advance, extraction, kick, pageImageOf, readingHeld, readingId, READABLE, requestReading, requeue, type Extraction, type Reading } from './jobs'
+import { localOcr, readerView, removeReader, saveReader, testReader } from './settings'
 import { saveScanPolicy, scanPolicy } from './scan-policy'
+import { startAfterStop } from '../ai-stop'
 // /api/chest routes for reading: progress and text of a version, the page images that boxes are drawn on, decisions
 // on read field values, and the owner's AI key card. Access is the same as the original's on every request.
 export type Summary = ReturnType<typeof summary>
-export function summary(x: Extraction | null, mediaType: string, withText = true) {
- if (!x) return READABLE.includes(mediaType) ? { state: 'queued', pages: [], chars: 0, method: '', problem: null, truncatedAt: null, model: null, excerpt: '' } : null
+// `held` says why pages wait while the agents are stopped (readingHeld, asked by the caller).
+export function summary(x: Extraction | null, mediaType: string, withText = true, held: string | null = null) {
+ if (!x) return READABLE.includes(mediaType) ? { state: 'queued', pages: [], chars: 0, method: '', problem: null, truncatedAt: null, model: null, excerpt: '', held: null } : null
  const scans = x.pages.filter(p => p.source !== 'text'), texts = x.pages.filter(p => p.source === 'text')
  const method = [
   texts.length ? (x.format ? `text of the ${x.format}` : 'PDF text layer') : '',
   scans.some(p => p.state === 'done' && p.parser) ? 'read by local OCR' : '',
   scans.some(p => p.state === 'done' && !p.parser) ? `read by ${x.model ?? 'the AI model'}` : '',
  ].filter(Boolean).join(' and ')
- return { state: x.state, parser: x.parser ?? null, errorAt: x.errorAt ?? null, pages: x.pages.map(p => ({ n: p.n, source: p.source, state: p.state, chars: p.chars, language: p.language ?? null, confidence: p.confidence ?? null, image: !!p.image, width: p.image?.width ?? null, height: p.image?.height ?? null, problem: p.problem ?? null })), chars: x.text.replaceAll('\f', '').length, method, problem: x.problem, truncatedAt: x.truncatedAt, model: x.model, excerpt: withText ? x.text.slice(0, 20_000).replaceAll('\f', '\n\n') : '' }
+ return { state: x.state, parser: x.parser ?? null, errorAt: x.errorAt ?? null, pages: x.pages.map(p => ({ n: p.n, source: p.source, state: p.state, chars: p.chars, language: p.language ?? null, confidence: p.confidence ?? null, image: !!p.image, width: p.image?.width ?? null, height: p.image?.height ?? null, problem: p.problem ?? null })), chars: x.text.replaceAll('\f', '').length, method, problem: x.problem, truncatedAt: x.truncatedAt, model: x.model, excerpt: withText ? x.text.slice(0, 20_000).replaceAll('\f', '\n\n') : '', held: x.state === 'reading' && x.pages.some(p => p.state === 'waiting') ? held : null }
 }
+// Why pages of a scan wait for the owner's model; local OCR goes on.
+export const pagesHeld = async (env: Bindings) => localOcr(env) ? null : (await readingHeld(env))?.words ?? null
+const demandReading = async (env: Bindings) => { const held = await readingHeld(env); if (held) throw new ChestError(held.code, 409) }
 async function pageCopy(env: Bindings, checksum: string, n: number) {
  await assertContent(env,checksum)
  const copy = await pageImageOf(env, checksum, n); if (!copy) throw new ChestError('not_found', 404)
@@ -37,6 +42,7 @@ export async function readingExecute(env: Bindings, s: Session, method: string, 
   if (get_) return (await scanPolicy(env))?.payload ?? { enabled: false }
   if (post) { const policy = await saveScanPolicy(env, s, input); if (policy.enabled) { await requeue(env); kick(env) } return policy }
  }
+ if (head === 'reading' && key === 'start' && post && !sub) { const started = await startAfterStop(env, s, input); kick(env); return started }
  if (head === 'reading' && key === 'settings') {
   if (get_ && !sub) return readerView(env)
   if (post && !sub) return saveReader(env, s, input)
@@ -48,10 +54,10 @@ export async function readingExecute(env: Bindings, s: Session, method: string, 
   if (get_ && sub === 'reading') {
    if (url.searchParams.get('work') === '1') await advance(env)
    const v = item.payload.versions.find(v => v.id === (version || item.payload.current)); insist(v, 'version_not_found', 404)
-   return { item: key, version: v.id, reading: summary((await extraction(env, v.checksum))?.payload ?? null, v.mediaType, false), versions: allowed(ctx,'download') ? await itemReadings(env,key,item.payload,false) : [] }
+   return { item: key, version: v.id, reading: summary((await extraction(env, v.checksum))?.payload ?? null, v.mediaType, false, await pagesHeld(env)), versions: allowed(ctx,'download') ? await itemReadings(env,key,item.payload,false) : [] }
   }
   if (post && sub === 'reading') {
-   demand(ctx, 'contribute'); const v = item.payload.versions.find(v => v.id === (version || item.payload.versions.at(-1)?.id)); insist(v, 'version_not_found', 404); await requestReading(env,key,v.id,v.checksum); await requeue(env, v.checksum); kick(env); return { item: key, state: 'queued' }
+   demand(ctx, 'contribute'); const v = item.payload.versions.find(v => v.id === (version || item.payload.versions.at(-1)?.id)); insist(v, 'version_not_found', 404); if (!localOcr(env)) await demandReading(env); await requestReading(env,key,v.id,v.checksum); await requeue(env, v.checksum); kick(env); return { item: key, state: 'queued' }
   }
   if (post && sub === 'fields' && version) return decideItemField(env,s,w,key,version,input)
   if (get_ && sub === 'pages') {
@@ -70,7 +76,7 @@ export async function readingExecute(env: Bindings, s: Session, method: string, 
   }
   if (post && sub === 'reading' && version) {
    insist(r.roles.includes('editor'), 'editor_required', 403); const v = doc.payload.versions.find(v => v.id === version); insist(v, 'version_not_found', 404)
-   await requestReading(env, doc.id, v.id, v.checksum); kick(env); return { document: key, version, state: 'waiting' }
+   await demandReading(env); await requestReading(env, doc.id, v.id, v.checksum); kick(env); return { document: key, version, state: 'waiting' }
   }
   if (get_ && sub === 'pages') {
    const v = doc.payload.versions.find(v => v.id === version); insist(v, 'version_not_found', 404)
@@ -83,9 +89,10 @@ export async function readingExecute(env: Bindings, s: Session, method: string, 
 // Every version of a governed record: what was read from it, and the values proposed from its scan.
 // The newest readable version's field reading counts as waiting from upload until the background work creates it.
 export async function documentReadings(env: Bindings, id: string, doc: Document, withText = true) {
+ const held = (await readingHeld(env))?.words ?? null, pages = localOcr(env) ? null : held
  return Promise.all(doc.versions.map(async (v, i) => {
   const reading = (await maybe<Reading>(env, 'reading', readingId(id, v.id)))?.payload ?? null, newest = i === doc.versions.length - 1 && !doc.trash && READABLE.includes(v.mediaType)
-  return { version: v.id, reading: summary((await extraction(env, v.checksum))?.payload ?? null, v.mediaType, withText), fields: reading ? { state: reading.state, problem: reading.problem, model: reading.model, proposals: reading.proposals, unchanged:reading.unchanged ?? 0 } : newest ? { state: 'waiting', problem: null, model: null, proposals: [] } : null }
+  return { version: v.id, reading: summary((await extraction(env, v.checksum))?.payload ?? null, v.mediaType, withText, pages), fields: reading ? { held: reading.state === 'waiting' ? held : null, state: reading.state, problem: reading.problem, model: reading.model, proposals: reading.proposals, unchanged:reading.unchanged ?? 0 } : newest ? { held, state: 'waiting', problem: null, model: null, proposals: [] } : null }
  }))
 }
 

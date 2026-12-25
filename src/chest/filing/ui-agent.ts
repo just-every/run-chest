@@ -24,21 +24,22 @@ function suggestionRows(suggestions: any[], files: Choice[]) {
    <p><strong>Exact evidence</strong></p><blockquote><pre class="receipt">${esc(p.quote)}</pre></blockquote>
    ${p.uncertainty ? `<p><strong>Uncertainty:</strong> ${esc(p.uncertainty)}</p>` : ''}
    ${p.problem ? `<p role="status"><strong>Blocked:</strong> ${esc(p.problem)}</p>` : ''}
+   ${p.held && p.state === 'pending' ? '<p role="status">The agents were stopped before this was filed. It is filed when they go on, if nothing about the file, folder or permission has changed.</p>' : ''}
    ${p.state === 'processing' ? '<p role="status">Processing. A completed filing result has not been recorded yet.</p>' : ''}
    ${decisions}</li>`
  }).join('')
 }
 
-function standingGrants(scopes: any[], folders: Choice[]) {
+function standingGrants(scopes: any[], folders: Choice[], stopped: boolean) {
  const folder = (id: string) => item(id, folders.find(choice => choice.id === id)?.label || id)
  const rows = scopes.map(row => {
   const p = row.payload
   const destinations = (p.destinations ?? []).map((id: string) => `<li>${folder(id)}</li>`).join('')
   return `<li><strong>${folder(p.source)}</strong><p class="quiet">${p.enabled ? 'Enabled' : 'Paused'} · Granted by ${esc(p.by)} · ${stamp(p.at)}</p>
-   ${p.problem?`<p role="status">Waiting: ${esc(p.problem)}</p>`:''}<p>Allowed destinations:</p><ul class="events">${destinations}</ul>
+   ${p.enabled && stopped ? '<p role="status">Waiting: Chest’s AI is stopped.</p>' : ''}${p.problem?`<p role="status">Waiting: ${esc(p.problem)}</p>`:''}<p>Allowed destinations:</p><ul class="events">${destinations}</ul>
    <p>Minimum confidence ${esc(p.minimumConfidence)} · Rename ${p.allowRename ? 'allowed' : 'off'} · Tag ${p.allowTag ? 'allowed' : 'off'}</p>
    ${form(endpoint, hidden('action', 'scope-toggle') + hidden('scope', row.id) + hidden('enabled', p.enabled ? 'false' : 'true'), p.enabled ? 'Pause' : 'Turn on', back, inline)}
-   ${p.enabled ? form(endpoint, hidden('action', 'sweep') + hidden('scope', row.id), 'Classify current inbox files', back, inline) : ''}</li>`
+   ${p.enabled && !stopped ? form(endpoint, hidden('action', 'sweep') + hidden('scope', row.id), 'Classify current inbox files', back, inline) : ''}</li>`
  }).join('')
  const destinations = folders.map(folder => checkbox(`destination:${folder.id}`, folder.label)).join('')
  const confidence = field('Minimum confidence (0–1)', 'minimumConfidence', '0.9', 'number').replace('type="number"', 'type="number" min="0.5" max="1" step="0.01"')
@@ -52,15 +53,15 @@ function standingGrants(scopes: any[], folders: Choice[]) {
 }
 
 export function agentPanel(data: any, files: Choice[], folders: Choice[]): string {
- const unavailable = data.message || data.reader?.unavailable || data.reader?.missing
+ const stopped = data.stopped, unavailable = data.message || data.reader?.unavailable || data.reader?.missing
  const ready = data.available !== false && !data.reader?.unavailable && !data.reader?.missing
- const preview = ready && files.length && folders.length ? form(endpoint, hidden('action', 'preview')
+ const preview = ready && !stopped && files.length && folders.length ? form(endpoint, hidden('action', 'preview')
   + select('File to classify', 'item', files)
   + select('Proposed destination', 'destination', [{ id: '', label: 'Let agent choose' }, ...folders],'',false), 'Preview filing', back)
-  : `<p class="quiet">${!ready ? 'Configure the installation’s AI connection to classify files.' : !files.length ? 'Upload a file first to preview its classification.' : 'Create an accessible destination folder first.'}</p>`
+  : `<p class="quiet">${stopped && ready ? 'Preview filing comes back when Chest’s AI goes on. You can still apply or decline the proposals below.' : !ready ? 'Configure the installation’s AI connection to classify files.' : !files.length ? 'Upload a file first to preview its classification.' : 'Create an accessible destination folder first.'}</p>`
  const suggestions = suggestionRows(data.suggestions ?? [], files)
- return card('AI filing agent', `<p>${esc(unavailable || 'The agent proposes a destination, classification and responsible person from the exact file version and its evidence. Preview a file before deciding what to apply.')}</p>
+ return card('AI filing agent', `${stopped ? `<p role="status"><strong>${esc(stopped.words)}</strong>${stopped.waiting ? ` ${stopped.waiting} file${stopped.waiting === 1 ? ' waits' : 's wait'} in your granted inboxes.` : ''}</p>` : ''}<p>${esc(unavailable || 'The agent proposes a destination, classification and responsible person from the exact file version and its evidence. Preview a file before deciding what to apply.')}</p>
   <p><a class="link" href="/app/admin">Manage the installation’s AI connection</a></p>${preview}`)
-  + standingGrants(data.scopes ?? [], folders)
+  + standingGrants(data.scopes ?? [], folders, !!stopped)
   + card('Agent proposals and results', suggestions ? `<ul class="events">${suggestions}</ul>` : '<p class="quiet">No agent proposals yet.</p>')
 }

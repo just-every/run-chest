@@ -16,6 +16,13 @@ const words: Record<string, string> = {
  app_policy_read_only: 'Your organization or group permits this app to read files only. It cannot authorize upload or sharing actions.',
  oauth_grant_revoked: 'This app’s access was revoked. Authorize it again only if your current app policy allows it.',
 
+ ai_stopped_here: 'Chest’s own AI stands still because agents are paused on the Agents page. It goes on when the owner resumes them there.',
+ ai_stopped_business: 'Chest’s own AI stands still because agents are paused in your Business. It goes on when they are resumed there.',
+ ai_stopped_both: 'Chest’s own AI stands still because agents are paused in your Business and on the Agents page. It goes on when both are resumed.',
+ ai_stopped_ended: 'Chest’s own AI stands still because your Business stopped this Chest. The owner can start it again in People & settings, under Reading scans.',
+ ai_not_stopped_for_good: 'Chest’s own AI is not waiting for this. If agents are paused, resume them where they were paused.',
+ explicit_ai_start_required: 'Tick the box to let Chest’s own AI work again.',
+
  space_creation_named_groups_only: 'Only members of the administrator’s named creator groups may create team spaces. Request a space from Files.',
  space_creation_admins_only: 'Only service-settings admins may create team spaces. Request a space from Files.',
  space_manager_override_disabled: 'Your administrator has locked this space’s defaulted settings. Ask a service-settings admin to change them.',

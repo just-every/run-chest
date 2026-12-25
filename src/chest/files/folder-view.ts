@@ -1,3 +1,4 @@
+import { aiNotice } from '../ai-stop'
 import type { Bindings } from '../../auth.server'
 import type { Session } from '../../modules/operator-auth/index.mjs'
 import { list } from '../store'
@@ -19,7 +20,7 @@ export type Sync = 'synced' | 'syncing' | 'conflict' | 'paused' | 'failed' | 'cl
 export type Row = { id: string; name: string; type: 'file' | 'folder'; updatedAt: string; size: number | null; by: { email: string; name: string } | null; version: number; approval: 'approved' | 'in review' | null; pending: number | null; sharing: { people: { email: string; name: string }[]; link: { expires: string | null } | null }; sync: Sync; syncNote: string }
 export type Copy = { item: string; device: string; at: string; size: number; by: string }
 export type Conflict = { original: Copy & { name: string }; copy: Copy & { name: string }; keepBothName: string; canChoose: boolean }
-export type Agent = { filedToday: number; latest: { message: string; item: string | null; undo: string | null } | null; duplicates: { name: string; count: number } | null; external: { name: string; item: string } | null }
+export type Agent = { stopped: string | null; filedToday: number; latest: { message: string; item: string | null; undo: string | null } | null; duplicates: { name: string; count: number } | null; external: { name: string; item: string } | null }
 
 const conflictName = /^(.*) \(conflicted copy(?: \d+)? from (.+)\)(\.[^.]*)?$/
 export const personName = (people: Map<string, string>, email: string) => people.get(email) ?? email
@@ -85,5 +86,5 @@ export async function agentStrip(env: Bindings, s: Session, w: Who, ids: string[
  const reach = (x: { links: { reasons: string[] }[] }) => Math.max(...x.links.map(l => l.reasons.length))
  const wide = (await linksView(env, s, w)).wide.filter(x => ids.includes(x.item) && x.links.some(l => l.audience !== 'organisation')).sort((a, b) => reach(b) - reach(a))[0]
  const latest = filed[0]
- return { filedToday: filed.length, latest: latest ? { message: latest.payload.message, item: latest.payload.item, undo: latest.canUndo ? latest.payload.undo : null } : null, duplicates: top ? { name: top[0], count: top[1] } : null, external: wide ? { name: wide.name, item: wide.item } : null }
+ return { stopped: (await aiNotice(env))?.words ?? null, filedToday: filed.length, latest: latest ? { message: latest.payload.message, item: latest.payload.item, undo: latest.canUndo ? latest.payload.undo : null } : null, duplicates: top ? { name: top[0], count: top[1] } : null, external: wide ? { name: wide.name, item: wide.item } : null }
 }

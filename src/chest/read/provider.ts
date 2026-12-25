@@ -1,5 +1,6 @@
 import type { Bindings } from '../../auth.server'
-import { providerFetch } from '../administration/provider-usage'
+import { modelFetch } from '../administration/provider-usage'
+import { AiStopped } from '../ai-stop'
 import { maskedTin, tinField } from './field-values'
 import type { PageImage } from './raster'
 // Reading scans with the installation's own AI model: Anthropic, or any OpenAI-compatible Chat Completions provider.
@@ -53,8 +54,8 @@ export type Usage = { input: number | null; output: number | null }
 async function call(c: ReaderConfig, system: string, schema: object, name: string, parts: Part[], deadline: number) {
  const r = request(c, system, schema, name, parts), controller = new AbortController(), timer = setTimeout(() => controller.abort(), deadline)
  let response: Response
- try { response = await (c.accounting?providerFetch(c.accounting.env,c.provider,c.accounting.object,c.accounting.actor,new Request(c.endpoint,{method:'POST',signal:controller.signal,headers:{'content-type':'application/json',...r.headers},body:JSON.stringify(r.body)}),c.model):fetch(c.endpoint,{method:'POST',signal:controller.signal,headers:{'content-type':'application/json',...r.headers},body:JSON.stringify(r.body)})) }
- catch { throw new ReaderError(controller.signal.aborted ? `The AI model did not answer within ${Math.round(deadline / 1000)} seconds.` : 'The AI model could not be reached.') }
+ try { response = await (c.accounting?modelFetch(c.accounting.env,c.provider,c.accounting.object,c.accounting.actor,new Request(c.endpoint,{method:'POST',signal:controller.signal,headers:{'content-type':'application/json',...r.headers},body:JSON.stringify(r.body)}),c.model):fetch(c.endpoint,{method:'POST',signal:controller.signal,headers:{'content-type':'application/json',...r.headers},body:JSON.stringify(r.body)})) }
+ catch (e) { if (e instanceof AiStopped) throw e; throw new ReaderError(controller.signal.aborted ? `The AI model did not answer within ${Math.round(deadline / 1000)} seconds.` : 'The AI model could not be reached.') }
  finally { clearTimeout(timer) }
  const body: any = await response.json().catch(() => null)
  if (!response.ok) {

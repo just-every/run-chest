@@ -11,7 +11,7 @@ import { size } from './files/ui-table'
 // A PDF or image version shows what Chest read from it (PDF text, or a scan read by the AI model) and, for a scan, the
 // values read for the record's typed fields, boxed on the page.
 function textOf(v:any,read:any,id:string){if(!read?.reading)return `<p class="quiet">Extraction: ${esc(v.parser)}${v.text?' · '+v.text.length+' characters':' · No searchable text extracted'}</p>${v.preview==='text'?details('Read extracted text',`<pre class="receipt">${esc(v.text)}</pre>`,'link-summary'):''}`
- const r=read.reading,busy=['queued','reading'].includes(r.state)
+ const r=read.reading,busy=['queued','reading'].includes(r.state)&&!r.held
  return `<p class="quiet read-line"${busy?` data-reading-poll="/api/chest/documents/${esc(id)}/reading"`:''}><span data-reading-line>Text: ${esc(readingLine(r))}</span></p>${r.excerpt?details('Read the text',`<pre class="receipt">${esc(r.excerpt)}</pre>`,'link-summary'):''}`}
 function version(v:any,d:any,id:string,people:{id:string,label:string}[],returnTo:string,approver:string|null,named:(email:string)=>string,read:any=null,fields=''){const current=v.id===d.approved,awaiting=v.state==='submitted'&&!d.trash
  const decide=form(`/documents/${id}/review/${v.id}`,select('Decision','action',[{id:'comment',label:'Comment'},{id:'changes',label:'Request changes'},{id:'approve',label:'Approve'},{id:'assign',label:'Assign reviewer'}])+area('Comment / reason','message','',false)+select('Reviewer (for assignment)','reviewer',people,v.reviewer),'Record action',returnTo,{buttonClass:'btn btn-block'})
