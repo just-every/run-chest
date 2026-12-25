@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.2.12 — 2026-12-25
+
+Pause and Stop now hold Chest’s own AI too. Until now they stopped only the agents you had connected. Chest went on sending files and scans to your AI model, and automatic filing went on moving files.
+
+- **What stops.** Automatic filing, **Preview filing**, reading scans with your AI model and Ask stop with **Pause agents** under **Agents**, with a pause in your Business and with Stop there. An answer still on its way is not used. Its cost receipt stays.
+- **Nothing is lost.** Uploads work as before. Files wait in their inbox and scans wait to be read. The pages say why and what starts it again.
+- **After Resume** each waiting file is taken up once, and your permissions and limits are checked again.
+- **After a Stop in your Business** no Resume can come from there. The owner chooses **Start Chest’s AI again** in **People & settings › Reading scans**.
+- **What goes on.** Everything that needs no AI model: the text of PDFs, Office and RTF files, local OCR, filing rules you wrote, reminders and backups.
+
+**Who had this fault.** Every Chest from v0.2.1 to v0.2.11 whose owner saved an AI model key and turned on automatic filing or scan reading. A Chest without a key, and one on RER Managed hosting, sent nothing to a model.
+
+**Updating.** Back up at v0.2.11, merge v0.2.12, run rer 0.2.282 install and build, and deploy. There are no migrations and no new settings. If agents are paused, or your Business stopped this Chest, its own AI stands still from the first request after the update. Check it: open People & settings, Reading scans, which then says why. If you paused agents before the update, look under Filing activity for files that were moved meanwhile; each has Undo. After a Stop in your Business the owner chooses Start Chest’s AI again there, if they want it.
+
+**Returning to v0.2.11.** Use the v0.2.11 source on the same stores. No data change is needed and no record is lost. The fault comes back with it: Chest’s own AI works on during a Pause or Stop, and it takes up at once whatever waited. To keep it still there, turn off the Agent permissions under Rules & agent and turn off automatic scan reading in People & settings, before you go back.
+
 ## 0.2.11 — 2026-12-24
 
 In a Chest linked to a Business, your agent can now bring its first question to you, and you can answer it straight from your Business. Without a Business, you can let your own agent in with a key and stop it at any time.

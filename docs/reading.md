@@ -46,6 +46,11 @@ and your provider bills you for it. Text inside a document is treated as data.
 On RER Managed hosting, reading scans is not available yet: Managed has no
 outbound connection for AI providers. PDF and Office text is still read there.
 
+When agents are paused on the Agents page or in your Business, or your Business
+stopped this Chest, no page goes to your provider. Scans wait and are read once
+after the agents go on. PDF, Office and RTF text and local OCR go on meanwhile.
+See [Pause and Stop](/docs/agent-adoption#pause-and-stop-hold-chests-own-ai-too).
+
 ## Search
 
 Search covers file names and the words inside, with a short extract around the

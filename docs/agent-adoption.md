@@ -4,6 +4,19 @@ The records clerk can inspect accessible originals and metadata, organize files,
 
 An agent cannot invite people. The owner invites someone under **People & settings**; from then on `chest.members.update` with action `add` gives them a role in a space, before they join. For someone not yet invited it answers `unknown_person`, says nothing changed and names that step.
 
+## Pause and Stop hold Chest's own AI too
+
+**Pause agents** under **Agents**, a pause that your Business signs, and Stop in your Business stop Chest's own AI as they stop your agents: automatic filing, **Preview filing**, reading scans with your AI model, and Ask. Nothing is sent to the model, and no file is moved, renamed or tagged by it.
+
+- **Nothing is lost.** Uploads work as before. A file that automatic filing would have moved stays in its inbox, and a scan waits with its original.
+- **An answer that is still on its way is not used.** The receipt of that call stays in Settings, because your provider may bill it.
+- **It says so.** The Agents page, **Reading scans** in People & settings, **Rules & agent**, the file list and the page of a waiting scan say why the AI stands still and what starts it again. Someone who presses Preview filing, Ask, Read again or Test the key gets the same sentence. In the API the refusal is `ai_stopped_here`, `ai_stopped_business`, `ai_stopped_both` or `ai_stopped_ended`.
+- **After Resume it goes on by itself.** Each waiting file is taken up once, with your permissions, folders and limits checked again. Files you moved out of the inbox meanwhile stay where you put them. A call whose answer was not used is made once more, which counts in the scan allowance. A call that was cut off without a known outcome is not repeated: the page says so, and **Read again** starts it.
+- **After a Stop in your Business** the link is gone, so no Resume can come from there. The owner starts the AI again in **People & settings › Reading scans** with **Start Chest's AI again**.
+- **A policy that has run out, or never came, is no Stop.** The AI goes on as you set it up.
+
+What needs no AI model goes on: reading the text of PDFs, Office and RTF files, local OCR, standing filing rules, reminders, link repairs and backups. A person can still apply or decline a proposal, and accept a value that was read before. Permissions you turned off under **Agent permissions** stay off.
+
 ## Let your own agent in
 
 You need no Business account for an agent you run yourself, such as Claude Code or Codex. As the owner, open **Agents › Let your own agent in**, or the same link under **Connected apps**. Name the agent, choose what it may do and for how long, then make the key. Chest may first mail you a link to confirm that it is you. The key is shown once, with the lines to paste into Claude Code or Codex.
